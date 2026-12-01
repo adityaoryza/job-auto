@@ -8,7 +8,7 @@ import datetime
 import re
 from dataclasses import dataclass
 from typing import Any
-from urllib.parse import urljoin
+from urllib.parse import quote_plus, urljoin
 
 from .tracker import TrackedJob, role_company_fingerprint
 
@@ -190,8 +190,8 @@ def parse_applied_date_iso(text: str, *, today: datetime.date | None = None) -> 
             except ValueError:
                 pass
 
-    # 4. Month + Day without year (Indeed: "Applied on Indeed on Sep 27")
-    m_md = re.search(r"\b(?:on|pada)\s+([a-z]+)\s+(\d{1,2})\b", low)
+    # 4. Month + Day without year (Indeed: "Applied on Indeed on Sep 27", LinkedIn Inbox: "Nov 27", "Jun 14")
+    m_md = re.search(r"\b(?:on|pada)\s+([a-z]+)\s+(\d{1,2})\b", low) or re.match(r"^([a-z]+)\s+(\d{1,2})$", low)
     if m_md:
         mon_s, day = m_md.group(1), int(m_md.group(2))
         mon = _MONTH_MAP.get(mon_s)
@@ -204,6 +204,9 @@ def parse_applied_date_iso(text: str, *, today: datetime.date | None = None) -> 
                 return dt.isoformat()
             except ValueError:
                 pass
+    # Also handle time-of-day only like "2:30 PM" or "14:20" (today in LinkedIn Messaging)
+    if re.match(r"^\d{1,2}:\d{2}(?:\s*(?:am|pm))?$", low):
+        return ref.isoformat()
 
     # 5. Relative: "applied 28 days ago", "Applied 3d ago", "Applied 2w ago", "applied about 2 months ago", "1mo ago"
     m_rel = re.search(
@@ -909,3 +912,198 @@ def scrape_gmail_hr_updates(page: Any, active_jobs: list[TrackedJob]) -> tuple[l
         records.extend(matched)
 
     return records, f"gmail: {len(rows or [])} email HR dipindai, {len(records)} cocok"
+
+
+# ===== LINKEDIN HR INBOX & RECRUITER REACH-OUTS (READ-ONLY) =====
+_LI_NOISE_SENDERS = {"linkedin", "linkedin news", "linkedin learning", "linkedin marketing"}
+_LI_SPONSORED_PREFIXES = ("sponsored •", "sponsored ·", "sponsored ", "linkedin offer •", "linkedin offer ·", "linkedin offer")
+_LI_RECRUIT_SIGNALS = (
+    "we're hiring", "we are hiring", "currently hiring", "hiring for", "open role", "open position",
+    "job opening", "job opportunity", "career opportunity", "opportunity", "recruiter", "talent acquisition",
+    "human resources", "hr ", "interview", "wawancara", "pre-screening", "prescreening", "screening",
+    "assessment", "technical test", "coding test", "psikotes", "offering", "offer letter",
+    "next steps", "thanks for applying", "thank you for applying", "terima kasih telah melamar",
+    "lowongan", "kandidat", "candidate", "we're looking for", "we are looking for", "looking for a",
+    "reach out", "reaching out", "an associate of mine", "contacting you", "further information",
+    "shortlisted", "application", "lamaran", "resume", "cv", "expected salary", "kisaran gaji",
+    "penawaran gaji", "remote job", "full-time", "part-time", "contract role", "freelance project",
+)
+
+
+def classify_linkedin_message(sender: str, snippet: str, source_tab: str = "Focused") -> tuple[bool, str]:
+    """Return (is_hr_relevant, category) where category is interview|offer|rejected|reachout."""
+    s_low = (sender or "").strip().lower()
+    txt = " ".join((snippet or "").split()).strip()
+    low = txt.lower()
+    if not s_low or not low:
+        return False, ""
+    if s_low in _LI_NOISE_SENDERS:
+        return False, ""
+    if any(low.startswith(pref) for pref in _LI_SPONSORED_PREFIXES):
+        return False, ""
+
+    # Determine recruiting relevance
+    has_signal = any(sig in low for sig in _LI_RECRUIT_SIGNALS)
+    is_special_tab = source_tab in ("InMail", "Jobs")
+    if not has_signal and not is_special_tab:
+        return False, ""
+    # Even inside InMail, skip generic greetings/questions that don't look like hiring/outreach
+    if is_special_tab and not has_signal:
+        if not any(w in low for w in ("job", "role", "work", "hire", "team", "engineer", "developer", "specialist", "consultant", "manager", "analyst", "intern", "position")):
+            return False, ""
+
+    # Classify stage
+    if any(p in low for p in ("offer letter", "job offer", "offering letter", "formal offer", "pleased to offer")):
+        return True, "offer"
+    if any(p in low for p in ("unfortunately", "not moving forward", "not selected", "tidak dapat melanjutkan", "belum sesuai")):
+        return True, "rejected"
+    if any(
+        p in low
+        for p in (
+            "interview",
+            "wawancara",
+            "pre-screening",
+            "prescreening",
+            "assessment",
+            "technical test",
+            "coding test",
+            "psikotes",
+            "next steps",
+            "invitation to",
+            "schedule a call",
+            "shortlisted",
+            "undangan",
+        )
+    ):
+        return True, "interview"
+    return True, "reachout"
+
+
+def match_linkedin_messages_to_jobs(
+    messages: list[dict[str, Any]],
+    active_jobs: list[TrackedJob],
+) -> list[SyncedApplication]:
+    """Match LinkedIn HR messages with status updates (interview/offer/rejected) onto tracked jobs."""
+    updates: list[SyncedApplication] = []
+    if not messages or not active_jobs:
+        return updates
+    for m in messages:
+        cat = str(m.get("category") or "")
+        if cat not in ("interview", "offer", "rejected"):
+            continue
+        sender = str(m.get("sender") or "")
+        snippet = str(m.get("snippet") or "")
+        matched = match_email_to_jobs(sender, snippet[:120], snippet, active_jobs)
+        for rec in matched:
+            rec.source = "linkedin_inbox"
+            rec.stage_label = f"LinkedIn DM ({sender}): {snippet[:75]}"
+            updates.append(rec)
+    return updates
+
+
+def scrape_linkedin_inbox(
+    page: Any,
+    active_jobs: list[TrackedJob],
+    max_threads: int = 40,
+) -> tuple[list[dict[str, Any]], list[SyncedApplication], str]:
+    """Read-only scan of LinkedIn Messaging (Focused + InMail + Jobs pills) for HR reach-outs & status replies."""
+    page.goto("https://www.linkedin.com/messaging/", wait_until="domcontentloaded", timeout=35000)
+    try:
+        page.wait_for_selector("li.msg-conversation-listitem", timeout=9000)
+    except Exception:
+        page.wait_for_timeout(3000)
+
+    cur_url = (page.url or "").lower()
+    if any(k in cur_url for k in ("/login", "/checkpoint", "/authwall")):
+        return [], [], "linkedin-inbox: belum login di browser, dilewati"
+
+    def _collect_visible(tab_name: str, do_scroll: bool = False) -> list[dict[str, Any]]:
+        if do_scroll:
+            for _ in range(3):
+                try:
+                    page.evaluate(
+                        """() => {
+                            const ul = document.querySelector('ul.msg-conversations-container__conversations-list');
+                            if (ul) ul.scrollTop = ul.scrollHeight;
+                        }"""
+                    )
+                    page.wait_for_timeout(650)
+                except Exception:
+                    break
+        rows = page.evaluate(
+            """(limit) => {
+                const items = Array.from(document.querySelectorAll('li.msg-conversation-listitem, .msg-conversations-container__convo-item'));
+                return items.slice(0, limit).map(li => {
+                    const nameEl = li.querySelector('.msg-conversation-listitem__participant-names, .msg-conversation-card__participant-names, h3');
+                    const timeEl = li.querySelector('time, .msg-conversation-listitem__time-stamp, .msg-conversation-card__time-stamp');
+                    const snipEl = li.querySelector('.msg-conversation-card__message-snippet, .msg-conversation-listitem__message-snippet, p');
+                    const unreadEl = li.querySelector('.notification-badge, .msg-conversation-card__unread-count, [class*="unread-count"]');
+                    const name = nameEl ? (nameEl.innerText || '').trim().replace(/\\s+/g, ' ') : '';
+                    const time = timeEl ? (timeEl.innerText || '').trim().replace(/\\s+/g, ' ') : '';
+                    const snippet = snipEl ? (snipEl.innerText || '').trim().replace(/\\s+/g, ' ') : '';
+                    const unread = !!unreadEl || /unread/i.test(li.className || '');
+                    return { name, time, snippet, unread };
+                }).filter(r => r.name && r.snippet);
+            }""",
+            max_threads,
+        )
+        out: list[dict[str, Any]] = []
+        for r in rows or []:
+            out.append({**r, "tab": tab_name})
+        return out
+
+    raw_all: list[dict[str, Any]] = []
+    raw_all.extend(_collect_visible("Focused", do_scroll=True))
+
+    # Also inspect InMail & Jobs filter pills if visible
+    for pill in ("InMail", "Jobs"):
+        try:
+            btn = page.locator(f"button:has-text('{pill}')").first
+            if btn.count() > 0 and btn.is_visible(timeout=800):
+                btn.click()
+                page.wait_for_timeout(1300)
+                raw_all.extend(_collect_visible(pill, do_scroll=False))
+                btn.click()
+                page.wait_for_timeout(600)
+        except Exception:
+            continue
+
+    seen_keys: set[str] = set()
+    reachouts: list[dict[str, Any]] = []
+    total_scanned = 0
+    for r in raw_all:
+        sender = str(r.get("name") or "").strip()[:100]
+        snippet = str(r.get("snippet") or "").strip()[:260]
+        time_lbl = str(r.get("time") or "").strip()[:40]
+        tab = str(r.get("tab") or "Focused")
+        key = f"{sender.lower()}|{snippet[:55].lower()}"
+        if key in seen_keys:
+            continue
+        seen_keys.add(key)
+        total_scanned += 1
+
+        ok, cat = classify_linkedin_message(sender, snippet, tab)
+        if not ok:
+            continue
+
+        date_iso = parse_applied_date_iso(time_lbl)
+        reachouts.append(
+            {
+                "id": re.sub(r"[^a-z0-9]+", "-", f"{sender}-{time_lbl}".lower()).strip("-")[:48] or str(total_scanned),
+                "sender": sender,
+                "snippet": snippet,
+                "time_label": time_lbl,
+                "date_iso": date_iso,
+                "unread": bool(r.get("unread")),
+                "source_tab": tab,
+                "category": cat,
+                "url": f"https://www.linkedin.com/messaging/?searchTerm={quote_plus(sender)}",
+            }
+        )
+
+    # Sort unread first, then newest date_iso
+    reachouts.sort(key=lambda x: (1 if x["unread"] else 0, x["date_iso"] or "0000-00-00"), reverse=True)
+
+    matched_updates = match_linkedin_messages_to_jobs(reachouts, active_jobs)
+    summary = f"linkedin-inbox: {total_scanned} pesan dipindai, {len(reachouts)} HR reach-out, {len(matched_updates)} cocok lamaran"
+    return reachouts, matched_updates, summary

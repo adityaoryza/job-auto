@@ -146,7 +146,7 @@
             JA</div>
           <span class="text-sm font-semibold tracking-tight">Job-Auto</span>
         </div>
-        <button id="verBadge" onclick="manualCheckUpdate()" title="Click to check for updates" data-i18n-title="ver_tip" class="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-500 transition hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-700">v1.7.0</button>
+        <button id="verBadge" onclick="manualCheckUpdate()" title="Click to check for updates" data-i18n-title="ver_tip" class="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-500 transition hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-700">v1.8.0</button>
       </div>
       <div id="updateBanner"
         class="hidden flex-col gap-1.5 rounded-lg border border-blue-200 bg-blue-50 p-2.5 text-xs dark:border-blue-800 dark:bg-blue-950/60">
@@ -1043,6 +1043,11 @@
                 <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="4" fill="#EA4335"/><path fill="#fff" d="M4.5 7.5 12 13l7.5-5.5v9.5a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1v-9.5Zm15-1.5-7.5 5.4L4.5 6h15Z"/></svg>
                 <span data-i18n="lbl_gmail_inbox">Gmail HR Inbox</span>
               </label>
+              <label class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium transition has-[:checked]:border-blue-300 has-[:checked]:bg-blue-50 has-[:checked]:text-blue-700 dark:border-zinc-700 dark:bg-zinc-800/70 dark:has-[:checked]:border-blue-800 dark:has-[:checked]:bg-blue-950/50 dark:has-[:checked]:text-blue-300">
+                <input type="checkbox" id="syncIncludeLinkedinInbox" checked />
+                <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="4" fill="#0A66C2"/><path fill="#fff" d="M5 7.5A1.5 1.5 0 0 1 6.5 6h11A1.5 1.5 0 0 1 19 7.5v7A1.5 1.5 0 0 1 17.5 16H11l-4 3v-3h-.5A1.5 1.5 0 0 1 5 14.5v-7Z"/></svg>
+                <span data-i18n="lbl_li_inbox">LinkedIn HR Inbox</span>
+              </label>
               <div class="ml-auto flex flex-wrap items-center gap-3">
                 <label class="inline-flex cursor-pointer items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-400" title="Default OFF = runs silently in the background" data-i18n-title="headed_tip_short">
                   <input type="checkbox" class="headed-mode-chk" onchange="toggleHeadedMode(this.checked)" />
@@ -1054,6 +1059,20 @@
                 </label>
               </div>
             </div>
+          </div>
+
+          <!-- LinkedIn HR Inbox & Recruiter Reach-Outs -->
+          <div id="reachoutsPanel" class="hidden flex-col gap-3 rounded-xl border border-blue-200/80 bg-white p-4 shadow-xs dark:border-blue-900/50 dark:bg-zinc-900">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="4" fill="#0A66C2"/><path fill="#fff" d="M5 7.5A1.5 1.5 0 0 1 6.5 6h11A1.5 1.5 0 0 1 19 7.5v7A1.5 1.5 0 0 1 17.5 16H11l-4 3v-3h-.5A1.5 1.5 0 0 1 5 14.5v-7Z"/></svg>
+                <h2 class="text-sm font-semibold" data-i18n="ro_title">LinkedIn HR Inbox &amp; Recruiter Reach-Outs</h2>
+                <span id="reachoutsCountBadge" class="rounded-full bg-blue-50 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">0</span>
+                <span id="reachoutsUnreadBadge" class="hidden rounded-full bg-amber-100 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"></span>
+              </div>
+              <button onclick="toggleReachoutsBody()" id="reachoutsToggleBtn" class="text-xs font-medium text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200" data-i18n="btn_hide">Hide</button>
+            </div>
+            <div id="reachoutsGrid" class="grid grid-cols-1 gap-2.5 md:grid-cols-2 xl:grid-cols-3"></div>
           </div>
 
           <!-- Funnel KPI Strip -->
@@ -1694,6 +1713,17 @@
         lang_switched: 'UI language switched to English',
         drop_job_here: 'Drop job here',
         no_tracked_match: 'No tracked jobs match your filters.',
+        lbl_li_inbox: 'LinkedIn HR Inbox',
+        ro_title: 'LinkedIn HR Inbox & Recruiter Reach-Outs',
+        ro_unread: '{n} unread',
+        ro_cat_reachout: 'Reach-Out',
+        ro_cat_interview: 'Interview / Screening',
+        ro_cat_offer: 'Offer',
+        ro_cat_rejected: 'Closed',
+        ro_open_chat: 'Open Chat',
+        ro_add_track: '+ Track',
+        ro_added: 'Added "{sender}" to Job Tracker ({status})',
+        sync_started: 'Syncing portals, Gmail & LinkedIn Inbox...',
       },
       id: {
         ver_tip: 'Klik untuk cek pembaruan versi',
@@ -1904,6 +1934,17 @@
         lang_switched: 'Bahasa antarmuka diubah ke Bahasa Indonesia',
         drop_job_here: 'Letakkan lamaran di sini',
         no_tracked_match: 'Tidak ada lamaran yang cocok dengan filter Anda.',
+        lbl_li_inbox: 'Kotak Masuk HR LinkedIn',
+        ro_title: 'Kotak Masuk HR & Reach-Out LinkedIn',
+        ro_unread: '{n} belum dibaca',
+        ro_cat_reachout: 'Reach-Out HR',
+        ro_cat_interview: 'Wawancara / Screening',
+        ro_cat_offer: 'Penawaran',
+        ro_cat_rejected: 'Ditutup',
+        ro_open_chat: 'Buka Chat',
+        ro_add_track: '+ Lacak',
+        ro_added: '"{sender}" ditambahkan ke Pelacak Lamaran ({status})',
+        sync_started: 'Menyinkronkan portal, Gmail & Kotak Masuk LinkedIn...',
       },
     };
 
@@ -1938,6 +1979,7 @@
       if (chev) chev.textContent = logsOpen ? t('btn_hide') : t('btn_show');
       if (lastStatusSnapshot) {
         renderOnboarding(lastStatusSnapshot);
+        renderReachouts(lastStatusSnapshot.linkedin_reachouts || []);
       }
       if (currentView === 'tracker' && trackerJobsCache.length) {
         renderTrackerFromCache();
@@ -2570,6 +2612,7 @@
       // Logs
       lastStatusSnapshot = st;
       renderOnboarding(st);
+      renderReachouts(st.linkedin_reachouts || []);
       const logs = st.logs || [];
       if (logs.length) {
         const last = logs[logs.length - 1];
@@ -3610,16 +3653,103 @@
       await moveTrackerStage(jid, newStatus);
     }
 
+    let reachoutsCache = [];
+    let reachoutsExpanded = true;
+
+    function toggleReachoutsBody() {
+      reachoutsExpanded = !reachoutsExpanded;
+      const g = document.getElementById('reachoutsGrid');
+      const b = document.getElementById('reachoutsToggleBtn');
+      if (g) g.classList.toggle('hidden', !reachoutsExpanded);
+      if (b) b.textContent = reachoutsExpanded ? t('btn_hide') : t('btn_show');
+    }
+
+    function renderReachouts(items) {
+      reachoutsCache = Array.isArray(items) ? items : [];
+      const panel = document.getElementById('reachoutsPanel');
+      const grid = document.getElementById('reachoutsGrid');
+      if (!panel || !grid) return;
+      if (!reachoutsCache.length) {
+        panel.classList.add('hidden');
+        panel.classList.remove('flex');
+        return;
+      }
+      panel.classList.remove('hidden');
+      panel.classList.add('flex');
+      const cntEl = document.getElementById('reachoutsCountBadge');
+      if (cntEl) cntEl.textContent = String(reachoutsCache.length);
+      const unreadCnt = reachoutsCache.filter(x => x.unread).length;
+      const uEl = document.getElementById('reachoutsUnreadBadge');
+      if (uEl) {
+        uEl.textContent = t('ro_unread', { n: unreadCnt });
+        uEl.classList.toggle('hidden', unreadCnt === 0);
+      }
+      const catStyle = {
+        interview: 'border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300',
+        offer: 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300',
+        rejected: 'border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950/60 dark:text-red-300',
+        reachout: 'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300',
+      };
+      grid.innerHTML = reachoutsCache.slice(0, 12).map((m, idx) => {
+        const cls = catStyle[m.category] || catStyle.reachout;
+        const catLbl = t('ro_cat_' + (m.category || 'reachout'));
+        const tabPill = m.source_tab && m.source_tab !== 'Focused'
+          ? `<span class="rounded border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-[10px] font-medium text-violet-700 dark:border-violet-800 dark:bg-violet-950/60 dark:text-violet-300">${esc(m.source_tab)}</span>`
+          : '';
+        return `
+          <div class="flex flex-col justify-between gap-2 rounded-lg border ${m.unread ? 'border-blue-300 bg-blue-50/40 dark:border-blue-800/70 dark:bg-blue-950/20' : 'border-zinc-200 bg-zinc-50/60 dark:border-zinc-800 dark:bg-zinc-950/50'} p-3">
+            <div>
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex min-w-0 items-center gap-1.5">
+                  ${m.unread ? '<span class="h-2 w-2 shrink-0 rounded-full bg-blue-500"></span>' : ''}
+                  <span class="truncate text-xs font-semibold text-zinc-900 dark:text-zinc-100">${esc(m.sender)}</span>
+                </div>
+                <span class="shrink-0 font-mono text-[10.5px] text-zinc-400">${esc(m.time_label || m.date_iso || '')}</span>
+              </div>
+              <p class="mt-1 line-clamp-2 text-[11.5px] leading-relaxed text-zinc-600 dark:text-zinc-400">${esc(m.snippet)}</p>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-1.5 pt-0.5">
+              <div class="flex flex-wrap items-center gap-1">
+                <span class="rounded border px-1.5 py-0.5 text-[10px] font-semibold ${cls}">${esc(catLbl)}</span>
+                ${tabPill}
+              </div>
+              <div class="flex items-center gap-1.5">
+                <a href="${esc(m.url)}" target="_blank" class="rounded border border-zinc-300 bg-white px-2 py-0.5 text-[10.5px] font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">${esc(t('ro_open_chat'))}</a>
+                <button onclick="importReachout(${idx})" class="rounded bg-blue-600 px-2 py-0.5 text-[10.5px] font-medium text-white hover:bg-blue-700">${esc(t('ro_add_track'))}</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function importReachout(idx) {
+      const m = reachoutsCache[idx];
+      if (!m) return;
+      const res = await api('/api/reachouts/import', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sender: m.sender, snippet: m.snippet, url: m.url, category: m.category }),
+      });
+      if (res.ok) {
+        toast(t('ro_added', { sender: m.sender, status: res.status }));
+        await refreshAll();
+      } else {
+        toast(res.error || 'Import failed', 'error');
+      }
+    }
+
     async function runPortalSync() {
       const portals = [...document.querySelectorAll('input[name="syncPlat"]:checked')].map(b => b.value);
       const includeGmail = !!(document.getElementById('syncIncludeGmail') && document.getElementById('syncIncludeGmail').checked);
+      const includeLinkedinInbox = !!(document.getElementById('syncIncludeLinkedinInbox') && document.getElementById('syncIncludeLinkedinInbox').checked);
       const importMissing = !!(document.getElementById('syncImportMissing') && document.getElementById('syncImportMissing').checked);
       const res = await api('/api/sync/status', {
         method: 'POST',
         headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({ portals, include_gmail: includeGmail, import_missing: importMissing }),
+        body: JSON.stringify({ portals, include_gmail: includeGmail, include_linkedin_inbox: includeLinkedinInbox, import_missing: importMissing }),
       });
-      if (res.ok) toast('Syncing application status across portals & Gmail...');
+      if (res.ok) toast(t('sync_started'));
       else toast(res.message || res.error || 'Sync failed', 'error');
       await loadStatus();
     }

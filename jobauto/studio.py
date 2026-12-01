@@ -41,7 +41,7 @@ from .platforms import ADAPTERS, get_adapter
 from .platforms.base import prefill_common_fields, scan_jd_highlights
 from .scoring import evaluate_job, evaluate_salary_target, extract_salary, extract_work_mode
 from .session import auth_path
-from .sync_status import SYNCABLE_PORTALS, scrape_gmail_hr_updates, scrape_portal_applications
+from .sync_status import SYNCABLE_PORTALS, scrape_gmail_hr_updates, scrape_linkedin_inbox, scrape_portal_applications
 from .tracker import VALID_STATUSES, JobTracker
 from .updater import check_for_update, install_update
 
@@ -72,6 +72,28 @@ class StudioState:
         self.headed_mode: bool = False  # Default False = silent background headless; toggle ON for Developer headed view
         self.last_client_ping: float = 0.0
         self._cv_text_cache: dict[tuple[str, float], str] = {}
+
+    def _reachouts_path(self) -> Path:
+        pid = self.active_profile_id()
+        return DATA_DIR / f"{pid}_reachouts.json"
+
+    def load_reachouts(self) -> list[dict[str, Any]]:
+        p = self._reachouts_path()
+        if not p.is_file():
+            return []
+        try:
+            data = json.loads(p.read_text(encoding="utf-8"))
+            return data if isinstance(data, list) else []
+        except Exception:
+            return []
+
+    def save_reachouts(self, items: list[dict[str, Any]]) -> None:
+        p = self._reachouts_path()
+        try:
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(json.dumps(items[:60], indent=2, ensure_ascii=False), encoding="utf-8")
+        except Exception:
+            pass
 
     def get_cv_text(self, cfg: Any, job_title: str = "") -> str:
         rpath = cfg.candidate.resolved_resume_path(job_title)
@@ -388,6 +410,7 @@ class StudioState:
                 "platforms": sorted(ADAPTERS),
                 "syncable_portals": list(SYNCABLE_PORTALS),
                 "last_sync_summary": self.last_sync_summary,
+                "linkedin_reachouts": self.load_reachouts(),
                 "headed_mode": self.headed_mode,
                 "auto_watch_minutes": self.auto_watch_minutes,
                 "next_watch_in_sec": max(0, int(self.next_watch_ts - time.time())) if self.auto_watch_minutes > 0 else 0,
@@ -664,10 +687,11 @@ class StudioState:
                     self.progress = None
                     self.stop_event.clear()
                 if then_sync and not self.stop_event.is_set():
-                    self.log("info", "Auto-watch melanjutkan Sync Status portal & Gmail (background)...")
+                    self.log("info", "Auto-watch melanjutkan Sync Status portal, Gmail & LinkedIn Inbox (background)...")
                     self.start_sync_status(
                         list(SYNCABLE_PORTALS),
                         include_gmail=True,
+                        include_linkedin_inbox=True,
                         import_missing=True,
                         headed=use_headed,
                         stop_headless_after=spawned_headless,
@@ -681,13 +705,14 @@ class StudioState:
         portals: list[str],
         *,
         include_gmail: bool = True,
+        include_linkedin_inbox: bool = True,
         import_missing: bool = True,
         headed: bool | None = None,
         stop_headless_after: bool = False,
     ) -> tuple[bool, str]:
         clean_portals = [p.lower().strip() for p in portals if p.lower().strip() in SYNCABLE_PORTALS]
-        if not clean_portals and not include_gmail:
-            return False, "Pilih minimal 1 portal atau Gmail untuk disinkronkan."
+        if not clean_portals and not include_gmail and not include_linkedin_inbox:
+            return False, "Pilih minimal 1 portal, Gmail, atau LinkedIn Inbox untuk disinkronkan."
 
         with self.lock:
             if self.busy:
@@ -695,7 +720,11 @@ class StudioState:
             use_headed = self.headed_mode if headed is None else bool(headed)
             self.busy = True
             self.stop_event.clear()
-            targets_desc = [*clean_portals, *(["gmail"] if include_gmail else [])]
+            targets_desc = [
+                *clean_portals,
+                *(["gmail"] if include_gmail else []),
+                *(["linkedin-inbox"] if include_linkedin_inbox else []),
+            ]
             self.current_task = f"Syncing status ({', '.join(targets_desc)})"
             total_steps = len(targets_desc)
             self.progress = {"done": 0, "total": total_steps}
@@ -785,6 +814,40 @@ class StudioState:
                             summary["promoted"] = [*summary["promoted"], *g_sum["promoted"]]
                     except Exception as exc:
                         self.log("warn", f"Sync gmail dilewati: {str(exc).splitlines()[0]}")
+                    finally:
+                        with rec_lock:
+                            done_steps["n"] += 1
+                            dn = done_steps["n"]
+                        with self.lock:
+                            self.progress = {"done": dn, "total": total_steps}
+
+                if include_linkedin_inbox and not self.stop_event.is_set():
+                    try:
+                        active_jobs = [
+                            j for j in tracker.list_jobs(limit=500) if j.status in ("applied", "interview", "shortlisted")
+                        ]
+                        with sync_playwright() as p:
+                            with open_context(p, headless=False, slow_mo=0, cdp_url=active_cdp) as (ctx, is_cdp):
+                                page = ctx.new_page()
+                                try:
+                                    li_reachouts, li_updates, li_note = scrape_linkedin_inbox(page, active_jobs)
+                                    self.log("info", f"Sync {li_note}")
+                                finally:
+                                    if is_cdp:
+                                        try:
+                                            if len(ctx.pages) > 1:
+                                                page.close(run_before_unload=False)
+                                        except Exception:
+                                            pass
+                        self.save_reachouts(li_reachouts)
+                        summary["reachouts"] = len(li_reachouts)
+                        if li_updates:
+                            li_sum = tracker.apply_portal_sync(li_updates, import_missing=False)
+                            summary["checked"] = int(summary["checked"]) + int(li_sum["checked"])
+                            summary["updated"] = int(summary["updated"]) + int(li_sum["updated"])
+                            summary["promoted"] = [*summary["promoted"], *li_sum["promoted"]]
+                    except Exception as exc:
+                        self.log("warn", f"Sync linkedin-inbox dilewati: {str(exc).splitlines()[0]}")
                     finally:
                         with rec_lock:
                             done_steps["n"] += 1
@@ -1313,15 +1376,47 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
             if path == "/api/sync/status":
                 portals = [str(p).lower() for p in (body.get("portals") or list(SYNCABLE_PORTALS))]
                 include_gmail = bool(body.get("include_gmail", True))
+                include_linkedin_inbox = bool(body.get("include_linkedin_inbox", True))
                 import_missing = bool(body.get("import_missing", True))
                 headed = body.get("headed") if "headed" in body else None
                 ok, msg = state.start_sync_status(
                     portals,
                     include_gmail=include_gmail,
+                    include_linkedin_inbox=include_linkedin_inbox,
                     import_missing=import_missing,
                     headed=headed,
                 )
                 self._send_json({"ok": ok, "message": msg}, HTTPStatus.OK if ok else HTTPStatus.CONFLICT)
+                return
+
+            if path == "/api/reachouts/import":
+                sender = str(body.get("sender") or "").strip()
+                snippet = str(body.get("snippet") or "").strip()
+                url = str(body.get("url") or "https://www.linkedin.com/messaging/").strip()
+                category = str(body.get("category") or "reachout").strip().lower()
+                if not sender:
+                    self._send_json({"ok": False, "error": "Sender is required"}, HTTPStatus.BAD_REQUEST)
+                    return
+                tracker = state.tracker()
+                ext_id = "li-dm-" + re.sub(r"[^a-z0-9]+", "-", f"{sender}-{snippet[:28]}".lower()).strip("-")[:48]
+                title = f"LinkedIn HR Reach-Out ({sender})"
+                job_id, _ = tracker.upsert_job(
+                    platform="linkedin",
+                    external_id=ext_id,
+                    title=title,
+                    company=sender,
+                    location="LinkedIn Inbox",
+                    url=url,
+                    easy_apply=False,
+                    score=10,
+                    match_reason="LinkedIn HR Reach-Out",
+                    description=snippet,
+                )
+                target_status = "interview" if category == "interview" else ("offer" if category == "offer" else "shortlisted")
+                tracker.set_status(job_id, target_status, notes=f"LinkedIn DM ({sender}): {snippet[:200]}")
+                tracker.update_job_details(job_id, hr_name=sender)
+                state.log("ok", f"Reach-out LinkedIn dari {sender} ditambahkan ke Job Tracker (#{job_id}, {target_status}).")
+                self._send_json({"ok": True, "job_id": job_id, "status": target_status})
                 return
 
             if path == "/api/search/stop":

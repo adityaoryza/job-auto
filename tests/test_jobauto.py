@@ -555,6 +555,33 @@ class TestTrackerAndStudioApi(unittest.TestCase):
             self.assertEqual(parse_applied_date_iso("13 Okt 2026, 23:46 WIB", today=ref), "2026-10-13")
             self.assertEqual(parse_applied_date_iso("applied 28 days ago", today=ref), "2026-11-03")
             self.assertEqual(parse_applied_date_iso("Applied on Indeed on Sep 27", today=ref), "2026-09-27")
+            self.assertEqual(parse_applied_date_iso("Nov 27", today=ref), "2026-11-27")
+
+    def test_v180_linkedin_hr_inbox_classifier(self) -> None:
+        from jobauto.sync_status import classify_linkedin_message
+
+        # Real recruiter reach-out & interview InMail should be kept
+        self.assertEqual(
+            classify_linkedin_message("Gabrielle Tirtaboemi", "We're Hiring Junior Odoo Developer for Singapore Company!"),
+            (True, "reachout"),
+        )
+        self.assertEqual(
+            classify_linkedin_message("Sabrina H.", "Invitation to Pre-Screening Stage : Odoo Specialist | Arista Group", "InMail"),
+            (True, "interview"),
+        )
+        # LinkedIn promotions, sponsored messages, and personal chats must be filtered out
+        self.assertEqual(
+            classify_linkedin_message("LinkedIn", "LinkedIn Offer • Try LinkedIn Premium free"),
+            (False, ""),
+        )
+        self.assertEqual(
+            classify_linkedin_message("Snowflake", "Sponsored • Exclusive Invite: Build a RAG Chatbot"),
+            (False, ""),
+        )
+        self.assertEqual(
+            classify_linkedin_message("Friend", "Nego aja gaji bro"),
+            (False, ""),
+        )
 
 
 if __name__ == "__main__":
