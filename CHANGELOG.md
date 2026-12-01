@@ -4,6 +4,19 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] - 2026-12-01
+
+### Changed
+- **Focused 3-Menu Daily Workflow (`Today · Apply`, `My Applications`, `Profile & Setup`)**:
+  - Consolidated the 5-tab sidebar (`Setup`, `Search`, `Queue`, `Tracker`, `Insights`) into 3 intent-driven menus so users immediately know where to act without jumping across disconnected views.
+  - Embedded **Scan New Jobs** directly inside an inline collapsible bar at the top of `Today · Apply` and folded **Analytics & CV Insights** into an expandable section inside `My Applications`.
+- **Actionable-Only Queue & Smart Noise Reduction**:
+  - Defaulted `Today · Apply` strictly to unapplied actionable jobs (`New + Shortlisted`) instead of mixing `Applied`, `Interview`, and `Rejected` records into the main list; removed the noisy `All jobs` mixed bucket from the sidebar pipeline.
+  - Added on-by-default **Deduplicate** (`title + company` normalization with `+N dup` indicator) and **Hide below-target salary** filters with a live hidden-noise counter so duplicate cross-postings and under-budget roles stay out of the way.
+- **Priority Follow-Up Banner & Human-Readable Actions**:
+  - Upgraded the top banner in `Today · Apply` to surface both **Upcoming Interviews** and **Unread / Untracked LinkedIn HR Reach-Outs** (`Reply HR Chat ↗` / `Balas Chat HR ↗`) so warm recruiter leads are never buried under cold job listings.
+  - Replaced abstract jargon (`Prepare`, `Apply Next`, bare score numbers) with clear action labels (`Open & Auto-Fill` / `Buka & Isi Form`, `Apply Top Match (#1)` / `Lamar Teratas (#1)`, `Match <score>`, `✓ Submitted & Next` / `✓ Sudah Submit & Lanjut`).
+
 ## [1.9.2] - 2026-12-01
 
 ### Changed

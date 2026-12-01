@@ -1,4 +1,4 @@
 """Semi-automated job search and application studio using Playwright."""
 
-APP_VERSION = "1.9.2"
+APP_VERSION = "2.0.0"
 GITHUB_REPO = "adityaoryza/job-auto"
