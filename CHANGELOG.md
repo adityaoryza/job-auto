@@ -4,6 +4,11 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.1] - 2026-12-01
+
+### Improved
+- **Full History Pagination Sync**: Increased pagination caps across LinkedIn (up to 30 pages / ~600 applications across `Applied`, `Interview`, and `Archived`), JobStreet (up to 24 pages), and Glints (up to 24 pages) with automatic stop when reaching the final page.
+
 ## [1.6.0] - 2026-12-01
 
 ### Added

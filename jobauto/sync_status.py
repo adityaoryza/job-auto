@@ -327,9 +327,9 @@ def _scrape_linkedin(page: Any) -> tuple[list[SyncedApplication], str]:
         return [], "linkedin: belum login di browser, dilewati"
 
     stages = (
-        ("Interview", "interview", "LinkedIn: Interview", 2),
-        ("Applied", "applied", "Applied", 5),
-        ("Archived", "", "Archived", 2),
+        ("Interview", "interview", "LinkedIn: Interview", 5),
+        ("Applied", "applied", "Applied", 30),
+        ("Archived", "", "Archived", 15),
     )
     records: list[SyncedApplication] = []
     seen_ids: set[str] = set()
@@ -349,6 +349,7 @@ def _scrape_linkedin(page: Any) -> tuple[list[SyncedApplication], str]:
             continue
 
         for p_idx in range(max_pages):
+            before_count = len(records)
             try:
                 page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
                 page.wait_for_timeout(900)
@@ -438,13 +439,17 @@ def _scrape_linkedin(page: Any) -> tuple[list[SyncedApplication], str]:
                     )
                 )
 
+            if len(records) == before_count and p_idx > 0:
+                break
+
             # Advance to Next page if more pages exist
             if p_idx + 1 < max_pages:
                 try:
-                    nxt = page.locator("button, a", has_text=re.compile(r"^Next$", re.I)).first
+                    nxt = page.locator("button:has-text('Next'), a:has-text('Next'), button[aria-label*='Next' i]").last
                     if nxt.count() > 0 and nxt.is_visible() and nxt.is_enabled():
-                        nxt.click(timeout=3000)
-                        page.wait_for_timeout(2500)
+                        nxt.scroll_into_view_if_needed(timeout=2000)
+                        nxt.click(timeout=3500)
+                        page.wait_for_timeout(2600)
                     else:
                         break
                 except Exception:
@@ -465,7 +470,8 @@ def _scrape_jobstreet(page: Any) -> tuple[list[SyncedApplication], str]:
     records: list[SyncedApplication] = []
     seen_fps: set[str] = set()
 
-    for page_num in range(1, 6):
+    for page_num in range(1, 25):
+        before_js = len(records)
         cards = page.evaluate(
             """() => {
                 const els = Array.from(document.querySelectorAll('[data-automation^="job-item-"]'));
@@ -527,10 +533,12 @@ def _scrape_jobstreet(page: Any) -> tuple[list[SyncedApplication], str]:
                 )
             )
 
+        if len(records) == before_js and page_num > 1:
+            break
         # Advance to Next page if available
         try:
             nxt = page.locator("a, button", has_text=re.compile(r"^(Next|Berikutnya)$", re.I)).first
-            if nxt.count() > 0 and nxt.is_visible() and page_num < 5:
+            if nxt.count() > 0 and nxt.is_visible() and page_num < 24:
                 nxt.click(timeout=3000)
                 page.wait_for_timeout(2500)
             else:
@@ -552,7 +560,8 @@ def _scrape_glints(page: Any) -> tuple[list[SyncedApplication], str]:
     records: list[SyncedApplication] = []
     seen_ids: set[str] = set()
 
-    for page_num in range(1, 8):
+    for page_num in range(1, 25):
+        before_gl = len(records)
         items = page.evaluate(
             """() => {
                 return Array.from(document.querySelectorAll('a[href*="/user/applications/"]')).map(a => ({
@@ -593,6 +602,8 @@ def _scrape_glints(page: Any) -> tuple[list[SyncedApplication], str]:
                 )
             )
 
+        if len(records) == before_gl and page_num > 1:
+            break
         # Click next page number button (page_num + 1)
         next_str = str(page_num + 1)
         try:
