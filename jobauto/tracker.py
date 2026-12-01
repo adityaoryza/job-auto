@@ -354,7 +354,7 @@ class JobTracker:
             for row in conn.execute("SELECT status, COUNT(*) AS c FROM jobs GROUP BY status"):
                 counts[str(row["status"])] = int(row["c"])
             today_row = conn.execute(
-                "SELECT COUNT(*) AS c FROM jobs WHERE applied_at LIKE ? OR (status = 'applied' AND updated_at LIKE ?)",
+                "SELECT COUNT(*) AS c FROM jobs WHERE applied_at LIKE ? OR (status = 'applied' AND last_synced_at = '' AND updated_at LIKE ?)",
                 (today_prefix + "%", today_prefix + "%"),
             ).fetchone()
             applied_today = int(today_row["c"]) if today_row else 0
@@ -494,17 +494,18 @@ class JobTracker:
                     changed_stage = target_st != old_st
                     changed_label = bool(stage_lbl and stage_lbl != existing.portal_stage)
                     if changed_stage or changed_label:
+                        sync_applied_at = now if bool(getattr(rec, "applied_today", False)) else ""
                         conn.execute(
                             """
                             UPDATE jobs
                             SET status = ?,
                                 portal_stage = CASE WHEN ? != '' THEN ? ELSE portal_stage END,
-                                applied_at = CASE WHEN ? IN ('applied','interview','offer','rejected') AND applied_at = '' THEN ? ELSE applied_at END,
+                                applied_at = CASE WHEN ? != '' AND applied_at = '' THEN ? ELSE applied_at END,
                                 last_synced_at = ?,
                                 updated_at = ?
                             WHERE id = ?
                             """,
-                            (target_st, stage_lbl, stage_lbl, target_st, now, now, now, existing.id),
+                            (target_st, stage_lbl, stage_lbl, sync_applied_at, sync_applied_at, now, now, existing.id),
                         )
                         existing.status = target_st
                         if stage_lbl:
@@ -524,6 +525,7 @@ class JobTracker:
                                 }
                             )
                 elif import_missing and src == "portal" and title and company and url:
+                    imp_applied_at = now if bool(getattr(rec, "applied_today", False)) else ""
                     cur = conn.execute(
                         """
                         INSERT OR IGNORE INTO jobs (
@@ -541,7 +543,7 @@ class JobTracker:
                             new_st,
                             now,
                             now,
-                            now,
+                            imp_applied_at,
                             stage_lbl,
                             now,
                         ),
@@ -563,7 +565,7 @@ class JobTracker:
                             notes="",
                             discovered_at=now,
                             updated_at=now,
-                            applied_at=now,
+                            applied_at=imp_applied_at,
                             portal_stage=stage_lbl,
                             last_synced_at=now,
                         )

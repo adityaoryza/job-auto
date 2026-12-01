@@ -489,6 +489,8 @@ class TestTrackerAndStudioApi(unittest.TestCase):
             self.assertEqual(res["imported"], 1)
             self.assertEqual(tr.get_job(j_app).status, "interview")
             self.assertEqual(tr.get_job(j_app).portal_stage, "Interviewing")
+            # Historical import must NOT inflate today's Daily Goal (only j_app was applied today)
+            self.assertEqual(tr.stats()["applied_today"], 1)
             # Offer must NEVER be downgraded back to applied
             self.assertEqual(tr.get_job(j_offer).status, "offer")
 

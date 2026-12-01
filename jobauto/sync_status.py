@@ -22,6 +22,7 @@ class SyncedApplication:
     stage_label: str
     external_id: str = ""
     source: str = "portal"  # 'portal' or 'gmail'
+    applied_today: bool = False
 
 
 # Ordered keyword rules: most decisive stage wins
@@ -170,9 +171,11 @@ PORTAL_MY_APPS: dict[str, dict[str, Any]] = {
         "url": "https://www.linkedin.com/my-items/saved-jobs/?cardType=APPLIED",
         "login_markers": ("/login", "/checkpoint", "/uas/login", "sign in"),
         "card_selectors": (
+            "[data-chameleon-result-urn]",
             "li.reusable-search__result-container",
             "ul.reusable-search__entity-result-list > li",
             "div.entity-result",
+            "main ul > li",
         ),
         "base_url": "https://www.linkedin.com",
     },
@@ -180,9 +183,10 @@ PORTAL_MY_APPS: dict[str, dict[str, Any]] = {
         "url": "https://id.jobstreet.com/id/my-activity/applied-jobs",
         "login_markers": ("/login", "/oauth/authorize", "sign in to"),
         "card_selectors": (
-            "article",
             "[data-automation='appliedJobCard']",
             "[data-testid='applied-job-card']",
+            "article",
+            "main section > div",
             "main li",
         ),
         "base_url": "https://id.jobstreet.com",
@@ -250,6 +254,14 @@ def scrape_portal_applications(page: Any, platform: str) -> tuple[list[SyncedApp
         if marker in cur_url or (marker in page_title and "applied" not in cur_url):
             return [], f"{platform}: belum login di browser, dilewati"
 
+    # Scroll a few times so infinite-scroll My Applications pages load full history
+    for _ in range(3):
+        try:
+            page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
+            page.wait_for_timeout(900)
+        except Exception:
+            break
+
     # Extract structured card texts + links in one fast DOM evaluation
     selectors_js = list(spec["card_selectors"])
     raw_items: list[dict[str, str]] = page.evaluate(
@@ -261,7 +273,7 @@ def scrape_portal_applications(page: Any, platform: str) -> tuple[list[SyncedApp
             }
             const out = [];
             const seen = new Set();
-            for (const el of nodes.slice(0, 60)) {
+            for (const el of nodes.slice(0, 80)) {
                 const text = (el.innerText || '').trim();
                 if (!text || text.length < 10) continue;
                 const a = el.matches('a[href]') ? el : el.querySelector('a[href*="/jobs/"], a[href*="/job/"], a[href*="/loker/"], a[href*="/opportunities/"], a[href]');
@@ -270,7 +282,7 @@ def scrape_portal_applications(page: Any, platform: str) -> tuple[list[SyncedApp
                 const key = (href || lines.slice(0, 2).join('|')).slice(0, 140);
                 if (seen.has(key)) continue;
                 seen.add(key);
-                out.push({ href, lines: lines.slice(0, 8), fullText: text.slice(0, 500) });
+                out.push({ href, lines: lines.slice(0, 10), fullText: text.slice(0, 500) });
             }
             return out;
         }""",
@@ -279,20 +291,33 @@ def scrape_portal_applications(page: Any, platform: str) -> tuple[list[SyncedApp
 
     records: list[SyncedApplication] = []
     base_url = spec["base_url"]
+    seen_fps: set[str] = set()
     for item in raw_items or []:
         lines = [str(l).strip() for l in (item.get("lines") or []) if str(l).strip()]
         if len(lines) < 2:
             continue
-        href = str(item.get("href") or "").strip()
-        full_url = urljoin(base_url, href) if href else spec["url"]
         title = lines[0][:140]
         company = lines[1][:120]
         # Avoid grabbing pure navigation noise
-        if len(title) < 3 or title.lower() in ("applied", "saved", "archived", "my jobs"):
+        if len(title) < 3 or title.lower() in ("applied", "saved", "archived", "my jobs", "all", "in review"):
             continue
+        fp = role_company_fingerprint(title, company) or re.sub(r"[^a-z0-9]+", "", f"{title}{company}".lower())[:32]
+        if fp in seen_fps:
+            continue
+        seen_fps.add(fp)
+        href = str(item.get("href") or "").strip()
+        sep = "&" if "?" in spec["url"] else "?"
+        fallback_url = f"{spec['url']}{sep}jobauto_sync={fp}"
+        full_url = urljoin(base_url, href) if href else fallback_url
+        # Ensure fallback URL is unique per application when React cards omit <a href>
+        if full_url.rstrip("/") == spec["url"].rstrip("/"):
+            full_url = fallback_url
         # Scan remaining lines for status pill text
         status_chunk = " · ".join(lines[2:]) if len(lines) > 2 else str(item.get("fullText") or "")
         mapped, stage_label = classify_portal_status(status_chunk)
+        is_today = bool(
+            re.search(r"\b(today|just now|hari ini|baru saja|\d+\s*(?:m|min|mins|minute|minutes|h|hr|hrs|hour|hours|jam|menit)\s*(?:ago|lalu)?)\b", status_chunk.lower())
+        )
         records.append(
             SyncedApplication(
                 platform=platform.lower(),
@@ -302,8 +327,9 @@ def scrape_portal_applications(page: Any, platform: str) -> tuple[list[SyncedApp
                 raw_status=status_chunk[:160],
                 mapped_status=mapped,
                 stage_label=stage_label,
-                external_id=_extract_id_from_url(full_url),
+                external_id=_extract_id_from_url(full_url) or fp,
                 source="portal",
+                applied_today=is_today,
             )
         )
 
