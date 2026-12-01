@@ -37,6 +37,44 @@ class StudioState:
         self.progress: dict[str, int] | None = None
         self.stop_event = threading.Event()
         self.active_apply: dict[str, Any] | None = None
+        self.auto_watch_minutes: int = 0
+        self.auto_watch_platforms: list[str] = ["linkedin", "jobstreet", "glints"]
+        self.next_watch_ts: float = 0.0
+
+    def configure_autowatch(self, interval_minutes: int, platforms: list[str] | None = None) -> None:
+        mins = max(0, int(interval_minutes))
+        with self.lock:
+            self.auto_watch_minutes = mins
+            if platforms:
+                self.auto_watch_platforms = [p for p in platforms if p in ADAPTERS]
+            self.next_watch_ts = (time.time() + mins * 60) if mins > 0 else 0.0
+        if mins > 0:
+            self.log("ok", f"Auto-watch aktif setiap {mins} menit ({', '.join(self.auto_watch_platforms)}).")
+        else:
+            self.log("info", "Auto-watch dimatikan.")
+
+    def start_autowatch_daemon(self) -> None:
+        def _loop() -> None:
+            while True:
+                time.sleep(5)
+                should_run = False
+                plats: list[str] = []
+                mins = 0
+                with self.lock:
+                    if self.auto_watch_minutes > 0 and not self.busy and time.time() >= self.next_watch_ts:
+                        mins = self.auto_watch_minutes
+                        plats = list(self.auto_watch_platforms) or ["linkedin"]
+                        self.next_watch_ts = time.time() + mins * 60
+                        should_run = True
+                if should_run:
+                    self.log("info", f"Auto-watch menjalankan scan terjadwal ({mins}m)...")
+                    self.start_search(
+                        plats,
+                        posted_within_minutes=max(60, mins * 2),
+                        early_applicant_only=True,
+                    )
+
+        threading.Thread(target=_loop, daemon=True).start()
 
     def tracker(self) -> JobTracker:
         return JobTracker(self.db_path)
@@ -173,6 +211,8 @@ class StudioState:
                 "resumes": resumes_status,
                 "stats": stats,
                 "platforms": sorted(ADAPTERS),
+                "auto_watch_minutes": self.auto_watch_minutes,
+                "next_watch_in_sec": max(0, int(self.next_watch_ts - time.time())) if self.auto_watch_minutes > 0 else 0,
                 "active_apply": self.active_apply,
                 "logs": self.logs[-80:],
             }
@@ -544,7 +584,9 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                 platform_filter = (qs.get("platform", [""])[0] or "").strip() or None
                 query_text = (qs.get("q", [""])[0] or "").strip().lower()
                 limit = int(qs.get("limit", ["200"])[0] or "200")
-                jobs = state.tracker().list_jobs(status=status_filter, platform=platform_filter, limit=limit)
+                tr = state.tracker()
+                jobs = tr.list_jobs(status=status_filter, platform=platform_filter, limit=limit)
+                twins = tr.cross_platform_map()
                 items = []
                 for j in jobs:
                     if query_text and query_text not in f"{j.title} {j.company} {j.location}".lower():
@@ -565,6 +607,7 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                             "applied_at": j.applied_at,
                             "salary": j.salary,
                             "work_mode": j.work_mode,
+                            "cross_platform": twins.get(j.id, []),
                             "notes": j.notes,
                             "discovered_at": j.discovered_at,
                         }
@@ -621,6 +664,13 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                     self._send_json({"ok": True})
                 except Exception as exc:
                     self._send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
+                return
+
+            if path == "/api/autowatch":
+                mins = int(body.get("interval_minutes") or 0)
+                plats = [str(p).lower() for p in (body.get("platforms") or []) if str(p).lower() in ADAPTERS]
+                state.configure_autowatch(mins, plats or None)
+                self._send_json({"ok": True, "auto_watch_minutes": state.auto_watch_minutes})
                 return
 
             if path == "/api/search":
@@ -830,6 +880,7 @@ def run_studio(
     cdp_url: str | None = None,
 ) -> None:
     state = StudioState(config_path=config_path, db_path=db_path, cdp_url=cdp_url)
+    state.start_autowatch_daemon()
     state.log("info", f"Job-Auto Studio aktif di http://{host}:{port}")
     server = ThreadingHTTPServer((host, port), make_handler(state))
     print(f"Job-Auto Studio UI running at: http://{host}:{port}")

@@ -1,6 +1,7 @@
 """Platform adapter registry."""
 from __future__ import annotations
 
+from .ats import AtsAdapter
 from .base import BaseAdapter, JobListing, PrefillReport
 from .glints import GlintsAdapter, KalibrrAdapter
 from .indeed import IndeedAdapter
@@ -13,6 +14,7 @@ ADAPTERS: dict[str, BaseAdapter] = {
     "glints": GlintsAdapter(),
     "kalibrr": KalibrrAdapter(),
     "indeed": IndeedAdapter(),
+    "ats": AtsAdapter(),
 }
 
 

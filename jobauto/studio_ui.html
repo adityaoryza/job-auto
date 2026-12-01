@@ -342,6 +342,15 @@
                   <input type="checkbox" id="searchEarlyOnly" />
                   <span>Under 10 applicants (LinkedIn)</span>
                 </label>
+                <label class="inline-flex items-center gap-2 text-xs text-zinc-700 dark:text-zinc-300">
+                  <span>Auto-watch</span>
+                  <select id="autoWatchSelect" onchange="updateAutoWatch(this.value)" class="ui-select h-8 rounded-md border border-zinc-300 bg-white pl-2.5 text-xs text-zinc-800 outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
+                    <option value="0">Off</option>
+                    <option value="30">Every 30m</option>
+                    <option value="60">Every 60m</option>
+                    <option value="120">Every 2h</option>
+                  </select>
+                </label>
               </div>
 
               <div id="searchProgressWrap" class="hidden rounded-lg border border-blue-200 bg-blue-50 p-3 dark:border-blue-900/60 dark:bg-blue-950/40">
@@ -407,6 +416,7 @@
                   <option value="glints">Glints</option>
                   <option value="kalibrr">Kalibrr</option>
                   <option value="indeed">Indeed</option>
+                  <option value="ats">ATS (Greenhouse/Lever)</option>
                 </select>
                 <select id="filterWorkMode" onchange="loadJobs()" class="ui-select h-8 w-full rounded-md border border-zinc-300 bg-white pl-2.5 text-xs text-zinc-800 outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
                   <option value="">All work modes</option>
@@ -727,6 +737,13 @@
 
       const queuedCount = (s.new || 0) + (s.shortlisted || 0);
       document.getElementById('railQueueMeta').textContent = `${queuedCount} queued · ${s.applied || 0} applied`;
+      const awMins = st.auto_watch_minutes || 0;
+      const platTotal = (st.platforms || []).length || 6;
+      document.getElementById('railSearchMeta').textContent = awMins > 0
+        ? `${platTotal} platforms · Auto ${awMins}m`
+        : `${platTotal} platforms`;
+      const awSel = document.getElementById('autoWatchSelect');
+      if (awSel && document.activeElement !== awSel) awSel.value = String(awMins);
       if (p.keywords && p.keywords.length) {
         document.getElementById('searchMetaDesc').textContent = `Keywords: ${p.keywords.join(', ')} · Locations: ${(p.locations || []).join(', ')}`;
       }
@@ -811,8 +828,11 @@
         dock.classList.remove('hidden');
         dock.classList.add('flex');
         document.getElementById('dockTitle').textContent = `#${act.job_id} ${act.title}`;
+        const hrUrl = 'https://www.linkedin.com/search/results/people/?keywords=' + encodeURIComponent(`Talent Acquisition OR HR ${act.company}`);
         document.getElementById('dockMeta').innerHTML =
-          `${esc(act.company)} · ${esc(act.location)} · ${esc(act.platform)} · <a class="font-medium text-blue-600 hover:underline dark:text-blue-400" href="${esc(act.url)}" target="_blank">Open URL</a>`;
+          `${esc(act.company)} · ${esc(act.location)} · ${esc(act.platform)} · ` +
+          `<a class="font-medium text-blue-600 hover:underline dark:text-blue-400" href="${esc(act.url)}" target="_blank">Open URL</a> · ` +
+          `<a class="font-medium text-indigo-600 hover:underline dark:text-indigo-400" href="${esc(hrUrl)}" target="_blank">Find HR on LinkedIn</a>`;
         document.getElementById('dockBadge').textContent = act.state || 'ready';
 
         const filled = (act.filled_fields || []).length
@@ -837,7 +857,10 @@
         const expRange = (p.expected_salary_idr && p.expected_salary_max_idr)
           ? `Rp ${formatIdrDigits(p.expected_salary_idr)} - Rp ${formatIdrDigits(p.expected_salary_max_idr)}`
           : (p.expected_salary_idr ? `Rp ${formatIdrDigits(p.expected_salary_idr)}` : '');
+        const firstName = (p.full_name || '').split(/\s+/)[0] || '';
+        const hrDm = `Hi, I just applied for the ${act.title} role at ${act.company} and would love to connect. Happy to share any context on my background—thank you!${firstName ? ' — ' + firstName : ''}`.slice(0, 280);
         const copyItems = [
+          ['HR Cold DM', hrDm],
           ['Email', p.email],
           ['Phone', p.phone],
           ['LinkedIn', p.linkedin_url],
@@ -1072,6 +1095,14 @@
         const salPill = j.salary ? `<span class="inline-flex items-center rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono text-[11px] font-medium text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">${esc(j.salary)}</span>` : '';
         const modePill = j.work_mode ? `<span class="inline-flex items-center rounded-md border border-blue-200 bg-blue-50 px-1.5 py-0.5 font-mono text-[10.5px] font-medium capitalize text-blue-700 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300">${esc(j.work_mode)}</span>` : '';
         const cvPill = j.cv_used ? `<span class="inline-flex items-center rounded-md border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-mono text-[10.5px] text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">${esc(j.cv_used)}</span>` : '';
+        const twinPills = (j.cross_platform || []).map(tw => {
+          const isApplied = /applied|interview|offer/.test(tw);
+          const cls = isApplied
+            ? 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
+            : 'border-zinc-200 bg-zinc-50 text-zinc-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400';
+          return `<span class="inline-flex items-center rounded-md border px-1.5 py-0.5 font-mono text-[10.5px] font-medium ${cls}">${esc(tw)}</span>`;
+        }).join('');
+        const hrSearchUrl = 'https://www.linkedin.com/search/results/people/?keywords=' + encodeURIComponent(`Talent Acquisition OR HR ${j.company}`);
         let followUp = '';
         if (j.status === 'applied') {
           const refDate = j.applied_at || j.discovered_at;
@@ -1095,7 +1126,7 @@
                 <div class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">${esc(j.company)} · ${esc(j.location)}</div>
                 ${j.notes ? `<div class="mt-0.5 text-xs text-zinc-600 dark:text-zinc-300">${esc(j.notes)}</div>` : ''}
                 <div class="mt-2 flex flex-wrap items-center gap-1.5">
-                  ${salPill}${modePill}${renderMatchTags(j.match_reason)}${cvPill}
+                  ${salPill}${modePill}${twinPills}${renderMatchTags(j.match_reason)}${cvPill}
                 </div>
               </div>
             </div>
@@ -1108,6 +1139,9 @@
               </div>
               <div class="flex items-center gap-1">
                 <button onclick="prepareApply(${j.id})" class="h-7 rounded-md bg-blue-600 px-2.5 text-xs font-medium text-white hover:bg-blue-700">Prepare</button>
+                <a href="${esc(hrSearchUrl)}" target="_blank" title="Find HR / Recruiter on LinkedIn" class="inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-500 hover:bg-indigo-50 hover:text-indigo-700 dark:hover:bg-indigo-950/60 dark:hover:text-indigo-300">
+                  <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                </a>
                 <button onclick="markJob(${j.id}, 'shortlisted', false)" title="Shortlist" class="inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100">
                   <svg class="ico ico-sm" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
                 </button>
@@ -1173,6 +1207,20 @@
       const boxes = [...document.querySelectorAll('input[name="plat"]')];
       const all = boxes.every(b => b.checked);
       boxes.forEach(b => b.checked = !all);
+    }
+
+    async function updateAutoWatch(val) {
+      const mins = Number(val) || 0;
+      const platforms = [...document.querySelectorAll('input[name="plat"]:checked')].map(b => b.value);
+      const res = await api('/api/autowatch', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ interval_minutes: mins, platforms }),
+      });
+      if (res.ok) {
+        toast(mins > 0 ? `Auto-watch active every ${mins}m` : 'Auto-watch off');
+        await loadStatus();
+      }
     }
 
     async function runSearch() {

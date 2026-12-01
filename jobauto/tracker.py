@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import csv
 import datetime
+import re
 import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
@@ -39,6 +40,20 @@ def normalize_url(url: str) -> str:
     parsed = urlparse(url.strip())
     clean = parsed._replace(fragment="")
     return urlunparse(clean).rstrip("/")
+
+
+def role_company_fingerprint(title: str, company: str) -> str:
+    """Normalized key to detect identical job postings across different platforms."""
+    comp = company.lower()
+    comp = re.sub(r"\([^)]*\)", " ", comp)
+    comp = re.sub(r"\b(pt|cv|tbk|persero|inc|ltd|pte|llc|co|corp|indonesia)\b\.?", " ", comp)
+    comp_clean = re.sub(r"[^a-z0-9]+", "", comp)
+
+    ttl = title.lower()
+    ttl_clean = re.sub(r"[^a-z0-9]+", "", ttl)
+    if not comp_clean or not ttl_clean or comp_clean == "unknown":
+        return ""
+    return f"{comp_clean}::{ttl_clean}"
 
 
 def _utc_now() -> str:
@@ -227,6 +242,53 @@ class JobTracker:
         params.append(job_id)
         with self._connect() as conn:
             conn.execute(f"UPDATE jobs SET {', '.join(fields)} WHERE id = ?", params)
+            # If marked applied, auto-skip exact cross-platform 'new' twins so user never double-applies
+            if status == "applied":
+                cur_row = conn.execute("SELECT title, company, platform FROM jobs WHERE id = ?", (job_id,)).fetchone()
+                if cur_row:
+                    fp = role_company_fingerprint(str(cur_row["title"]), str(cur_row["company"]))
+                    if fp:
+                        candidates = conn.execute(
+                            "SELECT id, title, company FROM jobs WHERE id != ? AND status = 'new'",
+                            (job_id,),
+                        ).fetchall()
+                        twin_ids = [
+                            int(r["id"])
+                            for r in candidates
+                            if role_company_fingerprint(str(r["title"]), str(r["company"])) == fp
+                        ]
+                        if twin_ids:
+                            ph = ",".join("?" for _ in twin_ids)
+                            conn.execute(
+                                f"UPDATE jobs SET status = 'skipped', notes = ?, updated_at = ? WHERE id IN ({ph})",
+                                [f"Duplicate applied on {cur_row['platform']} (#{job_id})", now, *twin_ids],
+                            )
+
+    def cross_platform_map(self) -> dict[int, list[str]]:
+        """Return job_id -> list of cross-platform twin labels (e.g. 'applied on linkedin', 'also on glints')."""
+        groups: dict[str, list[tuple[int, str, str]]] = {}
+        with self._connect() as conn:
+            rows = conn.execute("SELECT id, platform, status, title, company FROM jobs").fetchall()
+        for r in rows:
+            fp = role_company_fingerprint(str(r["title"]), str(r["company"]))
+            if fp:
+                groups.setdefault(fp, []).append((int(r["id"]), str(r["platform"]), str(r["status"])))
+        out: dict[int, list[str]] = {}
+        for members in groups.values():
+            if len(members) < 2:
+                continue
+            for jid, plat, _ in members:
+                badges: list[str] = []
+                for other_id, other_plat, other_st in members:
+                    if other_id == jid:
+                        continue
+                    if other_st in ("applied", "interview", "offer"):
+                        badges.append(f"{other_st} on {other_plat}")
+                    elif other_plat != plat:
+                        badges.append(f"also on {other_plat}")
+                if badges:
+                    out[jid] = list(dict.fromkeys(badges))[:2]
+        return out
 
     def bulk_update_status(self, job_ids: list[int], status: str) -> int:
         if status not in VALID_STATUSES:

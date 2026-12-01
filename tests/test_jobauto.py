@@ -13,9 +13,10 @@ from pathlib import Path
 
 from jobauto.config import AppConfig, FilterConfig, load_config
 from jobauto.platforms import ADAPTERS, get_adapter
+from jobauto.platforms.ats import _parse_ats_url, _unwrap_ddg_href
 from jobauto.scoring import evaluate_job, extract_salary, extract_work_mode
 from jobauto.studio import StudioState, make_handler
-from jobauto.tracker import JobTracker
+from jobauto.tracker import JobTracker, role_company_fingerprint
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 EXAMPLE_CONFIG = REPO_ROOT / "profile.example.json"
@@ -84,6 +85,19 @@ class TestPlatformUrls(unittest.TestCase):
                 self.assertIn("fromage=1", url)
             elif name == "glints":
                 self.assertIn("sortBy=LATEST", url)
+            elif name == "ats":
+                self.assertIn("greenhouse.io", url)
+                self.assertIn("df=d", url)
+
+    def test_ats_url_helpers(self) -> None:
+        ddg = "https://duckduckgo.com/l/?uddg=https%3A%2F%2Fboards.greenhouse.io%2Facme%2Fjobs%2F49102"
+        clean = _unwrap_ddg_href(ddg)
+        self.assertEqual(clean, "https://boards.greenhouse.io/acme/jobs/49102")
+        self.assertEqual(_parse_ats_url(clean), ("Acme", "gh-acme-49102"))
+        self.assertEqual(
+            _parse_ats_url("https://jobs.lever.co/stripe/9f8c12a0-1234-5678"),
+            ("Stripe", "lever-stripe-9f8c12a0-123"),
+        )
 
 
 class TestTrackerAndStudioApi(unittest.TestCase):
@@ -135,6 +149,34 @@ class TestTrackerAndStudioApi(unittest.TestCase):
             )
             self.assertEqual(tr.skip_company("SpamAgency"), 1)
             self.assertEqual(tr.get_job(id3).status, "skipped")
+
+            # Cross-platform twin detection + auto-skip when applied
+            self.assertEqual(
+                role_company_fingerprint("Jr. Fullstack Developer", "PT. SIGMA GLOBAL TEKNOLOGI (SIGMATECH)"),
+                role_company_fingerprint("Jr Fullstack Developer", "PT Sigma Global Teknologi"),
+            )
+            _, twin_a = tr.upsert_job(
+                platform="jobstreet",
+                external_id="s1",
+                title="Jr. Fullstack Developer",
+                company="PT. SIGMA GLOBAL TEKNOLOGI (SIGMATECH)",
+                location="Jakarta",
+                url="https://id.jobstreet.com/job/9991",
+                score=9,
+            )
+            _, twin_b = tr.upsert_job(
+                platform="glints",
+                external_id="s2",
+                title="Jr Fullstack Developer",
+                company="PT Sigma Global Teknologi",
+                location="Jakarta",
+                url="https://glints.com/id/opportunities/jobs/9992",
+                score=9,
+            )
+            self.assertIn("also on glints", tr.cross_platform_map()[twin_a])
+            tr.update_status(twin_a, "applied")
+            self.assertEqual(tr.get_job(twin_b).status, "skipped")
+            self.assertIn("applied on jobstreet", tr.cross_platform_map()[twin_b])
 
             tr.export_csv(csv_out)
             csv_text = csv_out.read_text(encoding="utf-8")
@@ -203,6 +245,16 @@ class TestTrackerAndStudioApi(unittest.TestCase):
                 res3 = json.loads(urllib.request.urlopen(req3).read().decode())
                 self.assertTrue(res3["ok"])
                 Path(res3["path"]).unlink(missing_ok=True)
+
+                # Auto-watch endpoint
+                req4 = urllib.request.Request(
+                    f"http://127.0.0.1:{port}/api/autowatch",
+                    data=json.dumps({"interval_minutes": 60, "platforms": ["linkedin", "ats"]}).encode(),
+                    headers={"Content-Type": "application/json"},
+                )
+                res4 = json.loads(urllib.request.urlopen(req4).read().decode())
+                self.assertTrue(res4["ok"])
+                self.assertEqual(res4["auto_watch_minutes"], 60)
             finally:
                 srv.shutdown()
                 srv.server_close()
