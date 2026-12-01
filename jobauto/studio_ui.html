@@ -826,6 +826,10 @@
                     <svg class="ico" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" /></svg>
                     <span data-i18n="btn_stop_search">Stop</span>
                   </button>
+                  <button onclick="openHiringPostsFeed(this)" title="Search LinkedIn feed posts where hiring managers say 'we are hiring' (often not listed in Jobs tab)"
+                    class="inline-flex h-8 items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700">
+                    <span>Hiring Posts Feed &nearr;</span>
+                  </button>
                 </div>
 
                 <details>
@@ -1436,6 +1440,8 @@
           class="inline-flex h-8 items-center rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200" data-i18n="btn_open_job">Open Job</a>
         <a id="jdFindHr" href="#" target="_blank"
           class="inline-flex h-8 items-center rounded-md border border-indigo-200 bg-indigo-50 px-2.5 text-xs font-medium text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-300" data-i18n="btn_find_hr">Find HR</a>
+        <a id="jdFindLead" href="#" target="_blank" title="Find Engineering Manager / Tech Lead / CTO at this company"
+          class="inline-flex h-8 items-center rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700">Find Tech Lead</a>
         <button id="jdIntelBtn" onclick="fetchJobIntel(this)" title="Inspect applicants, posted date, hidden salary &amp; hiring team"
           class="inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700">Fetch Intel</button>
       </div>
@@ -2577,13 +2583,25 @@
       openInJobChrome(href, a);
     });
 
+    function openHiringPostsFeed(btnEl = null) {
+      const kws = (lastStatus && lastStatus.profile && lastStatus.profile.keywords) || [];
+      const primary = (kws[0] || 'Software Engineer').trim();
+      const query = `("hiring" OR "looking for") "${primary}"`;
+      const url = `https://www.linkedin.com/search/results/content/?keywords=${encodeURIComponent(query)}&datePosted=%22past-week%22&sortBy=%22date_posted%22`;
+      return openInJobChrome(url, btnEl);
+    }
+
     async function followupHr(company, title, days) {
       const btn = _captureClickedBtn();
       return withBtnLoading(btn, async () => {
-        const me = (lastStatus && lastStatus.profile && lastStatus.profile.full_name) || '';
+        const prof = (lastStatus && lastStatus.profile) || {};
+        const me = prof.full_name || '';
+        const portf = (prof.portfolio_url || '').trim();
+        const portfId = portf ? ` Portofolio saya: ${portf}.` : '';
+        const portfEn = portf ? ` Portfolio: ${portf}.` : '';
         const msg = currentLang === 'id'
-          ? `Halo tim HR ${company}, saya ${me || 'kandidat'} yang melamar posisi ${title} sekitar ${days} hari lalu. Saya sangat tertarik dengan peran ini dan siap diskusi jika ada informasi tambahan yang dibutuhkan. Terima kasih!`
-          : `Hi ${company} Recruiting Team, I applied for the ${title} role about ${days} days ago and remain very interested in contributing to the team. Happy to share any additional details if helpful — thank you!`;
+          ? `Halo tim HR ${company}, saya ${me || 'kandidat'} yang melamar posisi ${title} sekitar ${days} hari lalu. Saya sangat tertarik dengan peran ini dan siap diskusi jika ada informasi tambahan yang dibutuhkan.${portfId} Terima kasih!`
+          : `Hi ${company} Recruiting Team, I applied for the ${title} role about ${days} days ago and remain very interested in contributing to the team.${portfEn} Happy to share any additional details if helpful — thank you!`;
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(msg).catch(() => {});
         }
@@ -4050,6 +4068,8 @@
       document.getElementById('jdStatusSelect').value = j.status || 'new';
       document.getElementById('jdOpenUrl').href = j.url || '#';
       document.getElementById('jdFindHr').href = 'https://www.linkedin.com/search/results/people/?keywords=' + encodeURIComponent(`Talent Acquisition OR HR ${j.company}`);
+      const leadEl = document.getElementById('jdFindLead');
+      if (leadEl) leadEl.href = 'https://www.linkedin.com/search/results/people/?keywords=' + encodeURIComponent(`Engineering Manager OR Tech Lead OR CTO ${j.company}`);
 
       const gap = j.skill_gap || { matched: [], missing: [], match_pct: 0 };
       document.getElementById('jdMatchPct').textContent = `${gap.match_pct || 0}% match`;

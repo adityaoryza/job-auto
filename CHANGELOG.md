@@ -4,6 +4,12 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.4.1] - 2026-12-02
+
+### Added
+- **LinkedIn `Hiring Posts Feed ↗` Shortcut**: Added a 1-click button in the Scan bar that opens recent `"hiring" / "looking for"` LinkedIn feed posts matching your primary target role (sorted newest, past week) directly in Job-Auto Chrome — surfacing unadvertised roles not listed on the Jobs tab.
+- **`Find Tech Lead` & Auto-Portfolio in Follow-Up DM**: Added a `Find Tech Lead` button (`Engineering Manager OR Tech Lead OR CTO`) in the Job Detail Drawer and automatically included your `portfolio_url` inside `Follow-Up HR` DMs when configured.
+
 ## [2.4.0] - 2026-12-02
 
 ### Added
