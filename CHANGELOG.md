@@ -4,6 +4,11 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.2] - 2026-12-01
+
+### Fixed
+- **Zero-Rate-Limit Auto-Update Check**: Switched release version checks from unauthenticated `api.github.com` (60 req/hr IP limit) to `github.com/.../releases/latest` HEAD redirect resolution with REST API fallback, plus clearer error messages in the Studio toast.
+
 ## [1.2.1] - 2026-12-01
 
 ### Added

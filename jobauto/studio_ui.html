@@ -75,7 +75,7 @@
           <div class="grid h-6 w-6 place-items-center rounded-md bg-zinc-950 text-[11px] font-bold tracking-tight text-white dark:bg-white dark:text-zinc-950">JA</div>
           <span class="text-sm font-semibold tracking-tight">Job-Auto</span>
         </div>
-        <button id="verBadge" onclick="manualCheckUpdate()" title="Click to check for updates" class="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-500 transition hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-700">v1.2.1</button>
+        <button id="verBadge" onclick="manualCheckUpdate()" title="Click to check for updates" class="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-500 transition hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-700">v1.2.2</button>
       </div>
       <div id="updateBanner" class="hidden flex-col gap-1.5 rounded-lg border border-blue-200 bg-blue-50 p-2.5 text-xs dark:border-blue-800 dark:bg-blue-950/60">
         <div class="flex items-center justify-between font-semibold text-blue-800 dark:text-blue-200">
@@ -1608,7 +1608,7 @@
         } else {
           banner.classList.add('hidden');
           banner.classList.remove('flex');
-          if (force) toast(u.ok ? `Up to date (v${u.current_version})` : 'Could not check updates (repo may be private)');
+          if (force) toast(u.ok ? `Up to date (v${u.current_version})` : `Update check failed: ${u.error || 'network error'}`);
         }
       } catch {}
     }

@@ -30,39 +30,63 @@ def _parse_ver(v: str) -> tuple[int, ...]:
     return tuple(parts)
 
 
+def _fetch_latest_via_redirect() -> tuple[str, str, str]:
+    """Resolve latest release tag via github.com/releases/latest redirect (zero API rate limit)."""
+    latest_url = f"https://github.com/{GITHUB_REPO}/releases/latest"
+    req = urllib.request.Request(
+        latest_url,
+        method="HEAD",
+        headers={"User-Agent": f"JobAutoStudio/{APP_VERSION}"},
+    )
+    with urllib.request.urlopen(req, timeout=8) as resp:
+        final_url = str(resp.geturl() or "")
+    if "/releases/tag/" not in final_url:
+        raise ValueError(f"Unexpected redirect URL: {final_url}")
+    latest_tag = final_url.rstrip("/").split("/releases/tag/")[-1].strip()
+    if not latest_tag:
+        raise ValueError("Empty release tag from redirect")
+    win_asset_url = f"https://github.com/{GITHUB_REPO}/releases/download/{latest_tag}/JobAutoStudio-Windows-x64.zip"
+    return latest_tag, final_url, win_asset_url
+
+
 def check_for_update(*, force: bool = False) -> dict[str, Any]:
     """Query GitHub Releases for a newer version (cached for 15m)."""
     now = time.time()
     if not force and _CACHE["data"] is not None and (now - float(_CACHE["ts"])) < CACHE_TTL_SEC:
         return dict(_CACHE["data"])
 
-    api_url = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
-    req = urllib.request.Request(
-        api_url,
-        headers={"Accept": "application/vnd.github+json", "User-Agent": f"JobAutoStudio/{APP_VERSION}"},
-    )
+    mode = "exe" if IS_FROZEN else ("git" if (ROOT_DIR / ".git").is_dir() else "source")
     try:
-        with urllib.request.urlopen(req, timeout=5) as resp:
-            payload = json.loads(resp.read().decode("utf-8"))
-        latest_tag = str(payload.get("tag_name") or "").strip()
+        try:
+            latest_tag, release_url, win_asset_url = _fetch_latest_via_redirect()
+        except Exception:
+            # Fallback to GitHub REST API if redirect check fails
+            api_url = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
+            req = urllib.request.Request(
+                api_url,
+                headers={"Accept": "application/vnd.github+json", "User-Agent": f"JobAutoStudio/{APP_VERSION}"},
+            )
+            with urllib.request.urlopen(req, timeout=6) as resp:
+                payload = json.loads(resp.read().decode("utf-8"))
+            latest_tag = str(payload.get("tag_name") or "").strip()
+            release_url = str(payload.get("html_url") or f"https://github.com/{GITHUB_REPO}/releases")
+            win_asset_url = ""
+            for asset in payload.get("assets") or []:
+                name = str(asset.get("name") or "")
+                if name.lower().endswith(".zip") and "windows" in name.lower():
+                    win_asset_url = str(asset.get("browser_download_url") or "")
+                    break
+
         latest_ver = latest_tag.lstrip("vV")
         has_update = bool(latest_ver) and _parse_ver(latest_ver) > _parse_ver(APP_VERSION)
-
-        win_asset_url = ""
-        for asset in payload.get("assets") or []:
-            name = str(asset.get("name") or "")
-            if name.lower().endswith(".zip") and "windows" in name.lower():
-                win_asset_url = str(asset.get("browser_download_url") or "")
-                break
-
         result = {
             "ok": True,
             "current_version": APP_VERSION,
             "latest_version": latest_ver or APP_VERSION,
             "has_update": has_update,
-            "release_url": str(payload.get("html_url") or f"https://github.com/{GITHUB_REPO}/releases"),
+            "release_url": release_url,
             "download_url": win_asset_url,
-            "mode": "exe" if IS_FROZEN else ("git" if (ROOT_DIR / ".git").is_dir() else "source"),
+            "mode": mode,
         }
     except Exception as exc:
         result = {
@@ -71,7 +95,7 @@ def check_for_update(*, force: bool = False) -> dict[str, Any]:
             "latest_version": APP_VERSION,
             "has_update": False,
             "error": str(exc),
-            "mode": "exe" if IS_FROZEN else ("git" if (ROOT_DIR / ".git").is_dir() else "source"),
+            "mode": mode,
         }
 
     _CACHE["ts"] = now
