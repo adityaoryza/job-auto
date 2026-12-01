@@ -21,6 +21,10 @@ DisableDirPage=auto
 DisableProgramGroupPage=yes
 DisableReadyPage=yes
 WizardStyle=modern
+SetupIconFile=assets\app.ico
+WizardImageFile=assets\wizard_large.bmp
+WizardSmallImageFile=assets\wizard_small.bmp
+WizardImageStretch=yes
 Compression=lzma2/ultra64
 SolidCompression=yes
 ArchitecturesAllowed=x64compatible
@@ -33,6 +37,9 @@ RestartApplications=no
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
+
+[Messages]
+BeveledLabel=Job-Auto Studio · Aditya Oryza · adityaoryza.my.id
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a &Desktop shortcut"; GroupDescription: "Shortcuts:"

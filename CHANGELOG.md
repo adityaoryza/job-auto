@@ -4,6 +4,11 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.1] - 2026-12-02
+
+### Changed
+- **Custom Monochrome Brand Identity for Windows App & Installer**: Replaced the default Inno Setup CD-box artwork and generic executable icon with a custom obsidian monochrome `JA` icon (`assets/app.ico`) and wizard banners (`assets/wizard_large.bmp`, `assets/wizard_small.bmp`) featuring subtle `by Aditya Oryza · adityaoryza.my.id` branding and installer footer watermark.
+
 ## [2.3.0] - 2026-12-02
 
 ### Added

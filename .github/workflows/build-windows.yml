@@ -40,6 +40,7 @@ jobs:
         run: |
           pyinstaller --noconfirm --onedir --windowed `
             --name JobAutoStudio `
+            --icon assets/app.ico `
             --version-file windows_version_info.txt `
             --collect-all playwright `
             --collect-all pypdf `
