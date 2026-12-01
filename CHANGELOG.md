@@ -4,6 +4,12 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.0] - 2026-12-02
+
+### Added
+- **1-Click Windows Installer (`JobAutoStudio-Setup.exe`)**: Added a modern 3-step Inno Setup 6 installer (`installer.iss`) built automatically in GitHub Actions alongside the portable ZIP and `SHA256SUMS.txt` — installs cleanly per-user (no Admin UAC prompt), creates Desktop & Start Menu shortcuts, registers clean Windows uninstall, and links publisher/support metadata to `https://adityaoryza.my.id`.
+- **Subtle Sidebar Website Link**: Added a quiet `adityaoryza.my.id ↗` link at the bottom of the Studio sidebar.
+
 ## [2.2.5] - 2026-12-01
 
 ### Changed

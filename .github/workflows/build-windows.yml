@@ -70,17 +70,45 @@ jobs:
           $p = Start-Process -FilePath "dist/JobAutoStudio/JobAutoStudio.exe" -ArgumentList "--selftest" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "EXE selftest failed with exit code $($p.ExitCode)" }
 
-      - name: Package ZIP archive & SHA256 checksum
+      - name: Build Windows Installer (Inno Setup)
+        run: |
+          $ver = (python -c "from jobauto import APP_VERSION; print(APP_VERSION)").Trim()
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+          }
+          & $iscc "/DMyAppVersion=$ver" "installer.iss"
+          if (-not (Test-Path "JobAutoStudio-Setup.exe")) { throw "JobAutoStudio-Setup.exe was not generated" }
+
+      - name: Optional Windows Code Signing (Installer)
+        env:
+          SIGN_CERT_B64: ${{ secrets.WINDOWS_SIGN_CERT_B64 }}
+          SIGN_CERT_PASS: ${{ secrets.WINDOWS_SIGN_CERT_PASSWORD }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:SIGN_CERT_B64)) {
+            Write-Host "Skipping installer signing (WINDOWS_SIGN_CERT_B64 secret not set)."
+            exit 0
+          }
+          $pfxPath = Join-Path $env:RUNNER_TEMP "codesign-setup.pfx"
+          [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:SIGN_CERT_B64))
+          $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" | Select-Object -Last 1
+          if (-not $signtool) { throw "signtool.exe not found" }
+          & $signtool.FullName sign /fd SHA256 /f $pfxPath /p $env:SIGN_CERT_PASS /tr http://timestamp.digicert.com /td SHA256 "JobAutoStudio-Setup.exe"
+          Remove-Item $pfxPath -Force
+
+      - name: Package ZIP archive & SHA256 checksums
         run: |
           Compress-Archive -Path "dist/JobAutoStudio" -DestinationPath "JobAutoStudio-Windows-x64.zip" -Force
-          $hash = (Get-FileHash -Algorithm SHA256 "JobAutoStudio-Windows-x64.zip").Hash.ToLower()
-          "$hash  JobAutoStudio-Windows-x64.zip" | Out-File -FilePath "SHA256SUMS.txt" -Encoding ascii -NoNewline
+          $zipHash = (Get-FileHash -Algorithm SHA256 "JobAutoStudio-Windows-x64.zip").Hash.ToLower()
+          $setupHash = (Get-FileHash -Algorithm SHA256 "JobAutoStudio-Setup.exe").Hash.ToLower()
+          @("$zipHash  JobAutoStudio-Windows-x64.zip", "$setupHash  JobAutoStudio-Setup.exe") -join "`n" | Out-File -FilePath "SHA256SUMS.txt" -Encoding ascii -NoNewline
 
       - name: Upload Build Artifact
         uses: actions/upload-artifact@v4
         with:
           name: JobAutoStudio-Windows-x64
           path: |
+            JobAutoStudio-Setup.exe
             JobAutoStudio-Windows-x64.zip
             SHA256SUMS.txt
 
@@ -90,6 +118,6 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           python scripts/extract_release_notes.py "${{ github.ref_name }}" release_notes.md
-          gh release create "${{ github.ref_name }}" "JobAutoStudio-Windows-x64.zip" "SHA256SUMS.txt" `
+          gh release create "${{ github.ref_name }}" "JobAutoStudio-Setup.exe" "JobAutoStudio-Windows-x64.zip" "SHA256SUMS.txt" `
             --title "Job-Auto Studio ${{ github.ref_name }}" `
             --notes-file release_notes.md

@@ -317,6 +317,11 @@
             </svg>
           </button>
         </div>
+
+        <div class="flex items-center justify-between px-1 pt-0.5 text-[10.5px] text-zinc-400 dark:text-zinc-500">
+          <span>Job-Auto Studio</span>
+          <a href="https://adityaoryza.my.id" target="_blank" rel="noopener" class="font-mono transition hover:text-zinc-700 hover:underline dark:hover:text-zinc-300">adityaoryza.my.id &nearr;</a>
+        </div>
       </div>
     </aside>
 
@@ -2565,7 +2570,7 @@
       if (!a) return;
       const href = a.getAttribute('href') || '';
       if (!/^https?:\/\//i.test(href)) return;
-      if (/github\.com\/adityaoryza\/job-auto\/releases/i.test(href)) return;
+      if (/github\.com\/adityaoryza\/job-auto\/releases|adityaoryza\.my\.id/i.test(href)) return;
       ev.preventDefault();
       openInJobChrome(href, a);
     });
