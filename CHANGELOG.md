@@ -1,0 +1,44 @@
+# Changelog
+
+All notable changes to **Job-Auto Studio** are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [1.2.1] - 2026-12-01
+
+### Added
+- **Official Platform Icons**: Replaced plain text platform labels with official brand favicons (with brand-colored monogram fallbacks) across Search platform chips, Queue rows, Review Dock, and Insights.
+- **Repository Documentation**: Added `CHANGELOG.md` and `CONTRIBUTING.md`, plus GitHub repository topics and metadata.
+
+## [1.2.0] - 2026-12-01
+
+### Added
+- **+ Add New Profile** modal right in the sidebar Account Switcher (create multiple isolated profiles with separate SQLite databases).
+- **1-Click Self-Updater**: Automatic GitHub Release version check with an in-app **Update & Restart** button (Windows `.exe` silent batch swap without Mark-of-the-Web prompts, plus `git pull` for source installs).
+- **Multi-Industry Smart CV Auto-Setup**: PDF resume parser supporting Tech, Customer Service, Translation, Education, Marketing/Content, Admin, Finance, HR, Design, and Sales.
+- **Salary & Work-Mode Intelligence**: Automatic `IDR`/`USD`/`SGD`/`EUR` salary extraction, currency-normalized Highest Salary sorting, and `Remote`/`Hybrid`/`Onsite` filters.
+- **Cross-Platform Duplicate Detection**: Fingerprints `(company, role)` across boards and auto-skips duplicates once applied.
+- **Insights Tab & Follow-Up Reminders**: Conversion analytics by CV and platform, plus `>7d` follow-up reminders and HR Cold DM helper.
+
+### Fixed
+- Eliminated false-positive role detection (e.g., `"Finance Staff"`) on software engineering resumes.
+- Replaced native `prompt()` dialogs with a custom Daily Goal modal (`zero` vanilla browser popups).
+
+## [1.1.1] - 2026-12-01
+
+### Fixed
+- Eliminated flashing PowerShell console windows every 2.5 seconds on Windows `.exe` by switching browser status polling to pure HTTP CDP checks and adding `CREATE_NO_WINDOW`.
+- Fixed `[WinError 10013]` socket permission errors on Windows by auto-falling back across local ports (`8765..8789`, then ephemeral port `0`).
+- Guarded `sys.stdout`/`sys.stderr` when running as a PyInstaller `--windowed` executable.
+
+## [1.1.0] - 2026-12-01
+
+### Added
+- Responsive Tailwind CSS Studio UI with half-screen adaptive layout (`xl:` drawer breakpoint) and zero-overflow card list.
+- Standalone Windows Desktop App (`JobAutoStudio.exe`) built via GitHub Actions with version metadata and `--selftest` smoke check.
+
+## [1.0.0] - 2026-12-01
+
+### Added
+- Initial release of Job-Auto Studio with CLI and local web studio across 8 job boards (LinkedIn, JobStreet, Glints, Dealls, Kalibrr, Indeed, Direct ATS, RemoteOK).
+- Human-in-the-loop Chrome/Brave CDP pre-fill that always pauses before final submission.

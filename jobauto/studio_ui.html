@@ -75,7 +75,7 @@
           <div class="grid h-6 w-6 place-items-center rounded-md bg-zinc-950 text-[11px] font-bold tracking-tight text-white dark:bg-white dark:text-zinc-950">JA</div>
           <span class="text-sm font-semibold tracking-tight">Job-Auto</span>
         </div>
-        <button id="verBadge" onclick="manualCheckUpdate()" title="Click to check for updates" class="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-500 transition hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-700">v1.2.0</button>
+        <button id="verBadge" onclick="manualCheckUpdate()" title="Click to check for updates" class="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-500 transition hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-700">v1.2.1</button>
       </div>
       <div id="updateBanner" class="hidden flex-col gap-1.5 rounded-lg border border-blue-200 bg-blue-50 p-2.5 text-xs dark:border-blue-800 dark:bg-blue-950/60">
         <div class="flex items-center justify-between font-semibold text-blue-800 dark:text-blue-200">
@@ -678,6 +678,34 @@
 
     const VIEW_TITLES = { setup: 'Browser & Profile', search: 'Search Jobs', queue: 'Queue & Apply', insights: 'Insights' };
 
+    const PLATFORM_META = {
+      linkedin: { label: 'LinkedIn', domain: 'linkedin.com', bg: '#0A66C2', fg: '#ffffff', short: 'in' },
+      jobstreet: { label: 'JobStreet', domain: 'id.jobstreet.com', bg: '#E60278', fg: '#ffffff', short: 'JS' },
+      glints: { label: 'Glints', domain: 'glints.com', bg: '#017EB7', fg: '#ffffff', short: 'GL' },
+      dealls: { label: 'Dealls', domain: 'dealls.com', bg: '#6941C6', fg: '#ffffff', short: 'DL' },
+      kalibrr: { label: 'Kalibrr', domain: 'kalibrr.com', bg: '#1A73E8', fg: '#ffffff', short: 'KB' },
+      indeed: { label: 'Indeed', domain: 'indeed.com', bg: '#2164F3', fg: '#ffffff', short: 'id' },
+      ats: { label: 'ATS Direct', domain: 'greenhouse.io', bg: '#059669', fg: '#ffffff', short: 'AT' },
+      remoteok: { label: 'RemoteOK', domain: 'remoteok.com', bg: '#FF4742', fg: '#ffffff', short: 'RO' },
+    };
+
+    function platformIconHtml(plat) {
+      const key = String(plat || '').toLowerCase();
+      const meta = PLATFORM_META[key] || { label: plat, domain: '', bg: '#52525b', fg: '#ffffff', short: key.slice(0, 2).toUpperCase() };
+      const fav = meta.domain ? `https://www.google.com/s2/favicons?domain=${meta.domain}&sz=32` : '';
+      const fallback = `<span class="hidden h-3.5 w-3.5 shrink-0 items-center justify-center rounded-[3px] text-[8px] font-bold leading-none" style="background:${meta.bg};color:${meta.fg};">${esc(meta.short)}</span>`;
+      if (!fav) {
+        return `<span class="inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-[3px] text-[8px] font-bold leading-none" style="background:${meta.bg};color:${meta.fg};">${esc(meta.short)}</span>`;
+      }
+      return `<img src="${fav}" alt="" width="14" height="14" class="h-3.5 w-3.5 shrink-0 rounded-[3px] object-contain" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex';" />${fallback}`;
+    }
+
+    function platformBadgeHtml(plat) {
+      const key = String(plat || '').toLowerCase();
+      const meta = PLATFORM_META[key] || { label: plat };
+      return `<span class="inline-flex items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2 py-0.5 text-[11px] font-medium text-zinc-700 shadow-2xs dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">${platformIconHtml(key)}<span>${esc(meta.label)}</span></span>`;
+    }
+
     const STATUS_BADGE_CLS = {
       new: 'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300',
       shortlisted: 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300',
@@ -925,12 +953,14 @@
       // Platform checkboxes
       if (!platformsRendered && st.platforms) {
         platformsRendered = true;
-        document.getElementById('platformChecks').innerHTML = st.platforms.map(pl =>
-          `<label class="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium capitalize transition hover:border-zinc-300 has-[:checked]:border-blue-300 has-[:checked]:bg-blue-50 has-[:checked]:text-blue-700 dark:border-zinc-700 dark:bg-zinc-900 dark:has-[:checked]:border-blue-800 dark:has-[:checked]:bg-blue-950/50 dark:has-[:checked]:text-blue-300">
+        document.getElementById('platformChecks').innerHTML = st.platforms.map(pl => {
+          const meta = PLATFORM_META[pl] || { label: pl };
+          return `<label class="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium transition hover:border-zinc-300 has-[:checked]:border-blue-300 has-[:checked]:bg-blue-50 has-[:checked]:text-blue-700 dark:border-zinc-700 dark:bg-zinc-900 dark:has-[:checked]:border-blue-800 dark:has-[:checked]:bg-blue-950/50 dark:has-[:checked]:text-blue-300">
             <input type="checkbox" name="plat" value="${pl}" ${defaultChecked.has(pl) ? 'checked' : ''} />
-            <span>${pl}</span>
-          </label>`
-        ).join('');
+            ${platformIconHtml(pl)}
+            <span>${esc(meta.label)}</span>
+          </label>`;
+        }).join('');
       }
 
       // Pipeline sidebar
@@ -962,9 +992,9 @@
         document.getElementById('dockTitle').textContent = `#${act.job_id} ${act.title}`;
         const hrUrl = 'https://www.linkedin.com/search/results/people/?keywords=' + encodeURIComponent(`Talent Acquisition OR HR ${act.company}`);
         document.getElementById('dockMeta').innerHTML =
-          `${esc(act.company)} · ${esc(act.location)} · ${esc(act.platform)} · ` +
+          `<span class="inline-flex flex-wrap items-center gap-1.5">${esc(act.company)} · ${esc(act.location)} · ${platformBadgeHtml(act.platform)} · ` +
           `<a class="font-medium text-blue-600 hover:underline dark:text-blue-400" href="${esc(act.url)}" target="_blank">Open URL</a> · ` +
-          `<a class="font-medium text-indigo-600 hover:underline dark:text-indigo-400" href="${esc(hrUrl)}" target="_blank">Find HR on LinkedIn</a>`;
+          `<a class="font-medium text-indigo-600 hover:underline dark:text-indigo-400" href="${esc(hrUrl)}" target="_blank">Find HR on LinkedIn</a></span>`;
         document.getElementById('dockBadge').textContent = act.state || 'ready';
 
         const filled = (act.filled_fields || []).length
@@ -1280,7 +1310,7 @@
 
             <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 pl-7 lg:justify-end lg:pl-0">
               <div class="flex items-center gap-1.5">
-                <span class="rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 font-mono text-[10.5px] text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">${esc(j.platform)}</span>
+                ${platformBadgeHtml(j.platform)}
                 <span class="inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold capitalize ${badgeCls}">${esc(j.status)}</span>
                 ${followUp}
               </div>
@@ -1431,8 +1461,8 @@
         ? byPlat.map(r => `
             <div class="flex items-center justify-between gap-3 px-5 py-3">
               <div class="min-w-0 flex-1">
-                <div class="text-xs font-semibold capitalize">${esc(r.platform)}</div>
-                <div class="text-xs text-zinc-500">${r.total} discovered · ${r.sent} applied · ${r.positive} interview/offer</div>
+                <div class="flex items-center gap-2 text-xs font-semibold">${platformIconHtml(r.platform)}<span>${esc((PLATFORM_META[r.platform] || {label: r.platform}).label)}</span></div>
+                <div class="mt-0.5 text-xs text-zinc-500">${r.total} discovered · ${r.sent} applied · ${r.positive} interview/offer</div>
               </div>
               <span class="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 font-mono text-xs font-semibold text-blue-700 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300">${r.rate_pct}%</span>
             </div>`).join('')
