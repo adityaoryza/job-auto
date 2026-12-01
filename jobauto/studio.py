@@ -69,6 +69,7 @@ class StudioState:
         self.alert_seq: int = 0
         self.last_alert: dict[str, Any] | None = None
         self.last_sync_summary: dict[str, Any] | None = None
+        self.sync_progress: dict[str, Any] | None = None
         self.auto_sync_after_watch: bool = True
         self.headed_mode: bool = False  # Default False = silent background headless; toggle ON for Developer headed view
         self.last_client_ping: float = 0.0
@@ -411,6 +412,7 @@ class StudioState:
                 "platforms": sorted(ADAPTERS),
                 "syncable_portals": list(SYNCABLE_PORTALS),
                 "last_sync_summary": self.last_sync_summary,
+                "sync_progress": self.sync_progress,
                 "linkedin_reachouts": self.load_reachouts(),
                 "headed_mode": self.headed_mode,
                 "auto_watch_minutes": self.auto_watch_minutes,
@@ -731,6 +733,48 @@ class StudioState:
             self.current_task = f"Syncing status ({', '.join(targets_desc)})"
             total_steps = len(targets_desc)
             self.progress = {"done": 0, "total": total_steps}
+            self.sync_progress = {
+                "active": True,
+                "stopping": False,
+                "started_at": time.time(),
+                "finished_at": None,
+                "done": 0,
+                "total": total_steps,
+                "message": "Preparing Chrome/Brave CDP session...",
+                "targets": [
+                    {"id": tid, "state": "queued", "detail": "Waiting...", "count": 0}
+                    for tid in targets_desc
+                ],
+            }
+
+        def _update_sync_target(
+            target_id: str,
+            *,
+            state: str | None = None,
+            detail: str | None = None,
+            count: int | None = None,
+            message: str | None = None,
+            done_n: int | None = None,
+        ) -> None:
+            with self.lock:
+                sp = self.sync_progress
+                if not sp:
+                    return
+                if message is not None:
+                    sp["message"] = message
+                if done_n is not None:
+                    sp["done"] = done_n
+                if self.stop_event.is_set():
+                    sp["stopping"] = True
+                for t_item in sp.get("targets", []):
+                    if t_item["id"] == target_id:
+                        if state is not None:
+                            t_item["state"] = state
+                        if detail is not None:
+                            t_item["detail"] = detail
+                        if count is not None:
+                            t_item["count"] = count
+                        break
 
         def _worker() -> None:
             spawned_headless = stop_headless_after
@@ -746,6 +790,9 @@ class StudioState:
                     )
                 vis_txt = "background minimized" if spawned_headless else ("headed" if use_headed else "CDP aktif")
                 self.log("info", f"Memulai Sync Portal & Gmail ({vis_txt})...")
+                with self.lock:
+                    if self.sync_progress:
+                        self.sync_progress["message"] = f"Connected ({vis_txt}) — scanning {total_steps} source(s)..."
 
                 cfg = load_config(self.config_path) if self.config_path.is_file() else None
                 tracker = self.tracker()
@@ -755,7 +802,9 @@ class StudioState:
 
                 def _sync_one_portal(plat: str) -> None:
                     if self.stop_event.is_set():
+                        _update_sync_target(plat, state="skipped", detail="Stopped")
                         return
+                    _update_sync_target(plat, state="running", detail="Connecting...", message=f"Scanning {plat}...")
                     try:
                         with sync_playwright() as p:
                             with open_context(p, headless=False, slow_mo=0, cdp_url=active_cdp) as (ctx, is_cdp):
@@ -763,10 +812,24 @@ class StudioState:
                                 if is_cdp and not use_headed:
                                     set_browser_window_state(ctx, page, "minimized")
                                 try:
-                                    recs, note = scrape_portal_applications(page, plat)
+                                    recs, note = scrape_portal_applications(
+                                        page,
+                                        plat,
+                                        progress_cb=lambda d: _update_sync_target(
+                                            plat, state="running", detail=d, message=f"{plat}: {d}"
+                                        ),
+                                        stop_event=self.stop_event,
+                                    )
                                     with rec_lock:
                                         all_records.extend(recs)
                                     self.log("info", f"Sync {note}")
+                                    is_skipped = "belum login" in note.lower() or "belum didukung" in note.lower()
+                                    _update_sync_target(
+                                        plat,
+                                        state="skipped" if is_skipped else "done",
+                                        detail="Belum login" if "belum login" in note.lower() else f"{len(recs)} checked",
+                                        count=len(recs),
+                                    )
                                 finally:
                                     if is_cdp:
                                         try:
@@ -777,12 +840,14 @@ class StudioState:
                     except Exception as exc:
                         msg = str(exc).splitlines()[0]
                         self.log("warn", f"Sync {plat} dilewati: {msg}")
+                        _update_sync_target(plat, state="error", detail=msg[:60])
                     finally:
                         with rec_lock:
                             done_steps["n"] += 1
                             dn = done_steps["n"]
                         with self.lock:
                             self.progress = {"done": dn, "total": total_steps}
+                        _update_sync_target(plat, done_n=dn)
 
                 if clean_portals:
                     max_w = min(3, len(clean_portals))
@@ -792,21 +857,40 @@ class StudioState:
                             fut.result()
 
                 # Reconcile portal results first so newly imported 'applied' jobs can also be matched in Gmail!
+                with self.lock:
+                    if self.sync_progress:
+                        self.sync_progress["message"] = f"Saving {len(all_records)} portal records..."
                 summary = tracker.apply_portal_sync(all_records, import_missing=import_missing)
 
                 if include_gmail and not self.stop_event.is_set():
+                    _update_sync_target("gmail", state="running", detail="Scanning Gmail...", message="Scanning Gmail HR Inbox...")
                     try:
                         active_jobs = [
-                            j for j in tracker.list_jobs(limit=500) if j.status in ("applied", "interview", "shortlisted")
+                            j for j in tracker.list_jobs(limit=5000) if j.status in ("applied", "interview", "shortlisted")
                         ]
+                        g_recs: list[Any] = []
                         with sync_playwright() as p:
                             with open_context(p, headless=False, slow_mo=0, cdp_url=active_cdp) as (ctx, is_cdp):
                                 page = ctx.new_page()
                                 if is_cdp and not use_headed:
                                     set_browser_window_state(ctx, page, "minimized")
                                 try:
-                                    g_recs, g_note = scrape_gmail_hr_updates(page, active_jobs)
+                                    g_recs, g_note = scrape_gmail_hr_updates(
+                                        page,
+                                        active_jobs,
+                                        progress_cb=lambda d: _update_sync_target(
+                                            "gmail", state="running", detail=d, message=f"Gmail: {d}"
+                                        ),
+                                        stop_event=self.stop_event,
+                                    )
                                     self.log("info", f"Sync {g_note}")
+                                    is_skip_g = "belum login" in g_note.lower()
+                                    _update_sync_target(
+                                        "gmail",
+                                        state="skipped" if is_skip_g else "done",
+                                        detail="Belum login" if is_skip_g else f"{len(g_recs)} matched",
+                                        count=len(g_recs),
+                                    )
                                 finally:
                                     if is_cdp:
                                         try:
@@ -820,27 +904,51 @@ class StudioState:
                             summary["updated"] = int(summary["updated"]) + int(g_sum["updated"])
                             summary["promoted"] = [*summary["promoted"], *g_sum["promoted"]]
                     except Exception as exc:
-                        self.log("warn", f"Sync gmail dilewati: {str(exc).splitlines()[0]}")
+                        err_g = str(exc).splitlines()[0]
+                        self.log("warn", f"Sync gmail dilewati: {err_g}")
+                        _update_sync_target("gmail", state="error", detail=err_g[:60])
                     finally:
                         with rec_lock:
                             done_steps["n"] += 1
                             dn = done_steps["n"]
                         with self.lock:
                             self.progress = {"done": dn, "total": total_steps}
+                        _update_sync_target("gmail", done_n=dn)
+                elif include_gmail:
+                    _update_sync_target("gmail", state="skipped", detail="Stopped")
 
                 if include_linkedin_inbox and not self.stop_event.is_set():
+                    _update_sync_target(
+                        "linkedin-inbox", state="running", detail="Scanning LinkedIn Inbox...", message="Scanning LinkedIn HR Inbox..."
+                    )
                     try:
                         active_jobs = [
-                            j for j in tracker.list_jobs(limit=500) if j.status in ("applied", "interview", "shortlisted")
+                            j for j in tracker.list_jobs(limit=5000) if j.status in ("applied", "interview", "shortlisted")
                         ]
+                        li_reachouts: list[dict[str, Any]] = []
+                        li_updates: list[Any] = []
                         with sync_playwright() as p:
                             with open_context(p, headless=False, slow_mo=0, cdp_url=active_cdp) as (ctx, is_cdp):
                                 page = ctx.new_page()
                                 if is_cdp and not use_headed:
                                     set_browser_window_state(ctx, page, "minimized")
                                 try:
-                                    li_reachouts, li_updates, li_note = scrape_linkedin_inbox(page, active_jobs)
+                                    li_reachouts, li_updates, li_note = scrape_linkedin_inbox(
+                                        page,
+                                        active_jobs,
+                                        progress_cb=lambda d: _update_sync_target(
+                                            "linkedin-inbox", state="running", detail=d, message=f"LinkedIn Inbox: {d}"
+                                        ),
+                                        stop_event=self.stop_event,
+                                    )
                                     self.log("info", f"Sync {li_note}")
+                                    is_skip_li = "belum login" in li_note.lower()
+                                    _update_sync_target(
+                                        "linkedin-inbox",
+                                        state="skipped" if is_skip_li else "done",
+                                        detail="Belum login" if is_skip_li else f"{len(li_reachouts)} reach-outs",
+                                        count=len(li_reachouts),
+                                    )
                                 finally:
                                     if is_cdp:
                                         try:
@@ -856,16 +964,29 @@ class StudioState:
                             summary["updated"] = int(summary["updated"]) + int(li_sum["updated"])
                             summary["promoted"] = [*summary["promoted"], *li_sum["promoted"]]
                     except Exception as exc:
-                        self.log("warn", f"Sync linkedin-inbox dilewati: {str(exc).splitlines()[0]}")
+                        err_li = str(exc).splitlines()[0]
+                        self.log("warn", f"Sync linkedin-inbox dilewati: {err_li}")
+                        _update_sync_target("linkedin-inbox", state="error", detail=err_li[:60])
                     finally:
                         with rec_lock:
                             done_steps["n"] += 1
                             dn = done_steps["n"]
                         with self.lock:
                             self.progress = {"done": dn, "total": total_steps}
+                        _update_sync_target("linkedin-inbox", done_n=dn)
+                elif include_linkedin_inbox:
+                    _update_sync_target("linkedin-inbox", state="skipped", detail="Stopped")
 
                 summary["synced_at"] = datetime.datetime.now().strftime("%H:%M:%S")
                 with self.lock:
+                    if self.sync_progress:
+                        summary["per_target"] = [dict(t) for t in self.sync_progress.get("targets", [])]
+                        self.sync_progress["active"] = False
+                        self.sync_progress["stopping"] = False
+                        self.sync_progress["finished_at"] = time.time()
+                        self.sync_progress["message"] = (
+                            f"Done: {summary['checked']} checked · {summary['updated']} updated · {summary['imported']} imported"
+                        )
                     self.last_sync_summary = summary
 
                 promoted = list(summary.get("promoted") or [])
@@ -893,10 +1014,18 @@ class StudioState:
                 )
             except Exception as exc:
                 self.log("error", f"Sync status gagal: {exc}")
+                with self.lock:
+                    if self.sync_progress:
+                        self.sync_progress["active"] = False
+                        self.sync_progress["finished_at"] = time.time()
+                        self.sync_progress["message"] = f"Error: {str(exc).splitlines()[0]}"
             finally:
                 if spawned_headless:
                     stop_headless_cdp("chrome")
                 with self.lock:
+                    if self.sync_progress and self.sync_progress.get("active"):
+                        self.sync_progress["active"] = False
+                        self.sync_progress["finished_at"] = time.time()
                     self.busy = False
                     self.current_task = ""
                     self.progress = None

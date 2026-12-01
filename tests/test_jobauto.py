@@ -635,6 +635,107 @@ class TestTrackerAndStudioApi(unittest.TestCase):
         self.assertEqual(d3["company"], "Pixora")
         self.assertEqual(d3["role"], "Senior Backend Engineer")
 
+    def test_linkedin_full_pagination_over_200_and_progress(self) -> None:
+        import threading
+        from jobauto.sync_status import _scrape_linkedin
+
+        class _FakeLocator:
+            def __init__(self, visible: bool, text: str = "", on_click=None, enabled: bool = True, aria_disabled: str = "") -> None:
+                self._visible = visible
+                self._text = text
+                self._on_click = on_click
+                self._enabled = enabled
+                self._aria_disabled = aria_disabled
+
+            @property
+            def first(self):
+                return self
+
+            def nth(self, _i: int):
+                return self
+
+            def count(self) -> int:
+                return 1 if self._visible else 0
+
+            def is_visible(self) -> bool:
+                return self._visible
+
+            def is_enabled(self) -> bool:
+                return self._enabled
+
+            def get_attribute(self, name: str) -> str:
+                if name == "aria-disabled":
+                    return self._aria_disabled
+                return ""
+
+            def inner_text(self) -> str:
+                return self._text
+
+            def scroll_into_view_if_needed(self, timeout: int = 2000) -> None:
+                pass
+
+            def click(self, timeout: int = 3500) -> None:
+                if self._on_click:
+                    self._on_click()
+
+        class _FakeLinkedInPage:
+            def __init__(self, total_pages: int = 25, per_page: int = 10) -> None:
+                self.url = "https://www.linkedin.com/jobs-tracker/"
+                self.total_pages = total_pages
+                self.per_page = per_page
+                self.active_tab = "Applied"
+                self.page_idx = 0
+
+            def goto(self, url: str, **_kw) -> None:
+                self.url = url
+
+            def wait_for_timeout(self, _ms: int) -> None:
+                pass
+
+            def locator(self, selector: str, has_text=None):
+                if has_text is not None:
+                    pat = getattr(has_text, "pattern", str(has_text))
+                    if "Applied" in pat:
+                        def _click_applied():
+                            self.active_tab = "Applied"
+                            self.page_idx = 0
+                        return _FakeLocator(True, "Applied · 250", on_click=_click_applied)
+                    return _FakeLocator(False)
+                if "Next" in selector and self.page_idx + 1 < self.total_pages:
+                    def _next():
+                        self.page_idx += 1
+                    return _FakeLocator(True, "Next", on_click=_next)
+                return _FakeLocator(False)
+
+            def evaluate(self, script: str):
+                if "scrollTo" in script:
+                    return None
+                # Simulate 25 pages of 10 jobs each = 250 jobs total
+                start = self.page_idx * self.per_page
+                return [
+                    {
+                        "href": f"/jobs/view/{10000 + start + i}/",
+                        "jid": str(10000 + start + i),
+                        "segs": [f"Software Engineer {start + i}", f"Acme Corp {start + i} · Jakarta", "Applied 2d ago"],
+                        "cardText": f"Software Engineer {start + i}\nAcme Corp {start + i}\nApplied 2d ago",
+                    }
+                    for i in range(self.per_page)
+                ]
+
+        progress_events: list[str] = []
+        fake_page = _FakeLinkedInPage(total_pages=25, per_page=10)
+        recs, note = _scrape_linkedin(fake_page, progress_cb=progress_events.append)
+        self.assertEqual(len(recs), 250)
+        self.assertIn("250", note)
+        self.assertTrue(any("Applied p.25" in ev for ev in progress_events))
+
+        # Verify stop_event halts pagination early
+        stop_ev = threading.Event()
+        stop_ev.set()
+        fake_page2 = _FakeLinkedInPage(total_pages=25, per_page=10)
+        recs_stopped, _ = _scrape_linkedin(fake_page2, stop_event=stop_ev)
+        self.assertEqual(len(recs_stopped), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

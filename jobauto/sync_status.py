@@ -7,7 +7,7 @@ from __future__ import annotations
 import datetime
 import re
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Callable
 from urllib.parse import quote_plus, urljoin
 
 from .scoring import extract_salary, extract_work_mode
@@ -321,174 +321,384 @@ def match_email_to_jobs(
 # ---------------- Per-Platform Verified Scrapers ----------------
 
 
-def _scrape_linkedin(page: Any) -> tuple[list[SyncedApplication], str]:
-    """Sync LinkedIn's /jobs-tracker/ via client-side tab clicks (direct ?stage= URLs 404 on cold load)
-    and paginate 'Next' up to 5 pages (~100 recent applications) across Applied, Interview, and Archived."""
+def _is_stopped(stop_event: Any) -> bool:
+    return bool(stop_event is not None and callable(getattr(stop_event, "is_set", None)) and stop_event.is_set())
+
+
+def _report_progress(progress_cb: Callable[[str], None] | None, detail: str) -> None:
+    if progress_cb:
+        try:
+            progress_cb(detail)
+        except Exception:
+            pass
+
+
+def _wait_for_dom_change(
+    page: Any,
+    snapshot_fn: Callable[[], Any],
+    prev_sig: Any,
+    *,
+    timeout_ms: int = 7500,
+    poll_ms: int = 350,
+) -> bool:
+    """Wait until snapshot_fn() differs from prev_sig (condition-based wait instead of brittle sleeps)."""
+    elapsed = 0
+    while elapsed < timeout_ms:
+        page.wait_for_timeout(poll_ms)
+        elapsed += poll_ms
+        try:
+            if snapshot_fn() != prev_sig:
+                # Brief settle after DOM mutation so cards finish hydrating
+                page.wait_for_timeout(450)
+                return True
+        except Exception:
+            pass
+    return False
+
+
+def _is_locator_clickable(loc: Any) -> bool:
+    """Return True if locator is visible, enabled, and not aria-disabled."""
+    try:
+        if loc.count() <= 0 or not loc.is_visible():
+            return False
+        if not loc.is_enabled():
+            return False
+        aria_dis = (loc.get_attribute("aria-disabled") or "").strip().lower()
+        if aria_dis == "true":
+            return False
+        cls = (loc.get_attribute("class") or "").lower()
+        if "disabled" in cls and "not-disabled" not in cls:
+            return False
+        return True
+    except Exception:
+        return False
+
+
+def _click_first_clickable(page: Any, selectors: tuple[str, ...]) -> bool:
+    """Click the first visible, enabled element matching any selector in order."""
+    for sel in selectors:
+        try:
+            loc = page.locator(sel)
+            cnt = min(loc.count(), 6)
+            for idx in range(cnt):
+                cand = loc.nth(idx)
+                if _is_locator_clickable(cand):
+                    try:
+                        cand.scroll_into_view_if_needed(timeout=2000)
+                    except Exception:
+                        pass
+                    cand.click(timeout=3500)
+                    return True
+        except Exception:
+            continue
+    return False
+
+
+def _scroll_all_containers_to_bottom(page: Any) -> None:
+    """Scroll window and any scrollable list containers to trigger lazy-loaded cards."""
+    try:
+        page.evaluate(
+            """() => {
+                window.scrollTo(0, document.body.scrollHeight);
+                const containers = document.querySelectorAll(
+                    'main, [role="main"], .scaffold-layout__list, [class*="jobs-tracker"], [class*="applications"]'
+                );
+                for (const el of containers) {
+                    if (el && el.scrollHeight > el.clientHeight + 40) {
+                        el.scrollTop = el.scrollHeight;
+                    }
+                }
+            }"""
+        )
+    except Exception:
+        pass
+
+
+def _extract_linkedin_cards_on_page(page: Any) -> list[dict[str, Any]]:
+    return (
+        page.evaluate(
+            """() => {
+                const links = Array.from(document.querySelectorAll('a[href*="/jobs/view/"]'));
+                const out = [];
+                const seen = new Set();
+                for (const a of links) {
+                    const href = a.getAttribute('href') || '';
+                    const m = href.match(/\\/jobs\\/view\\/(\\d+)/);
+                    const jid = m ? m[1] : href.split('?')[0];
+                    if (!jid || seen.has(jid)) continue;
+                    seen.add(jid);
+                    const segs = [];
+                    const walker = document.createTreeWalker(a, NodeFilter.SHOW_TEXT);
+                    let node;
+                    while ((node = walker.nextNode())) {
+                        const s = (node.nodeValue || '').trim().replace(/\\s+/g, ' ');
+                        if (s && s !== '(Verified job)' && !segs.includes(s)) segs.push(s);
+                    }
+                    let card = a;
+                    for (let i = 0; i < 5 && card.parentElement; i++) {
+                        const pt = (card.parentElement.innerText || '').trim();
+                        if (pt.length <= 550) card = card.parentElement; else break;
+                    }
+                    out.push({ href, jid, segs: segs.slice(0, 8), cardText: (card.innerText || '').trim().slice(0, 450) });
+                }
+                return out;
+            }"""
+        )
+        or []
+    )
+
+
+def _parse_linkedin_items(
+    items: list[dict[str, Any]],
+    *,
+    seen_ids: set[str],
+    forced_st: str,
+    default_lbl: str,
+) -> list[SyncedApplication]:
+    added: list[SyncedApplication] = []
+    for it in items:
+        jid = str(it.get("jid") or "")
+        if not jid or jid in seen_ids:
+            continue
+        seen_ids.add(jid)
+        segs = [str(s).strip() for s in (it.get("segs") or []) if str(s).strip()]
+        if not segs:
+            continue
+        title = re.sub(r"\s*\(Verified job\)\s*$", "", segs[0], flags=re.I).strip()[:140]
+        company = ""
+        location = ""
+        meta_parts: list[str] = []
+        for s in segs[1:]:
+            s_clean = re.sub(r"\s*\(Verified job\)\s*$", "", s, flags=re.I).strip()
+            if not s_clean or s_clean.lower() == title.lower():
+                continue
+            if not company and (" · " in s_clean or "·" in s_clean):
+                parts = [p.strip() for p in s_clean.split("·", 1)]
+                company = parts[0][:120]
+                location = parts[1][:120] if len(parts) > 1 else ""
+            elif not company and not re.match(r"^(applied|posted|reposted|no longer|not selected|application|resume)", s_clean, re.I):
+                company = s_clean[:120]
+            else:
+                meta_parts.append(s_clean)
+        if not title or not company or company.lower() == title.lower():
+            continue
+        card_txt = str(it.get("cardText") or "")
+        status_chunk = " · ".join(meta_parts) + " " + card_txt
+        mapped, stage_lbl = classify_portal_status(status_chunk)
+        if forced_st == "interview":
+            mapped = "interview"
+            stage_lbl = default_lbl
+        elif default_lbl == "Archived" and mapped == "applied" and stage_lbl == "Applied":
+            stage_lbl = "Archived"
+        clean_url = f"https://www.linkedin.com/jobs/view/{jid}/"
+        applied_meta = " ".join(meta_parts) + " " + card_txt
+        app_iso = parse_applied_date_iso(applied_meta)
+        added.append(
+            SyncedApplication(
+                platform="linkedin",
+                title=title,
+                company=company,
+                location=location,
+                url=clean_url,
+                raw_status=" · ".join(meta_parts)[:160],
+                mapped_status=mapped,
+                stage_label=stage_lbl,
+                external_id=jid,
+                source="portal",
+                applied_today=bool(app_iso == datetime.date.today().isoformat()),
+                applied_date_iso=app_iso,
+            )
+        )
+    return added
+
+
+def _advance_linkedin_page(page: Any, next_page_num: int, prev_sig: tuple[Any, ...]) -> bool:
+    """Advance LinkedIn /jobs-tracker/ or /my-items/ via Load More, Next, or numbered page button."""
+    clicked = _click_first_clickable(
+        page,
+        (
+            "button:has-text('Show more results')",
+            "button:has-text('Show more')",
+            "button:has-text('Load more')",
+            "button:has-text('Lihat lainnya')",
+            "button:has-text('Muat lebih banyak')",
+            "button[aria-label*='Next' i]",
+            "a[aria-label*='Next' i]",
+            "button[aria-label*='Berikutnya' i]",
+            "button:has-text('Next')",
+            "a:has-text('Next')",
+            "button:has-text('Berikutnya')",
+            "a:has-text('Berikutnya')",
+        ),
+    )
+    if not clicked:
+        try:
+            num_btn = page.locator(
+                "nav[aria-label*='pagination' i] button, ul.artdeco-pagination__pages button, [class*='pagination'] button",
+                has_text=re.compile(rf"^{next_page_num}$"),
+            ).first
+            if _is_locator_clickable(num_btn):
+                num_btn.scroll_into_view_if_needed(timeout=2000)
+                num_btn.click(timeout=3500)
+                clicked = True
+        except Exception:
+            clicked = False
+
+    if not clicked:
+        return False
+
+    def _sig() -> tuple[Any, ...]:
+        ids = [str(it.get("jid") or "") for it in _extract_linkedin_cards_on_page(page)]
+        return (len(ids), ids[0] if ids else "", ids[-1] if ids else "")
+
+    return _wait_for_dom_change(page, _sig, prev_sig, timeout_ms=7500, poll_ms=350)
+
+
+def _scrape_linkedin(
+    page: Any,
+    *,
+    progress_cb: Callable[[str], None] | None = None,
+    stop_event: Any = None,
+) -> tuple[list[SyncedApplication], str]:
+    """Sync ALL LinkedIn applications from /jobs-tracker/ (and /my-items/ fallback) across every page."""
+    _report_progress(progress_cb, "Opening LinkedIn Jobs Tracker...")
     page.goto("https://www.linkedin.com/jobs-tracker/", wait_until="domcontentloaded", timeout=25000)
-    page.wait_for_timeout(3500)
+    page.wait_for_timeout(3200)
     cur = (page.url or "").lower()
     if any(m in cur for m in ("/login", "/checkpoint", "/uas/login")):
         return [], "linkedin: belum login di browser, dilewati"
 
     stages = (
-        ("Interview", "interview", "LinkedIn: Interview", 5),
-        ("Applied", "applied", "Applied", 30),
-        ("Archived", "", "Archived", 15),
+        ("Interview", r"^(Interview|Wawancara)\b", "interview", "LinkedIn: Interview", 20),
+        ("Applied", r"^(Applied|Dilamar)\b", "applied", "Applied", 100),
+        ("Archived", r"^(Archived|Diarsipkan)\b", "", "Archived", 50),
     )
     records: list[SyncedApplication] = []
     seen_ids: set[str] = set()
 
-    for tab_label, forced_st, default_lbl, max_pages in stages:
-        # Click the pill <label> for this stage, skipping empty "· 0" pills
+    for tab_label, tab_regex, forced_st, default_lbl, max_pages in stages:
+        if _is_stopped(stop_event):
+            break
+        # Click the pill (<label>, <button>, <a>, or [role="tab"]) for this stage, skipping empty "· 0" pills
         try:
-            pill = page.locator("label", has_text=re.compile(rf"^{tab_label}\b", re.I)).first
+            pill = page.locator("label, button, a, [role='tab']", has_text=re.compile(tab_regex, re.I)).first
             if pill.count() == 0 or not pill.is_visible():
                 continue
             pill_txt = (pill.inner_text() or "").strip()
             if re.search(r"[·•\s]0$", pill_txt):
                 continue
             pill.click(timeout=4000)
-            page.wait_for_timeout(3000)
+            page.wait_for_timeout(2400)
         except Exception:
             continue
 
+        stagnant_pages = 0
         for p_idx in range(max_pages):
-            before_count = len(records)
-            try:
-                page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
-                page.wait_for_timeout(900)
-            except Exception:
-                pass
-
-            items = page.evaluate(
-                """() => {
-                    const links = Array.from(document.querySelectorAll('a[href*="/jobs/view/"]'));
-                    const out = [];
-                    const seen = new Set();
-                    for (const a of links) {
-                        const href = a.getAttribute('href') || '';
-                        const m = href.match(/\\/jobs\\/view\\/(\\d+)/);
-                        const jid = m ? m[1] : href.split('?')[0];
-                        if (!jid || seen.has(jid)) continue;
-                        seen.add(jid);
-                        const segs = [];
-                        const walker = document.createTreeWalker(a, NodeFilter.SHOW_TEXT);
-                        let node;
-                        while ((node = walker.nextNode())) {
-                            const s = (node.nodeValue || '').trim().replace(/\\s+/g, ' ');
-                            if (s && s !== '(Verified job)' && !segs.includes(s)) segs.push(s);
-                        }
-                        let card = a;
-                        for (let i = 0; i < 5 && card.parentElement; i++) {
-                            const pt = (card.parentElement.innerText || '').trim();
-                            if (pt.length <= 550) card = card.parentElement; else break;
-                        }
-                        out.push({ href, jid, segs: segs.slice(0, 8), cardText: (card.innerText || '').trim().slice(0, 450) });
-                    }
-                    return out;
-                }"""
-            )
-
-            for it in items or []:
-                jid = str(it.get("jid") or "")
-                if not jid or jid in seen_ids:
-                    continue
-                seen_ids.add(jid)
-                segs = [str(s).strip() for s in (it.get("segs") or []) if str(s).strip()]
-                if not segs:
-                    continue
-                title = re.sub(r"\s*\(Verified job\)\s*$", "", segs[0], flags=re.I).strip()[:140]
-                company = ""
-                location = ""
-                meta_parts: list[str] = []
-                for s in segs[1:]:
-                    s_clean = re.sub(r"\s*\(Verified job\)\s*$", "", s, flags=re.I).strip()
-                    if not s_clean or s_clean.lower() == title.lower():
-                        continue
-                    if not company and (" · " in s_clean or "·" in s_clean):
-                        parts = [p.strip() for p in s_clean.split("·", 1)]
-                        company = parts[0][:120]
-                        location = parts[1][:120] if len(parts) > 1 else ""
-                    elif not company and not re.match(r"^(applied|posted|reposted|no longer|not selected|application|resume)", s_clean, re.I):
-                        company = s_clean[:120]
-                    else:
-                        meta_parts.append(s_clean)
-                if not title or not company or company.lower() == title.lower():
-                    continue
-                card_txt = str(it.get("cardText") or "")
-                status_chunk = " · ".join(meta_parts) + " " + card_txt
-                mapped, stage_lbl = classify_portal_status(status_chunk)
-                if forced_st == "interview":
-                    mapped = "interview"
-                    stage_lbl = default_lbl
-                elif default_lbl == "Archived" and mapped == "applied" and stage_lbl == "Applied":
-                    stage_lbl = "Archived"
-                clean_url = f"https://www.linkedin.com/jobs/view/{jid}/"
-                applied_meta = " ".join(meta_parts) + " " + card_txt
-                app_iso = parse_applied_date_iso(applied_meta)
-                records.append(
-                    SyncedApplication(
-                        platform="linkedin",
-                        title=title,
-                        company=company,
-                        location=location,
-                        url=clean_url,
-                        raw_status=" · ".join(meta_parts)[:160],
-                        mapped_status=mapped,
-                        stage_label=stage_lbl,
-                        external_id=jid,
-                        source="portal",
-                        applied_today=bool(app_iso == datetime.date.today().isoformat()),
-                        applied_date_iso=app_iso,
-                    )
-                )
-
-            if len(records) == before_count and p_idx > 0:
+            if _is_stopped(stop_event):
                 break
+            _scroll_all_containers_to_bottom(page)
+            page.wait_for_timeout(700)
 
-            # Advance to Next page if more pages exist
-            if p_idx + 1 < max_pages:
-                try:
-                    nxt = page.locator("button:has-text('Next'), a:has-text('Next'), button[aria-label*='Next' i]").last
-                    if nxt.count() > 0 and nxt.is_visible() and nxt.is_enabled():
-                        nxt.scroll_into_view_if_needed(timeout=2000)
-                        nxt.click(timeout=3500)
-                        page.wait_for_timeout(2600)
-                    else:
-                        break
-                except Exception:
+            items = _extract_linkedin_cards_on_page(page)
+            page_ids = [str(it.get("jid") or "") for it in items]
+            page_sig = (len(page_ids), page_ids[0] if page_ids else "", page_ids[-1] if page_ids else "")
+
+            added = _parse_linkedin_items(items, seen_ids=seen_ids, forced_st=forced_st, default_lbl=default_lbl)
+            records.extend(added)
+            _report_progress(progress_cb, f"{tab_label} p.{p_idx + 1} · {len(records)} found")
+
+            if not added and p_idx > 0:
+                stagnant_pages += 1
+                if stagnant_pages >= 2:
                     break
+            else:
+                stagnant_pages = 0
+
+            if p_idx + 1 < max_pages:
+                if not _advance_linkedin_page(page, p_idx + 2, page_sig):
+                    break
+
+    # Fallback: if /jobs-tracker/ yielded 0 (e.g. account still on classic /my-items/ UI), try classic Applied Jobs
+    if not records and not _is_stopped(stop_event):
+        try:
+            _report_progress(progress_cb, "Trying classic LinkedIn Applied Jobs...")
+            page.goto("https://www.linkedin.com/my-items/saved-jobs/?cardType=APPLIED", wait_until="domcontentloaded", timeout=25000)
+            page.wait_for_timeout(3000)
+            stagnant_pages = 0
+            for p_idx in range(100):
+                if _is_stopped(stop_event):
+                    break
+                _scroll_all_containers_to_bottom(page)
+                page.wait_for_timeout(700)
+                items = _extract_linkedin_cards_on_page(page)
+                page_ids = [str(it.get("jid") or "") for it in items]
+                page_sig = (len(page_ids), page_ids[0] if page_ids else "", page_ids[-1] if page_ids else "")
+                added = _parse_linkedin_items(items, seen_ids=seen_ids, forced_st="applied", default_lbl="Applied")
+                records.extend(added)
+                _report_progress(progress_cb, f"Applied p.{p_idx + 1} · {len(records)} found")
+                if not added and p_idx > 0:
+                    stagnant_pages += 1
+                    if stagnant_pages >= 2:
+                        break
+                else:
+                    stagnant_pages = 0
+                if not _advance_linkedin_page(page, p_idx + 2, page_sig):
+                    break
+        except Exception:
+            pass
 
     return records, f"linkedin: {len(records)} lamaran dicek"
 
 
-def _scrape_jobstreet(page: Any) -> tuple[list[SyncedApplication], str]:
-    """Sync JobStreet's /id/my-activity/applied-jobs across all pagination pages."""
+def _scrape_jobstreet(
+    page: Any,
+    *,
+    progress_cb: Callable[[str], None] | None = None,
+    stop_event: Any = None,
+) -> tuple[list[SyncedApplication], str]:
+    """Sync JobStreet's /id/my-activity/applied-jobs across ALL pagination pages."""
+    _report_progress(progress_cb, "Opening JobStreet Applied Jobs...")
     base = "https://id.jobstreet.com/id/my-activity/applied-jobs"
     page.goto(base, wait_until="domcontentloaded", timeout=25000)
-    page.wait_for_timeout(3500)
+    page.wait_for_timeout(3200)
     cur = (page.url or "").lower()
     if any(m in cur for m in ("/login", "/oauth/authorize")):
         return [], "jobstreet: belum login di browser, dilewati"
 
     records: list[SyncedApplication] = []
     seen_fps: set[str] = set()
+    stagnant_pages = 0
 
-    for page_num in range(1, 25):
-        before_js = len(records)
-        cards = page.evaluate(
-            """() => {
-                const els = Array.from(document.querySelectorAll('[data-automation^="job-item-"]'));
-                return els.map(el => {
-                    const a = el.querySelector('a[href*="/job/"]');
-                    return {
-                        href: a ? (a.getAttribute('href') || '') : '',
-                        lines: (el.innerText || '').split('\\n').map(s => s.trim()).filter(Boolean),
-                    };
-                });
-            }"""
+    def _read_cards() -> list[dict[str, Any]]:
+        return (
+            page.evaluate(
+                """() => {
+                    const els = Array.from(document.querySelectorAll('[data-automation^="job-item-"]'));
+                    return els.map(el => {
+                        const a = el.querySelector('a[href*="/job/"]');
+                        return {
+                            href: a ? (a.getAttribute('href') || '') : '',
+                            lines: (el.innerText || '').split('\\n').map(s => s.trim()).filter(Boolean),
+                        };
+                    });
+                }"""
+            )
+            or []
         )
-        for c in cards or []:
+
+    for page_num in range(1, 101):
+        if _is_stopped(stop_event):
+            break
+        _scroll_all_containers_to_bottom(page)
+        page.wait_for_timeout(600)
+        before_js = len(records)
+        cards = _read_cards()
+        page_sig = (
+            len(cards),
+            "|".join(cards[0].get("lines", [])[:3]) if cards else "",
+            "|".join(cards[-1].get("lines", [])[:3]) if cards else "",
+        )
+        for c in cards:
             lines = [str(l).strip() for l in (c.get("lines") or []) if str(l).strip()]
             title = ""
             company = ""
@@ -537,44 +747,94 @@ def _scrape_jobstreet(page: Any) -> tuple[list[SyncedApplication], str]:
                 )
             )
 
+        _report_progress(progress_cb, f"p.{page_num} · {len(records)} found")
+
         if len(records) == before_js and page_num > 1:
-            break
-        # Advance to Next page if available
-        try:
-            nxt = page.locator("a, button", has_text=re.compile(r"^(Next|Berikutnya)$", re.I)).first
-            if nxt.count() > 0 and nxt.is_visible() and page_num < 24:
-                nxt.click(timeout=3000)
-                page.wait_for_timeout(2500)
-            else:
+            stagnant_pages += 1
+            if stagnant_pages >= 2:
                 break
-        except Exception:
+        else:
+            stagnant_pages = 0
+
+        if page_num >= 100:
+            break
+        clicked = _click_first_clickable(
+            page,
+            (
+                "a[rel='next']",
+                "a[aria-label*='Next' i]",
+                "button[aria-label*='Next' i]",
+                "a[aria-label*='Berikutnya' i]",
+                "button[aria-label*='Berikutnya' i]",
+                "a:has-text('Next')",
+                "button:has-text('Next')",
+                "a:has-text('Berikutnya')",
+                "button:has-text('Berikutnya')",
+                "a:has-text('Selanjutnya')",
+                "button:has-text('Selanjutnya')",
+            ),
+        )
+        if not clicked:
+            break
+
+        def _js_sig() -> tuple[Any, ...]:
+            c2 = _read_cards()
+            return (
+                len(c2),
+                "|".join(c2[0].get("lines", [])[:3]) if c2 else "",
+                "|".join(c2[-1].get("lines", [])[:3]) if c2 else "",
+            )
+
+        if not _wait_for_dom_change(page, _js_sig, page_sig, timeout_ms=7000, poll_ms=350):
             break
 
     return records, f"jobstreet: {len(records)} lamaran dicek"
 
 
-def _scrape_glints(page: Any) -> tuple[list[SyncedApplication], str]:
-    """Sync Glints /id/user/applications across all numbered pagination pages."""
+def _scrape_glints(
+    page: Any,
+    *,
+    progress_cb: Callable[[str], None] | None = None,
+    stop_event: Any = None,
+) -> tuple[list[SyncedApplication], str]:
+    """Sync Glints /id/user/applications across ALL pagination pages."""
+    _report_progress(progress_cb, "Opening Glints Applications...")
     url = "https://glints.com/id/user/applications?status=All&sortBy=Most+Recent"
     page.goto(url, wait_until="domcontentloaded", timeout=25000)
-    page.wait_for_timeout(3500)
+    page.wait_for_timeout(3200)
     if "/login" in (page.url or "").lower():
         return [], "glints: belum login di browser, dilewati"
 
     records: list[SyncedApplication] = []
     seen_ids: set[str] = set()
+    stagnant_pages = 0
 
-    for page_num in range(1, 25):
-        before_gl = len(records)
-        items = page.evaluate(
-            """() => {
-                return Array.from(document.querySelectorAll('a[href*="/user/applications/"]')).map(a => ({
-                    href: a.getAttribute('href') || '',
-                    lines: (a.innerText || '').split('\\n').map(s => s.trim()).filter(Boolean),
-                }));
-            }"""
+    def _read_glints() -> list[dict[str, Any]]:
+        return (
+            page.evaluate(
+                """() => {
+                    return Array.from(document.querySelectorAll('a[href*="/user/applications/"]')).map(a => ({
+                        href: a.getAttribute('href') || '',
+                        lines: (a.innerText || '').split('\\n').map(s => s.trim()).filter(Boolean),
+                    }));
+                }"""
+            )
+            or []
         )
-        for it in items or []:
+
+    for page_num in range(1, 101):
+        if _is_stopped(stop_event):
+            break
+        _scroll_all_containers_to_bottom(page)
+        page.wait_for_timeout(600)
+        before_gl = len(records)
+        items = _read_glints()
+        page_sig = (
+            len(items),
+            str(items[0].get("href") or "") if items else "",
+            str(items[-1].get("href") or "") if items else "",
+        )
+        for it in items:
             lines = [str(l).strip() for l in (it.get("lines") or []) if str(l).strip()]
             if len(lines) < 2:
                 continue
@@ -606,40 +866,72 @@ def _scrape_glints(page: Any) -> tuple[list[SyncedApplication], str]:
                 )
             )
 
+        _report_progress(progress_cb, f"p.{page_num} · {len(records)} found")
+
         if len(records) == before_gl and page_num > 1:
-            break
-        # Click next page number button (page_num + 1)
-        next_str = str(page_num + 1)
-        try:
-            btn = page.locator("button[class*='Paginate']", has_text=re.compile(rf"^{next_str}$")).first
-            if btn.count() > 0 and btn.is_visible():
-                btn.click(timeout=3000)
-                page.wait_for_timeout(2000)
-            else:
+            stagnant_pages += 1
+            if stagnant_pages >= 2:
                 break
+        else:
+            stagnant_pages = 0
+
+        if page_num >= 100:
+            break
+        # Click next page number button (page_num + 1), or fallback to Next arrow button when collapsed with '...'
+        next_str = str(page_num + 1)
+        clicked = False
+        try:
+            btn = page.locator("button[class*='Paginate'], nav button, [class*='Pagination'] button", has_text=re.compile(rf"^{next_str}$")).first
+            if _is_locator_clickable(btn):
+                btn.scroll_into_view_if_needed(timeout=2000)
+                btn.click(timeout=3000)
+                clicked = True
         except Exception:
+            clicked = False
+
+        if not clicked:
+            clicked = _click_first_clickable(
+                page,
+                (
+                    "button[aria-label*='Next' i]",
+                    "a[aria-label*='Next' i]",
+                    "button[class*='Next' i]",
+                    "button:has-text('Next')",
+                    "button:has-text('Berikutnya')",
+                ),
+            )
+        if not clicked:
+            break
+
+        def _gl_sig() -> tuple[Any, ...]:
+            i2 = _read_glints()
+            return (
+                len(i2),
+                str(i2[0].get("href") or "") if i2 else "",
+                str(i2[-1].get("href") or "") if i2 else "",
+            )
+
+        if not _wait_for_dom_change(page, _gl_sig, page_sig, timeout_ms=7000, poll_ms=350):
             break
 
     return records, f"glints: {len(records)} lamaran dicek"
 
 
-def _scrape_dealls(page: Any) -> tuple[list[SyncedApplication], str]:
-    """Sync Dealls /loker/applied (uses ONLY the card status header, avoiding timeline noise)."""
+def _scrape_dealls(
+    page: Any,
+    *,
+    progress_cb: Callable[[str], None] | None = None,
+    stop_event: Any = None,
+) -> tuple[list[SyncedApplication], str]:
+    """Sync ALL Dealls /loker/applied cards (full scroll + Load More / pagination)."""
+    _report_progress(progress_cb, "Opening Dealls Applied Jobs...")
     base = "https://dealls.com/loker/applied"
     page.goto(base, wait_until="domcontentloaded", timeout=25000)
-    page.wait_for_timeout(3500)
+    page.wait_for_timeout(3200)
     cur = (page.url or "").lower()
     if any(m in cur for m in ("/sign-in", "/login")):
         return [], "dealls: belum login di browser, dilewati"
 
-    for _ in range(3):
-        try:
-            page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
-            page.wait_for_timeout(800)
-        except Exception:
-            break
-
-    body_text = page.evaluate("() => (document.body.innerText || '')")
     records: list[SyncedApplication] = []
     seen_fps: set[str] = set()
     status_markers = (
@@ -647,99 +939,136 @@ def _scrape_dealls(page: Any) -> tuple[list[SyncedApplication], str]:
         "hr interview", "cv shortlisted", "application review", "application received",
         "in review", "shortlisted", "interview", "talent pool",
     )
-    chunks = body_text.split("Lihat Kemajuan Lamaran")
-    for idx_ch, raw_chunk in enumerate(chunks[:-1]):
-        next_timeline = chunks[idx_ch + 1][:260] if idx_ch + 1 < len(chunks) else ""
-        app_iso = parse_applied_date_iso(next_timeline)
-        lines = [l.strip() for l in raw_chunk.splitlines() if l.strip()]
-        # Strip trailing helper prompt lines
-        lines = [
-            l for l in lines
-            if not l.startswith("Butuh pembaruan")
-            and not l.startswith("Dealls akan")
-            and not l.startswith("💡")
-            and l != "Kirim tindak lanjut"
-        ]
-        # Walk backwards to find the status header line that starts this card
-        start_idx = -1
-        for i in range(len(lines) - 1, max(-1, len(lines) - 10), -1):
-            if lines[i].lower() in status_markers:
-                start_idx = i
-                break
-        if start_idx < 0 or start_idx + 2 >= len(lines):
-            continue
-        card_lines = lines[start_idx:]
-        status_badge = card_lines[0]
-        title = card_lines[1][:140]
-        company = card_lines[2][:120]
-        location = card_lines[3][:120] if len(card_lines) > 3 else ""
-        salary = next((l for l in card_lines[3:] if "rp" in l.lower() and "tidak" not in l.lower()), "")
-        if len(title) < 3 or len(company) < 2:
-            continue
-        fp = role_company_fingerprint(title, company) or re.sub(r"[^a-z0-9]+", "", f"{title}{company}".lower())[:32]
-        if fp in seen_fps:
-            continue
-        seen_fps.add(fp)
-        mapped, stage_lbl = classify_portal_status(status_badge)
-        records.append(
-            SyncedApplication(
-                platform="dealls",
-                title=title,
-                company=company,
-                location=location,
-                salary=salary,
-                url=f"{base}?jobauto_sync={fp}",
-                raw_status=status_badge[:120],
-                mapped_status=mapped,
-                stage_label=stage_lbl,
-                external_id=fp,
-                source="portal",
-                applied_today=bool(app_iso == datetime.date.today().isoformat()),
-                applied_date_iso=app_iso,
+
+    def _parse_body(body_text: str) -> int:
+        added_n = 0
+        chunks = body_text.split("Lihat Kemajuan Lamaran")
+        for idx_ch, raw_chunk in enumerate(chunks[:-1]):
+            next_timeline = chunks[idx_ch + 1][:260] if idx_ch + 1 < len(chunks) else ""
+            app_iso = parse_applied_date_iso(next_timeline)
+            lines = [l.strip() for l in raw_chunk.splitlines() if l.strip()]
+            lines = [
+                l for l in lines
+                if not l.startswith("Butuh pembaruan")
+                and not l.startswith("Dealls akan")
+                and not l.startswith("💡")
+                and l != "Kirim tindak lanjut"
+            ]
+            start_idx = -1
+            for i in range(len(lines) - 1, max(-1, len(lines) - 10), -1):
+                if lines[i].lower() in status_markers:
+                    start_idx = i
+                    break
+            if start_idx < 0 or start_idx + 2 >= len(lines):
+                continue
+            card_lines = lines[start_idx:]
+            status_badge = card_lines[0]
+            title = card_lines[1][:140]
+            company = card_lines[2][:120]
+            location = card_lines[3][:120] if len(card_lines) > 3 else ""
+            salary = next((l for l in card_lines[3:] if "rp" in l.lower() and "tidak" not in l.lower()), "")
+            if len(title) < 3 or len(company) < 2:
+                continue
+            fp = role_company_fingerprint(title, company) or re.sub(r"[^a-z0-9]+", "", f"{title}{company}".lower())[:32]
+            if fp in seen_fps:
+                continue
+            seen_fps.add(fp)
+            mapped, stage_lbl = classify_portal_status(status_badge)
+            records.append(
+                SyncedApplication(
+                    platform="dealls",
+                    title=title,
+                    company=company,
+                    location=location,
+                    salary=salary,
+                    url=f"{base}?jobauto_sync={fp}",
+                    raw_status=status_badge[:120],
+                    mapped_status=mapped,
+                    stage_label=stage_lbl,
+                    external_id=fp,
+                    source="portal",
+                    applied_today=bool(app_iso == datetime.date.today().isoformat()),
+                    applied_date_iso=app_iso,
+                )
             )
+            added_n += 1
+        return added_n
+
+    stagnant = 0
+    for rnd in range(60):
+        if _is_stopped(stop_event):
+            break
+        body_text = page.evaluate("() => (document.body.innerText || '')") or ""
+        added_n = _parse_body(body_text)
+        _report_progress(progress_cb, f"page {rnd + 1} · {len(records)} found")
+
+        prev_h = page.evaluate("() => [document.body.scrollHeight, (document.body.innerText || '').length]")
+        _scroll_all_containers_to_bottom(page)
+        clicked = _click_first_clickable(
+            page,
+            (
+                "button:has-text('Muat lebih banyak')",
+                "button:has-text('Lihat lebih banyak')",
+                "button:has-text('Lihat lainnya')",
+                "button:has-text('Load more')",
+                "button:has-text('Show more')",
+                "button[aria-label*='Next' i]",
+                "a[aria-label*='Next' i]",
+                "button:has-text('Next')",
+                "button:has-text('Berikutnya')",
+            ),
         )
+        changed = _wait_for_dom_change(
+            page,
+            lambda: page.evaluate("() => [document.body.scrollHeight, (document.body.innerText || '').length]"),
+            prev_h,
+            timeout_ms=4500 if clicked else 1800,
+            poll_ms=350,
+        )
+        if not changed and not clicked and added_n == 0:
+            stagnant += 1
+            if stagnant >= 2:
+                break
+        elif not changed and not clicked:
+            stagnant += 1
+            if stagnant >= 2:
+                break
+        else:
+            stagnant = 0
 
     return records, f"dealls: {len(records)} lamaran dicek"
 
 
-def _scrape_kalibrr(page: Any) -> tuple[list[SyncedApplication], str]:
-    """Sync Kalibrr's /candidate/applications (ACTIVE and INACTIVE tabs)."""
+def _scrape_kalibrr(
+    page: Any,
+    *,
+    progress_cb: Callable[[str], None] | None = None,
+    stop_event: Any = None,
+) -> tuple[list[SyncedApplication], str]:
+    """Sync ALL Kalibrr /candidate/applications (ACTIVE and INACTIVE tabs with full scroll/pagination)."""
+    _report_progress(progress_cb, "Opening Kalibrr Applications...")
     base = "https://jobseeker.kalibrr.com/candidate/applications"
     page.goto(base, wait_until="domcontentloaded", timeout=25000)
-    page.wait_for_timeout(3500)
+    page.wait_for_timeout(3200)
     cur = (page.url or "").lower()
     if any(m in cur for m in ("/login", "/sign_in")):
         return [], "kalibrr: belum login di browser, dilewati"
 
     records: list[SyncedApplication] = []
     seen_fps: set[str] = set()
+    noise = {"mail", "MESSAGE", "more_vert", "CONTINUE", "info", "(CLOSED)", "Hows your application?"}
 
-    for tab_idx, tab_name in enumerate(("ACTIVE", "INACTIVE")):
-        if tab_idx > 0:
-            try:
-                tab = page.locator("button, a, div, span", has_text=re.compile(rf"^{tab_name}$", re.I)).first
-                if tab.count() > 0 and tab.is_visible():
-                    tab.click(timeout=2500)
-                    page.wait_for_timeout(2000)
-                else:
-                    continue
-            except Exception:
-                continue
-
-        body_text = page.evaluate("() => (document.body.innerText || '')")
-        # Parse structured blocks separated by "MESSAGE\nmore_vert" which appears in every Kalibrr application card
+    def _parse_kalibrr_body(body_text: str) -> int:
+        added_n = 0
         lines = [l.strip() for l in body_text.splitlines() if l.strip()]
-        noise = {"mail", "MESSAGE", "more_vert", "CONTINUE", "info", "(CLOSED)", "Hows your application?"}
         for idx, line in enumerate(lines):
             if line != "MESSAGE":
                 continue
-            # Look backwards for title (skipping 'mail' and '(CLOSED)')
             title = ""
             for b in range(idx - 1, max(-1, idx - 5), -1):
                 if lines[b] not in noise and len(lines[b]) >= 3:
                     title = lines[b]
                     break
-            # Look forwards after 'more_vert' for company, status, category, applied date
             fwd = [l for l in lines[idx + 1 : idx + 8] if l not in noise]
             if not title or len(fwd) < 2:
                 continue
@@ -767,83 +1096,200 @@ def _scrape_kalibrr(page: Any) -> tuple[list[SyncedApplication], str]:
                     applied_date_iso=app_iso,
                 )
             )
+            added_n += 1
+        return added_n
+
+    for tab_idx, tab_name in enumerate(("ACTIVE", "INACTIVE")):
+        if _is_stopped(stop_event):
+            break
+        if tab_idx > 0:
+            try:
+                tab = page.locator("button, a, div, span", has_text=re.compile(rf"^{tab_name}$", re.I)).first
+                if tab.count() > 0 and tab.is_visible():
+                    tab.click(timeout=2500)
+                    page.wait_for_timeout(2000)
+                else:
+                    continue
+            except Exception:
+                continue
+
+        stagnant = 0
+        for rnd in range(50):
+            if _is_stopped(stop_event):
+                break
+            body_text = page.evaluate("() => (document.body.innerText || '')") or ""
+            _parse_kalibrr_body(body_text)
+            _report_progress(progress_cb, f"{tab_name} p.{rnd + 1} · {len(records)} found")
+
+            prev_sig = page.evaluate("() => [document.body.scrollHeight, (document.body.innerText || '').length]")
+            _scroll_all_containers_to_bottom(page)
+            clicked = _click_first_clickable(
+                page,
+                (
+                    "button:has-text('Load More')",
+                    "button:has-text('Load more')",
+                    "button:has-text('Show more')",
+                    "button[aria-label*='Next' i]",
+                    "a[aria-label*='Next' i]",
+                    "button:has-text('Next')",
+                    "a:has-text('Next')",
+                ),
+            )
+            changed = _wait_for_dom_change(
+                page,
+                lambda: page.evaluate("() => [document.body.scrollHeight, (document.body.innerText || '').length]"),
+                prev_sig,
+                timeout_ms=4500 if clicked else 1600,
+                poll_ms=350,
+            )
+            if not changed and not clicked:
+                stagnant += 1
+                if stagnant >= 2:
+                    break
+            else:
+                stagnant = 0
 
     return records, f"kalibrr: {len(records)} lamaran dicek"
 
 
-def _scrape_indeed(page: Any) -> tuple[list[SyncedApplication], str]:
-    """Sync Indeed's myjobs.indeed.com/applied (parses status-first card layout cleanly)."""
+def _scrape_indeed(
+    page: Any,
+    *,
+    progress_cb: Callable[[str], None] | None = None,
+    stop_event: Any = None,
+) -> tuple[list[SyncedApplication], str]:
+    """Sync ALL Indeed myjobs.indeed.com/applied cards (full scroll + Show More / Next pagination)."""
+    _report_progress(progress_cb, "Opening Indeed Applied Jobs...")
     base = "https://myjobs.indeed.com/applied"
     page.goto(base, wait_until="domcontentloaded", timeout=25000)
-    page.wait_for_timeout(3500)
+    page.wait_for_timeout(3200)
     cur = (page.url or "").lower()
     if any(m in cur for m in ("secure.indeed.com/auth", "/account/login")):
         return [], "indeed: belum login di browser, dilewati"
 
-    for _ in range(2):
-        try:
-            page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
-            page.wait_for_timeout(800)
-        except Exception:
-            break
-
-    items = page.evaluate(
-        """() => {
-            const links = Array.from(document.querySelectorAll('a[href*="viewjob"]'));
-            const out = [];
-            const seen = new Set();
-            for (const a of links) {
-                const href = a.getAttribute('href') || '';
-                if (!href || seen.has(href)) continue;
-                seen.add(href);
-                const li = a.closest('li, article') || a.parentElement?.parentElement?.parentElement;
-                const rawTitle = (a.innerText || '').replace(/job description opens in a new window/ig, '').trim();
-                const lines = li ? (li.innerText || '').split('\\n').map(s => s.trim()).filter(s => s && !/job description opens in a new window/i.test(s) && s !== 'Update status') : [];
-                out.push({ href, title: rawTitle, lines: lines.slice(0, 10) });
-            }
-            return out;
-        }"""
-    )
-
     records: list[SyncedApplication] = []
     seen_ids: set[str] = set()
-    for it in items or []:
-        href = str(it.get("href") or "").strip()
-        title = " ".join(str(it.get("title") or "").split()).strip()[:140]
-        lines = [str(l).strip() for l in (it.get("lines") or []) if str(l).strip()]
-        if not title or not lines:
-            continue
-        ext_id = _extract_id_from_url(href) or re.sub(r"[^a-z0-9]+", "", title.lower())[:24]
-        if ext_id in seen_ids:
-            continue
-        seen_ids.add(ext_id)
 
-        # Find title index inside lines: lines before title are status badges; lines after are company, location, date
-        t_idx = next((i for i, l in enumerate(lines) if title.lower() in l.lower()), -1)
-        status_pre = " · ".join(lines[:t_idx]) if t_idx > 0 else ""
-        after = lines[t_idx + 1 :] if t_idx >= 0 else lines[1:]
-        company = after[0][:120] if after else "Unknown"
-        location = after[1][:120] if len(after) > 1 and not after[1].lower().startswith("applied on") else ""
-        status_post = " · ".join(l for l in after if re.search(r"applied on|not selected|interview|closed|expired|viewed", l, re.I))
-        status_chunk = f"{status_pre} · {status_post}".strip(" ·")
-        mapped, stage_lbl = classify_portal_status(status_chunk)
-        app_iso = parse_applied_date_iso(status_post)
-        records.append(
-            SyncedApplication(
-                platform="indeed",
-                title=title,
-                company=company,
-                location=location,
-                url=href,
-                raw_status=status_chunk[:160],
-                mapped_status=mapped,
-                stage_label=stage_lbl,
-                external_id=ext_id,
-                source="portal",
-                applied_today=bool(app_iso == datetime.date.today().isoformat()),
-                applied_date_iso=app_iso,
+    def _read_indeed() -> list[dict[str, Any]]:
+        return (
+            page.evaluate(
+                """() => {
+                    const links = Array.from(document.querySelectorAll('a[href*="viewjob"]'));
+                    const out = [];
+                    const seen = new Set();
+                    for (const a of links) {
+                        const href = a.getAttribute('href') || '';
+                        if (!href || seen.has(href)) continue;
+                        seen.add(href);
+                        const li = a.closest('li, article') || a.parentElement?.parentElement?.parentElement;
+                        const rawTitle = (a.innerText || '').replace(/job description opens in a new window/ig, '').trim();
+                        const lines = li ? (li.innerText || '').split('\\n').map(s => s.trim()).filter(s => s && !/job description opens in a new window/i.test(s) && s !== 'Update status') : [];
+                        out.push({ href, title: rawTitle, lines: lines.slice(0, 10) });
+                    }
+                    return out;
+                }"""
             )
+            or []
         )
+
+    stagnant = 0
+    for rnd in range(60):
+        if _is_stopped(stop_event):
+            break
+        _scroll_all_containers_to_bottom(page)
+        page.wait_for_timeout(600)
+        items = _read_indeed()
+        page_sig = (
+            len(items),
+            str(items[0].get("href") or "") if items else "",
+            str(items[-1].get("href") or "") if items else "",
+        )
+        before_in = len(records)
+        for it in items:
+            href = str(it.get("href") or "").strip()
+            title = " ".join(str(it.get("title") or "").split()).strip()[:140]
+            lines = [str(l).strip() for l in (it.get("lines") or []) if str(l).strip()]
+            if not title or not lines:
+                continue
+            ext_id = _extract_id_from_url(href) or re.sub(r"[^a-z0-9]+", "", title.lower())[:24]
+            if ext_id in seen_ids:
+                continue
+            seen_ids.add(ext_id)
+
+            t_idx = next((i for i, l in enumerate(lines) if title.lower() in l.lower()), -1)
+            status_pre = " · ".join(lines[:t_idx]) if t_idx > 0 else ""
+            after = lines[t_idx + 1 :] if t_idx >= 0 else lines[1:]
+            company = after[0][:120] if after else "Unknown"
+            location = after[1][:120] if len(after) > 1 and not after[1].lower().startswith("applied on") else ""
+            status_post = " · ".join(l for l in after if re.search(r"applied on|not selected|interview|closed|expired|viewed", l, re.I))
+            status_chunk = f"{status_pre} · {status_post}".strip(" ·")
+            mapped, stage_lbl = classify_portal_status(status_chunk)
+            app_iso = parse_applied_date_iso(status_post)
+            records.append(
+                SyncedApplication(
+                    platform="indeed",
+                    title=title,
+                    company=company,
+                    location=location,
+                    url=href,
+                    raw_status=status_chunk[:160],
+                    mapped_status=mapped,
+                    stage_label=stage_lbl,
+                    external_id=ext_id,
+                    source="portal",
+                    applied_today=bool(app_iso == datetime.date.today().isoformat()),
+                    applied_date_iso=app_iso,
+                )
+            )
+
+        _report_progress(progress_cb, f"p.{rnd + 1} · {len(records)} found")
+
+        if len(records) == before_in and rnd > 0:
+            stagnant += 1
+            if stagnant >= 2:
+                break
+        else:
+            stagnant = 0
+
+        clicked = _click_first_clickable(
+            page,
+            (
+                "button:has-text('Show more')",
+                "button:has-text('See more')",
+                "button:has-text('Load more')",
+                "a[data-testid='pagination-page-next']",
+                "a[aria-label*='Next' i]",
+                "button[aria-label*='Next' i]",
+                "a:has-text('Next')",
+                "button:has-text('Next')",
+            ),
+        )
+        if not clicked:
+            # Check if scrolling loaded more items automatically
+            changed = _wait_for_dom_change(
+                page,
+                lambda: (
+                    len(_read_indeed()),
+                    str(_read_indeed()[0].get("href") or "") if _read_indeed() else "",
+                    str(_read_indeed()[-1].get("href") or "") if _read_indeed() else "",
+                ),
+                page_sig,
+                timeout_ms=1500,
+                poll_ms=400,
+            )
+            if not changed:
+                break
+        else:
+            def _in_sig() -> tuple[Any, ...]:
+                i2 = _read_indeed()
+                return (
+                    len(i2),
+                    str(i2[0].get("href") or "") if i2 else "",
+                    str(i2[-1].get("href") or "") if i2 else "",
+                )
+
+            if not _wait_for_dom_change(page, _in_sig, page_sig, timeout_ms=7000, poll_ms=350):
+                break
 
     return records, f"indeed: {len(records)} lamaran dicek"
 
@@ -858,26 +1304,39 @@ _PORTAL_SCRAPERS = {
 }
 
 
-def scrape_portal_applications(page: Any, platform: str) -> tuple[list[SyncedApplication], str]:
+def scrape_portal_applications(
+    page: Any,
+    platform: str,
+    *,
+    progress_cb: Callable[[str], None] | None = None,
+    stop_event: Any = None,
+) -> tuple[list[SyncedApplication], str]:
     """Visit a portal's real 'My Applications' page using its verified extractor."""
     fn = _PORTAL_SCRAPERS.get(platform.lower())
     if not fn:
         return [], f"{platform}: sync belum didukung"
-    return fn(page)
+    return fn(page, progress_cb=progress_cb, stop_event=stop_event)
 
 
-def scrape_gmail_hr_updates(page: Any, active_jobs: list[TrackedJob]) -> tuple[list[SyncedApplication], str]:
-    """Scan authenticated Gmail for real HR replies & portal viewed/interview/rejection emails (excluding job alerts)."""
+def scrape_gmail_hr_updates(
+    page: Any,
+    active_jobs: list[TrackedJob],
+    *,
+    progress_cb: Callable[[str], None] | None = None,
+    stop_event: Any = None,
+) -> tuple[list[SyncedApplication], str]:
+    """Scan authenticated Gmail across multiple pages for real HR replies & portal viewed/interview/rejection emails."""
     if not active_jobs:
         return [], "gmail: belum ada lamaran aktif untuk dicocokkan"
 
+    _report_progress(progress_cb, "Opening Gmail HR search...")
     search_url = (
         "https://mail.google.com/mail/u/0/#search/"
         "-from:jobalerts-noreply@linkedin.com+-subject:%22is+hiring+for%22+-subject:%22You+may+be+a+fit%22+"
         "(interview+OR+wawancara+OR+assessment+OR+psikotes+OR+%22technical+test%22+OR+%22offer+letter%22+"
         "OR+%22job+offer%22+OR+%22not+selected%22+OR+%22unlikely+to+progress%22+OR+unfortunately+"
         "OR+%22telah+melihat+lamaranmu%22+OR+%22application+was+viewed%22+OR+%22resume+was+downloaded%22+"
-        "OR+undangan)+newer_than:60d"
+        "OR+undangan)+newer_than:120d"
     )
     page.goto(search_url, wait_until="domcontentloaded", timeout=25000)
     page.wait_for_timeout(4200)
@@ -886,24 +1345,74 @@ def scrape_gmail_hr_updates(page: Any, active_jobs: list[TrackedJob]) -> tuple[l
     if "accounts.google.com" in cur_url or "mail.google.com" not in cur_url:
         return [], "gmail: belum login di browser, dilewati"
 
-    rows: list[dict[str, str]] = page.evaluate(
-        """() => {
-            const trs = Array.from(document.querySelectorAll('tr.zA'));
-            return trs.slice(0, 50).map(tr => {
-                const senderEl = tr.querySelector('.yW, .zF, .yP');
-                const subjEl = tr.querySelector('.bog, .bqe');
-                const snipEl = tr.querySelector('.y2');
-                return {
-                    sender: senderEl ? (senderEl.innerText || '').trim() : '',
-                    subject: subjEl ? (subjEl.innerText || '').trim() : '',
-                    snippet: snipEl ? (snipEl.innerText || '').trim() : '',
-                };
-            }).filter(r => r.subject || r.sender);
-        }"""
-    )
+    def _read_gmail_rows() -> list[dict[str, str]]:
+        return (
+            page.evaluate(
+                """() => {
+                    const trs = Array.from(document.querySelectorAll('tr.zA'));
+                    return trs.slice(0, 60).map(tr => {
+                        const senderEl = tr.querySelector('.yW, .zF, .yP');
+                        const subjEl = tr.querySelector('.bog, .bqe');
+                        const snipEl = tr.querySelector('.y2');
+                        return {
+                            sender: senderEl ? (senderEl.innerText || '').trim() : '',
+                            subject: subjEl ? (subjEl.innerText || '').trim() : '',
+                            snippet: snipEl ? (snipEl.innerText || '').trim() : '',
+                        };
+                    }).filter(r => r.subject || r.sender);
+                }"""
+            )
+            or []
+        )
+
+    all_rows: list[dict[str, str]] = []
+    seen_row_keys: set[str] = set()
+    for p_idx in range(5):
+        if _is_stopped(stop_event):
+            break
+        rows = _read_gmail_rows()
+        page_sig = (
+            len(rows),
+            f"{rows[0].get('sender', '')}|{rows[0].get('subject', '')}" if rows else "",
+            f"{rows[-1].get('sender', '')}|{rows[-1].get('subject', '')}" if rows else "",
+        )
+        added_here = 0
+        for r in rows:
+            k = f"{r.get('sender', '')}|{r.get('subject', '')}|{str(r.get('snippet', ''))[:40]}"
+            if k in seen_row_keys:
+                continue
+            seen_row_keys.add(k)
+            all_rows.append(r)
+            added_here += 1
+        _report_progress(progress_cb, f"p.{p_idx + 1} · {len(all_rows)} emails")
+        if added_here == 0 and p_idx > 0:
+            break
+        if p_idx + 1 < 5:
+            clicked = _click_first_clickable(
+                page,
+                (
+                    "div[aria-label='Older']",
+                    "button[aria-label='Older']",
+                    "div[aria-label='Lebih lama']",
+                    "button[aria-label='Lebih lama']",
+                ),
+            )
+            if not clicked:
+                break
+
+            def _gm_sig() -> tuple[Any, ...]:
+                r2 = _read_gmail_rows()
+                return (
+                    len(r2),
+                    f"{r2[0].get('sender', '')}|{r2[0].get('subject', '')}" if r2 else "",
+                    f"{r2[-1].get('sender', '')}|{r2[-1].get('subject', '')}" if r2 else "",
+                )
+
+            if not _wait_for_dom_change(page, _gm_sig, page_sig, timeout_ms=5500, poll_ms=350):
+                break
 
     records: list[SyncedApplication] = []
-    for r in rows or []:
+    for r in all_rows:
         matched = match_email_to_jobs(
             str(r.get("sender") or ""),
             str(r.get("subject") or ""),
@@ -912,7 +1421,7 @@ def scrape_gmail_hr_updates(page: Any, active_jobs: list[TrackedJob]) -> tuple[l
         )
         records.extend(matched)
 
-    return records, f"gmail: {len(rows or [])} email HR dipindai, {len(records)} cocok"
+    return records, f"gmail: {len(all_rows)} email HR dipindai, {len(records)} cocok"
 
 
 # ===== LINKEDIN HR INBOX & RECRUITER REACH-OUTS (READ-ONLY) =====
@@ -1114,9 +1623,13 @@ def match_linkedin_messages_to_jobs(
 def scrape_linkedin_inbox(
     page: Any,
     active_jobs: list[TrackedJob],
-    max_threads: int = 40,
+    max_threads: int = 100,
+    *,
+    progress_cb: Callable[[str], None] | None = None,
+    stop_event: Any = None,
 ) -> tuple[list[dict[str, Any]], list[SyncedApplication], str]:
     """Read-only scan of LinkedIn Messaging (Focused + InMail + Jobs pills) for HR reach-outs & status replies."""
+    _report_progress(progress_cb, "Opening LinkedIn Messaging...")
     page.goto("https://www.linkedin.com/messaging/", wait_until="domcontentloaded", timeout=35000)
     try:
         page.wait_for_selector("li.msg-conversation-listitem", timeout=9000)
@@ -1127,16 +1640,33 @@ def scrape_linkedin_inbox(
     if any(k in cur_url for k in ("/login", "/checkpoint", "/authwall")):
         return [], [], "linkedin-inbox: belum login di browser, dilewati"
 
-    def _collect_visible(tab_name: str, do_scroll: bool = False) -> list[dict[str, Any]]:
+    def _collect_visible(tab_name: str, do_scroll: bool = True) -> list[dict[str, Any]]:
         if do_scroll:
-            for _ in range(3):
+            prev_cnt = 0
+            stagnant_scrolls = 0
+            for _ in range(15):
+                if _is_stopped(stop_event):
+                    break
                 try:
-                    page.evaluate(
-                        """() => {
-                            const ul = document.querySelector('ul.msg-conversations-container__conversations-list');
-                            if (ul) ul.scrollTop = ul.scrollHeight;
-                        }"""
+                    cur_cnt = int(
+                        page.evaluate(
+                            """() => {
+                                const ul = document.querySelector('ul.msg-conversations-container__conversations-list');
+                                if (ul) ul.scrollTop = ul.scrollHeight;
+                                return document.querySelectorAll('li.msg-conversation-listitem, .msg-conversations-container__convo-item').length;
+                            }"""
+                        )
+                        or 0
                     )
+                    if cur_cnt >= max_threads:
+                        break
+                    if cur_cnt <= prev_cnt:
+                        stagnant_scrolls += 1
+                        if stagnant_scrolls >= 2:
+                            break
+                    else:
+                        stagnant_scrolls = 0
+                        prev_cnt = cur_cnt
                     page.wait_for_timeout(650)
                 except Exception:
                     break
@@ -1164,15 +1694,19 @@ def scrape_linkedin_inbox(
 
     raw_all: list[dict[str, Any]] = []
     raw_all.extend(_collect_visible("Focused", do_scroll=True))
+    _report_progress(progress_cb, f"Focused · {len(raw_all)} threads")
 
     # Also inspect InMail & Jobs filter pills if visible
     for pill in ("InMail", "Jobs"):
+        if _is_stopped(stop_event):
+            break
         try:
             btn = page.locator(f"button:has-text('{pill}')").first
             if btn.count() > 0 and btn.is_visible(timeout=800):
                 btn.click()
                 page.wait_for_timeout(1300)
-                raw_all.extend(_collect_visible(pill, do_scroll=False))
+                raw_all.extend(_collect_visible(pill, do_scroll=True))
+                _report_progress(progress_cb, f"{pill} · {len(raw_all)} threads")
                 btn.click()
                 page.wait_for_timeout(600)
         except Exception:

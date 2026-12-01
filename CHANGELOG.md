@@ -4,6 +4,14 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.8.3] - 2026-12-01
+
+### Added
+- **Live Sync Progress Panel & Tactile Button UX**: Added an inline live progress panel directly inside `04 · Job Tracker` showing real-time shimmer progress bar, elapsed timer, per-portal live status chips (`Waiting`, spinning `Running` with page/count detail, `✓ Done`, `Skipped`, `Error`), inline **Stop** button, and adaptive 1s polling while busy. Upgraded all action buttons (`Sync All Portals + Gmail`, `Run Search`, `Apply Next`, `Refresh`, Kanban stage transitions, table stage dropdown, `+ Track`, filter Clear/Reset, and global press/focus feedback) with loading spinners and disabled states during in-flight requests.
+
+### Fixed
+- **Full History Fetching Across All Portals (200+ LinkedIn & Other Portals)**: Replaced brittle fixed sleeps with condition-based DOM-change waiting (`_wait_for_dom_change`) and 2-page stagnation tolerance so slow page transitions or cross-tab overlaps never abort pagination early. Raised pagination/scroll limits across **LinkedIn** (100 Applied pages + classic `/my-items/` fallback + `Show more`/numbered pagination), **JobStreet** (100 pages), **Glints** (100 pages + collapsed `...` arrow fallback), **Dealls** (full scroll + Load More), **Kalibrr** (full scroll + Load More/Next on `ACTIVE`/`INACTIVE`), **Indeed** (full scroll + Show More/Next), **Gmail HR Inbox** (5 pages, 120d window), and **LinkedIn HR Inbox** (100 threads across all tabs), and raised active job matching limit to 5,000.
+
 ## [1.8.2] - 2026-12-01
 
 ### Fixed

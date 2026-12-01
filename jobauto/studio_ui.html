@@ -125,6 +125,44 @@
       width: 13.5px;
       height: 13.5px;
     }
+
+    /* Tactile button & interactive feedback across all UI controls */
+    button,
+    a[href],
+    select,
+    label:has(input[type="checkbox"]) {
+      transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+    }
+
+    button:not(:disabled):active,
+    label:has(input[type="checkbox"]:not(:disabled)):active {
+      transform: scale(0.975);
+    }
+
+    button:disabled,
+    select:disabled,
+    input:disabled {
+      cursor: not-allowed;
+    }
+
+    button:focus-visible,
+    select:focus-visible,
+    input:focus-visible,
+    a:focus-visible {
+      outline: 2px solid rgba(59, 130, 246, 0.72);
+      outline-offset: 2px;
+    }
+
+    @keyframes syncShimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
+    .sync-bar-active {
+      background-image: linear-gradient(90deg, #2563eb 0%, #60a5fa 50%, #2563eb 100%);
+      background-size: 200% 100%;
+      animation: syncShimmer 1.6s linear infinite;
+    }
   </style>
 </head>
 
@@ -146,7 +184,7 @@
             JA</div>
           <span class="text-sm font-semibold tracking-tight">Job-Auto</span>
         </div>
-        <button id="verBadge" onclick="manualCheckUpdate()" title="Click to check for updates" data-i18n-title="ver_tip" class="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-500 transition hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-700">v1.8.2</button>
+        <button id="verBadge" onclick="manualCheckUpdate()" title="Click to check for updates" data-i18n-title="ver_tip" class="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-500 transition hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-700">v1.8.3</button>
       </div>
       <div id="updateBanner"
         class="hidden flex-col gap-1.5 rounded-lg border border-blue-200 bg-blue-50 p-2.5 text-xs dark:border-blue-800 dark:bg-blue-950/60">
@@ -356,12 +394,12 @@
             </svg>
             <span class="hidden md:inline" data-i18n="btn_export_csv">Export CSV</span>
           </a>
-          <button id="topApplyBtn" onclick="prepareApply(null)"
-            class="inline-flex h-8 items-center gap-1.5 rounded-md bg-blue-600 px-3 text-xs font-medium text-white shadow-xs transition hover:bg-blue-700 disabled:opacity-50">
-            <svg class="ico" viewBox="0 0 24 24">
+          <button id="topApplyBtn" onclick="prepareApply(null)" aria-busy="false"
+            class="inline-flex h-8 items-center gap-1.5 rounded-md bg-blue-600 px-3 text-xs font-medium text-white shadow-xs transition hover:bg-blue-700 disabled:opacity-60">
+            <svg id="topApplyIcon" class="ico" viewBox="0 0 24 24">
               <polygon points="6 4 20 12 6 20 6 4" />
             </svg>
-            <span data-i18n="btn_apply_next">Apply Next</span>
+            <span id="topApplyLabel" data-i18n="btn_apply_next">Apply Next</span>
           </button>
         </div>
       </header>
@@ -868,13 +906,13 @@
 
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex flex-wrap gap-2">
-                  <button id="btnSearch" onclick="runSearch()"
-                    class="inline-flex h-8 items-center gap-1.5 rounded-md bg-blue-600 px-3.5 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50">
-                    <svg class="ico" viewBox="0 0 24 24">
+                  <button id="btnSearch" onclick="runSearch()" aria-busy="false"
+                    class="inline-flex h-8 items-center gap-1.5 rounded-md bg-blue-600 px-3.5 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-60">
+                    <svg id="btnSearchIcon" class="ico" viewBox="0 0 24 24">
                       <circle cx="11" cy="11" r="7" />
                       <path d="m20 20-3.5-3.5" />
                     </svg>
-                    <span data-i18n="btn_run_search">Run Search</span>
+                    <span id="btnSearchLabel" data-i18n="btn_run_search">Run Search</span>
                   </button>
                   <button id="btnStopSearch" onclick="stopSearch()"
                     class="hidden h-8 items-center gap-1.5 rounded-md border border-red-200 bg-red-50 px-3 text-xs font-medium text-red-700 hover:bg-red-100 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300">
@@ -1027,39 +1065,66 @@
           <div class="rounded-xl border border-zinc-200 bg-white p-4 shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
                   <h2 class="text-sm font-semibold" data-i18n="sync_title">Auto-Sync Application Status (Portals + Gmail)</h2>
                   <span id="lastSyncBadge" class="hidden rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono text-[10.5px] font-medium text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">—</span>
                 </div>
                 <p class="mt-0.5 text-xs text-zinc-500" data-i18n-html="sync_desc">Automatically checks <em>My Applications</em> across portals &amp; HR replies in Gmail via Chrome/Brave — updates stages &amp; imports external applications. Also runs with Auto-Watch.</p>
               </div>
-              <button id="btnSyncStatus" onclick="runPortalSync()" class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-blue-600 px-3.5 text-xs font-medium text-white shadow-xs transition hover:bg-blue-700 disabled:opacity-50">
-                <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
-                <span data-i18n="btn_sync_all">Sync All Portals + Gmail</span>
-              </button>
+              <div class="flex shrink-0 items-center gap-2">
+                <button id="btnStopSync" onclick="stopPortalSync(this)" class="hidden h-8 shrink-0 items-center gap-1.5 rounded-md border border-red-300 bg-red-50 px-3 text-xs font-medium text-red-700 shadow-xs hover:bg-red-100 disabled:opacity-50 dark:border-red-900/70 dark:bg-red-950/60 dark:text-red-300 dark:hover:bg-red-950">
+                  <svg class="ico ico-sm" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor" stroke="none"/></svg>
+                  <span id="btnStopSyncLabel">Stop</span>
+                </button>
+                <button id="btnSyncStatus" onclick="runPortalSync()" aria-busy="false" class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-blue-600 px-3.5 text-xs font-medium text-white shadow-xs hover:bg-blue-700 disabled:opacity-65">
+                  <svg id="btnSyncIcon" class="ico ico-sm" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+                  <span id="btnSyncLabel" data-i18n="btn_sync_all">Sync All Portals + Gmail</span>
+                </button>
+              </div>
             </div>
-            <div class="mt-3 flex flex-wrap items-center gap-2">
+            <div id="syncOptionsBar" class="mt-3 flex flex-wrap items-center gap-2">
               <div id="syncPortalChecks" class="flex flex-wrap items-center gap-1.5"></div>
-              <label class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium transition has-[:checked]:border-blue-300 has-[:checked]:bg-blue-50 has-[:checked]:text-blue-700 dark:border-zinc-700 dark:bg-zinc-800/70 dark:has-[:checked]:border-blue-800 dark:has-[:checked]:bg-blue-950/50 dark:has-[:checked]:text-blue-300">
-                <input type="checkbox" id="syncIncludeGmail" checked />
+              <label class="sync-opt-pill inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium hover:border-zinc-300 has-[:checked]:border-blue-300 has-[:checked]:bg-blue-50 has-[:checked]:text-blue-700 dark:border-zinc-700 dark:bg-zinc-800/70 dark:hover:border-zinc-600 dark:has-[:checked]:border-blue-800 dark:has-[:checked]:bg-blue-950/50 dark:has-[:checked]:text-blue-300">
+                <input type="checkbox" id="syncIncludeGmail" class="sync-opt-chk" checked />
                 <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="4" fill="#EA4335"/><path fill="#fff" d="M4.5 7.5 12 13l7.5-5.5v9.5a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1v-9.5Zm15-1.5-7.5 5.4L4.5 6h15Z"/></svg>
                 <span data-i18n="lbl_gmail_inbox">Gmail HR Inbox</span>
               </label>
-              <label class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium transition has-[:checked]:border-blue-300 has-[:checked]:bg-blue-50 has-[:checked]:text-blue-700 dark:border-zinc-700 dark:bg-zinc-800/70 dark:has-[:checked]:border-blue-800 dark:has-[:checked]:bg-blue-950/50 dark:has-[:checked]:text-blue-300">
-                <input type="checkbox" id="syncIncludeLinkedinInbox" checked />
+              <label class="sync-opt-pill inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium hover:border-zinc-300 has-[:checked]:border-blue-300 has-[:checked]:bg-blue-50 has-[:checked]:text-blue-700 dark:border-zinc-700 dark:bg-zinc-800/70 dark:hover:border-zinc-600 dark:has-[:checked]:border-blue-800 dark:has-[:checked]:bg-blue-950/50 dark:has-[:checked]:text-blue-300">
+                <input type="checkbox" id="syncIncludeLinkedinInbox" class="sync-opt-chk" checked />
                 <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="4" fill="#0A66C2"/><path fill="#fff" d="M5 7.5A1.5 1.5 0 0 1 6.5 6h11A1.5 1.5 0 0 1 19 7.5v7A1.5 1.5 0 0 1 17.5 16H11l-4 3v-3h-.5A1.5 1.5 0 0 1 5 14.5v-7Z"/></svg>
                 <span data-i18n="lbl_li_inbox">LinkedIn HR Inbox</span>
               </label>
               <div class="ml-auto flex flex-wrap items-center gap-3">
-                <label class="inline-flex cursor-pointer items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-400" title="Default OFF = runs silently in the background" data-i18n-title="headed_tip_short">
+                <label class="inline-flex cursor-pointer items-center gap-1.5 text-xs text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200" title="Default OFF = runs silently in the background" data-i18n-title="headed_tip_short">
                   <input type="checkbox" class="headed-mode-chk" onchange="toggleHeadedMode(this.checked)" />
                   <span data-i18n="lbl_show_browser">Show Browser</span>
                 </label>
-                <label class="inline-flex cursor-pointer items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-400">
-                  <input type="checkbox" id="syncImportMissing" checked />
+                <label class="sync-opt-pill inline-flex cursor-pointer items-center gap-1.5 text-xs text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200">
+                  <input type="checkbox" id="syncImportMissing" class="sync-opt-chk" checked />
                   <span data-i18n="lbl_import_missing">Auto-import external applications</span>
                 </label>
               </div>
+            </div>
+
+            <!-- Live Sync Progress & Per-Portal Status Panel -->
+            <div id="syncProgressPanel" role="status" aria-live="polite" class="mt-3 hidden flex-col gap-2.5 rounded-lg border border-blue-200/80 bg-blue-50/50 p-3 dark:border-blue-900/60 dark:bg-blue-950/25">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex min-w-0 items-center gap-2">
+                  <span id="syncProgDot" class="h-2 w-2 shrink-0 rounded-full bg-blue-500 animate-pulse"></span>
+                  <span id="syncProgMsg" class="truncate text-xs font-semibold text-zinc-800 dark:text-zinc-100">Starting sync...</span>
+                </div>
+                <div class="flex shrink-0 items-center gap-2">
+                  <span id="syncProgElapsed" class="font-mono text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">0s</span>
+                  <span id="syncProgCount" class="rounded bg-white/80 px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-blue-700 dark:bg-zinc-900/80 dark:text-blue-300">0 / 0</span>
+                  <button id="btnDismissSyncPanel" onclick="dismissSyncProgressPanel()" class="hidden rounded p-0.5 text-zinc-400 hover:bg-zinc-200/70 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200" title="Dismiss summary" aria-label="Dismiss summary">
+                    <svg class="ico ico-sm" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="h-1.5 w-full overflow-hidden rounded-full bg-zinc-200/80 dark:bg-zinc-800">
+                <div id="syncProgBar" class="sync-bar-active h-full rounded-full transition-all duration-300" style="width: 6%"></div>
+              </div>
+              <div id="syncTargetsGrid" class="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-4"></div>
             </div>
           </div>
 
@@ -1072,7 +1137,10 @@
                 <span id="reachoutsCountBadge" class="rounded-full bg-blue-50 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">0</span>
                 <span id="reachoutsUnreadBadge" class="hidden rounded-full bg-amber-100 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"></span>
               </div>
-              <button onclick="toggleReachoutsBody()" id="reachoutsToggleBtn" class="text-xs font-medium text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200" data-i18n="btn_hide">Hide</button>
+              <button onclick="toggleReachoutsBody()" id="reachoutsToggleBtn" aria-expanded="true" class="inline-flex h-7 items-center gap-1 rounded-md border border-zinc-200 bg-zinc-50 px-2.5 text-xs font-medium text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700 dark:hover:text-white">
+                <span id="reachoutsToggleLabel" data-i18n="btn_hide">Hide</span>
+                <svg id="reachoutsToggleChevron" class="ico ico-sm transition-transform duration-150" viewBox="0 0 24 24"><polyline points="18 15 12 9 6 15"/></svg>
+              </button>
             </div>
             <div id="reachoutsGrid" class="grid grid-cols-1 gap-2.5 md:grid-cols-2 xl:grid-cols-3"></div>
           </div>
@@ -1091,10 +1159,13 @@
               </svg>
               <input id="trackerQuery" type="text" placeholder="Filter by role, company, stage, or note..." data-i18n-ph="ph_filter_tracker"
                 oninput="trackerTablePage=1;renderTrackerFromCache()"
-                class="h-8 w-full rounded-md border border-zinc-300 bg-white pl-8 pr-3 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+                class="h-8 w-full rounded-md border border-zinc-300 bg-white pl-8 pr-7 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+              <button id="btnClearTrackerQuery" type="button" onclick="clearTrackerQuery()" aria-label="Clear search" class="hidden absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-zinc-400 hover:bg-zinc-200/70 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200">
+                <svg class="ico ico-sm" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              </button>
             </div>
             <select id="trackerPlatform" onchange="trackerTablePage=1;renderTrackerFromCache()"
-              class="ui-select h-8 rounded-md border border-zinc-300 bg-white pl-2.5 text-xs dark:border-zinc-700 dark:bg-zinc-950">
+              class="ui-select h-8 rounded-md border border-zinc-300 bg-white pl-2.5 text-xs hover:border-zinc-400 dark:border-zinc-700 dark:bg-zinc-950 dark:hover:border-zinc-600">
               <option value="" data-i18n="opt_all_platforms">All platforms</option>
               <option value="linkedin">LinkedIn</option>
               <option value="jobstreet">JobStreet</option>
@@ -1106,27 +1177,34 @@
               <option value="remoteok">RemoteOK</option>
             </select>
             <select id="trackerAge" onchange="trackerTablePage=1;renderTrackerFromCache()"
-              class="ui-select h-8 rounded-md border border-zinc-300 bg-white pl-2.5 text-xs dark:border-zinc-700 dark:bg-zinc-950">
+              class="ui-select h-8 rounded-md border border-zinc-300 bg-white pl-2.5 text-xs hover:border-zinc-400 dark:border-zinc-700 dark:bg-zinc-950 dark:hover:border-zinc-600">
               <option value="" data-i18n="opt_all_dates">All dates</option>
               <option value="fresh" data-i18n="opt_fresh">Fresh (&lt; 7d)</option>
               <option value="followup" data-i18n="opt_followup">Follow-up (7–29d)</option>
               <option value="ghosted" data-i18n="opt_ghosted">Ghosted / Stale (30d+)</option>
             </select>
             <select id="trackerSort" onchange="trackerTablePage=1;renderTrackerFromCache()"
-              class="ui-select h-8 rounded-md border border-zinc-300 bg-white pl-2.5 text-xs dark:border-zinc-700 dark:bg-zinc-950">
+              class="ui-select h-8 rounded-md border border-zinc-300 bg-white pl-2.5 text-xs hover:border-zinc-400 dark:border-zinc-700 dark:bg-zinc-950 dark:hover:border-zinc-600">
               <option value="date_desc" data-i18n="sort_app_desc">Sort: Newest applied</option>
               <option value="date_asc" data-i18n="sort_app_asc">Sort: Oldest (Stale first)</option>
               <option value="company_asc" data-i18n="sort_comp">Sort: Company A–Z</option>
               <option value="score_desc" data-i18n="sort_score">Sort: Best score</option>
             </select>
+            <button id="btnResetTrackerFilters" type="button" onclick="resetTrackerFilters()" class="hidden h-8 items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-2.5 text-xs font-medium text-amber-800 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300 dark:hover:bg-amber-950">
+              Reset
+            </button>
+            <span id="trackerFilterCount" class="hidden font-mono text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400"></span>
             <div class="inline-flex rounded-md border border-zinc-300 bg-zinc-50 p-0.5 dark:border-zinc-700 dark:bg-zinc-950">
-              <button id="btnViewBoard" onclick="setTrackerMode('board')"
+              <button id="btnViewBoard" onclick="setTrackerMode('board')" aria-pressed="true"
                 class="rounded px-2.5 py-1 text-[11.5px] font-medium bg-white text-zinc-900 shadow-2xs dark:bg-zinc-800 dark:text-white" data-i18n="btn_board">Board</button>
-              <button id="btnViewTable" onclick="setTrackerMode('table')"
-                class="rounded px-2.5 py-1 text-[11.5px] font-medium text-zinc-500 hover:text-zinc-900 dark:text-zinc-400" data-i18n="btn_table">Table</button>
+              <button id="btnViewTable" onclick="setTrackerMode('table')" aria-pressed="false"
+                class="rounded px-2.5 py-1 text-[11.5px] font-medium text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200" data-i18n="btn_table">Table</button>
             </div>
-            <button onclick="loadTrackerBoard()"
-              class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200" data-i18n="btn_refresh">Refresh</button>
+            <button id="btnTrackerRefresh" onclick="loadTrackerBoard(true)"
+              class="inline-flex h-8 items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700">
+              <svg id="btnTrackerRefreshIcon" class="ico ico-sm" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+              <span data-i18n="btn_refresh">Refresh</span>
+            </button>
           </div>
 
           <!-- Kanban Columns (Fixed viewport height with independent scroll + per-column pagination) -->
@@ -2465,13 +2543,70 @@
       const tDot = document.getElementById('taskDot');
       tDot.className = 'h-1.5 w-1.5 rounded-full ' + (st.busy ? 'animate-pulse bg-blue-500' : 'bg-emerald-500');
       document.getElementById('taskLabel').textContent = st.busy ? st.current_task : t('status_ready');
-      document.getElementById('btnSearch').disabled = st.busy;
-      document.getElementById('topApplyBtn').disabled = st.busy;
+      const sp = st.sync_progress || null;
+      const isSyncRunning = Boolean(st.busy && sp && sp.active);
+      const isSyncBusy = isSyncRunning || syncRequestInFlight;
+
+      const btnSearch = document.getElementById('btnSearch');
+      const btnSearchLbl = document.getElementById('btnSearchLabel');
+      const btnSearchIco = document.getElementById('btnSearchIcon');
+      const isSearching = Boolean(st.busy && !isSyncRunning && /search/i.test(st.current_task || ''));
+      if (btnSearch) {
+        btnSearch.disabled = st.busy;
+        btnSearch.setAttribute('aria-busy', String(isSearching));
+      }
+      if (btnSearchIco) btnSearchIco.classList.toggle('animate-spin', isSearching);
+      if (btnSearchLbl) btnSearchLbl.textContent = isSearching ? 'Searching...' : t('btn_run_search');
+
+      const topApplyBtn = document.getElementById('topApplyBtn');
+      const topApplyLbl = document.getElementById('topApplyLabel');
+      const topApplyIco = document.getElementById('topApplyIcon');
+      const isApplying = Boolean(st.busy && /apply|prefill|prepar/i.test(st.current_task || ''));
+      if (topApplyBtn) {
+        topApplyBtn.disabled = st.busy;
+        topApplyBtn.setAttribute('aria-busy', String(isApplying));
+      }
+      if (topApplyIco) topApplyIco.classList.toggle('animate-spin', isApplying);
+      if (topApplyLbl) topApplyLbl.textContent = isApplying ? 'Preparing...' : t('btn_apply_next');
       document.querySelectorAll('.headed-mode-chk').forEach(el => {
         if (document.activeElement !== el) el.checked = !!st.headed_mode;
       });
+
       const syncBtn = document.getElementById('btnSyncStatus');
-      if (syncBtn) syncBtn.disabled = st.busy;
+      const syncIcon = document.getElementById('btnSyncIcon');
+      const syncLbl = document.getElementById('btnSyncLabel');
+      const stopSyncBtn = document.getElementById('btnStopSync');
+      const stopSyncLbl = document.getElementById('btnStopSyncLabel');
+      if (syncBtn) {
+        syncBtn.disabled = st.busy || syncRequestInFlight;
+        syncBtn.setAttribute('aria-busy', String(isSyncBusy));
+      }
+      if (syncIcon) syncIcon.classList.toggle('animate-spin', isSyncBusy);
+      if (syncLbl) {
+        if (syncRequestInFlight && !isSyncRunning) {
+          syncLbl.textContent = 'Starting sync...';
+        } else if (isSyncRunning && sp) {
+          const dn = Number(sp.done || 0);
+          const tot = Number(sp.total || 0);
+          syncLbl.textContent = sp.stopping ? 'Stopping...' : `Syncing... (${dn}/${tot})`;
+        } else {
+          syncLbl.textContent = t('btn_sync_all');
+        }
+      }
+      if (stopSyncBtn) {
+        stopSyncBtn.classList.toggle('hidden', !isSyncRunning);
+        stopSyncBtn.classList.toggle('inline-flex', isSyncRunning);
+        stopSyncBtn.disabled = Boolean(sp && sp.stopping);
+        if (stopSyncLbl) stopSyncLbl.textContent = (sp && sp.stopping) ? 'Stopping...' : 'Stop';
+      }
+      document.querySelectorAll('#syncOptionsBar input[name="syncPlat"], #syncOptionsBar .sync-opt-chk').forEach(chk => {
+        chk.disabled = isSyncBusy;
+      });
+      document.querySelectorAll('#syncOptionsBar .sync-opt-pill').forEach(lbl => {
+        lbl.classList.toggle('opacity-60', isSyncBusy);
+      });
+      renderSyncProgressPanel(sp, isSyncRunning);
+
       if (st.last_sync_summary) {
         const ls = st.last_sync_summary;
         const badge = document.getElementById('lastSyncBadge');
@@ -2486,7 +2621,7 @@
         if (wrap) {
           wrap.innerHTML = st.syncable_portals.map(pl => {
             const meta = PLATFORM_META[pl] || { label: pl };
-            return `<label class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium transition has-[:checked]:border-blue-300 has-[:checked]:bg-blue-50 has-[:checked]:text-blue-700 dark:border-zinc-700 dark:bg-zinc-800/70 dark:has-[:checked]:border-blue-800 dark:has-[:checked]:bg-blue-950/50 dark:has-[:checked]:text-blue-300">
+            return `<label class="sync-opt-pill inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium hover:border-zinc-300 has-[:checked]:border-blue-300 has-[:checked]:bg-blue-50 has-[:checked]:text-blue-700 dark:border-zinc-700 dark:bg-zinc-800/70 dark:hover:border-zinc-600 dark:has-[:checked]:border-blue-800 dark:has-[:checked]:bg-blue-950/50 dark:has-[:checked]:text-blue-300">
               <input type="checkbox" name="syncPlat" value="${pl}" checked />
               ${platformIconHtml(pl)}
               <span>${esc(meta.label)}</span>
@@ -2511,6 +2646,7 @@
         progWrap.classList.add('hidden');
         document.title = st.busy ? 'Working... · Job-Auto Studio' : 'Job-Auto Studio';
       }
+      scheduleStatusPoll(Boolean(st.busy || syncRequestInFlight));
 
       // CV list
       const resumes = st.resumes || [];
@@ -3719,24 +3855,29 @@
     ];
     let draggedJobId = null;
 
-    function onKanbanDragStart(ev, jobId) {
+    function onKanbanDragStart(ev, jobId, cardEl) {
       draggedJobId = jobId;
       ev.dataTransfer.effectAllowed = 'move';
       ev.dataTransfer.setData('text/plain', String(jobId));
+      if (cardEl) cardEl.classList.add('opacity-50', 'ring-1', 'ring-blue-400');
+    }
+    function onKanbanDragEnd(cardEl) {
+      if (cardEl) cardEl.classList.remove('opacity-50', 'ring-1', 'ring-blue-400');
     }
     function onKanbanDragOver(ev, colEl) {
       ev.preventDefault();
-      colEl.classList.add('ring-2', 'ring-blue-500/40');
+      colEl.classList.add('ring-2', 'ring-blue-500/60', 'bg-blue-50/40', 'dark:bg-blue-950/20');
     }
     function onKanbanDragLeave(colEl) {
-      colEl.classList.remove('ring-2', 'ring-blue-500/40');
+      colEl.classList.remove('ring-2', 'ring-blue-500/60', 'bg-blue-50/40', 'dark:bg-blue-950/20');
     }
     async function onKanbanDrop(ev, newStatus, colEl) {
       ev.preventDefault();
-      colEl.classList.remove('ring-2', 'ring-blue-500/40');
+      colEl.classList.remove('ring-2', 'ring-blue-500/60', 'bg-blue-50/40', 'dark:bg-blue-950/20');
       const jid = draggedJobId || Number(ev.dataTransfer.getData('text/plain') || '0');
       draggedJobId = null;
       if (!jid) return;
+      toast(`Moving #${jid} → ${newStatus}...`);
       await moveTrackerStage(jid, newStatus);
     }
 
@@ -3747,8 +3888,12 @@
       reachoutsExpanded = !reachoutsExpanded;
       const g = document.getElementById('reachoutsGrid');
       const b = document.getElementById('reachoutsToggleBtn');
+      const lbl = document.getElementById('reachoutsToggleLabel');
+      const chev = document.getElementById('reachoutsToggleChevron');
       if (g) g.classList.toggle('hidden', !reachoutsExpanded);
-      if (b) b.textContent = reachoutsExpanded ? t('btn_hide') : t('btn_show');
+      if (b) b.setAttribute('aria-expanded', String(reachoutsExpanded));
+      if (lbl) lbl.textContent = reachoutsExpanded ? t('btn_hide') : t('btn_show');
+      if (chev) chev.classList.toggle('rotate-180', !reachoutsExpanded);
     }
 
     function renderReachouts(items) {
@@ -3835,10 +3980,138 @@
       }).join('');
     }
 
+    const MINI_SPIN_SVG = '<svg class="ico ico-sm animate-spin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" opacity="0.25"/><path d="M21 12a9 9 0 0 0-9-9"/></svg>';
+    let syncRequestInFlight = false;
+    let dismissedSyncFinishedAt = null;
+    let statusPollTimer = null;
+    let statusPollMs = 2500;
+
+    function scheduleStatusPoll(isBusy) {
+      const targetMs = isBusy ? 1000 : 2500;
+      if (statusPollTimer && statusPollMs === targetMs) return;
+      if (statusPollTimer) clearInterval(statusPollTimer);
+      statusPollMs = targetMs;
+      statusPollTimer = setInterval(loadStatus, targetMs);
+    }
+
+    function dismissSyncProgressPanel() {
+      const sp = lastStatusSnapshot && lastStatusSnapshot.sync_progress;
+      dismissedSyncFinishedAt = sp ? (sp.finished_at || Date.now()) : Date.now();
+      const panel = document.getElementById('syncProgressPanel');
+      if (panel) {
+        panel.classList.add('hidden');
+        panel.classList.remove('flex');
+      }
+    }
+
+    function formatElapsedSec(sec) {
+      const s = Math.max(0, Math.floor(sec || 0));
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return m > 0 ? `${m}m ${String(r).padStart(2, '0')}s` : `${r}s`;
+    }
+
+    function syncTargetLabel(id) {
+      if (id === 'gmail') return 'Gmail HR';
+      if (id === 'linkedin-inbox') return 'LinkedIn Inbox';
+      return (PLATFORM_META[id] && PLATFORM_META[id].label) || id;
+    }
+
+    function renderSyncProgressPanel(sp, isRunning) {
+      const panel = document.getElementById('syncProgressPanel');
+      if (!panel) return;
+      if (!sp && !syncRequestInFlight) {
+        panel.classList.add('hidden');
+        panel.classList.remove('flex');
+        return;
+      }
+      if (!isRunning && !syncRequestInFlight && sp && sp.finished_at && dismissedSyncFinishedAt === sp.finished_at) {
+        panel.classList.add('hidden');
+        panel.classList.remove('flex');
+        return;
+      }
+      panel.classList.remove('hidden');
+      panel.classList.add('flex');
+
+      const dot = document.getElementById('syncProgDot');
+      const msgEl = document.getElementById('syncProgMsg');
+      const elapEl = document.getElementById('syncProgElapsed');
+      const cntEl = document.getElementById('syncProgCount');
+      const barEl = document.getElementById('syncProgBar');
+      const dismissBtn = document.getElementById('btnDismissSyncPanel');
+      const grid = document.getElementById('syncTargetsGrid');
+
+      const targets = (sp && Array.isArray(sp.targets)) ? sp.targets : [];
+      const doneN = sp ? Number(sp.done || 0) : 0;
+      const totalN = sp ? Number(sp.total || targets.length || 1) : 1;
+      const pct = isRunning ? Math.max(6, Math.min(99, Math.round((doneN / Math.max(1, totalN)) * 100))) : 100;
+      const startedAt = sp && sp.started_at ? sp.started_at : (Date.now() / 1000);
+      const endAt = (sp && sp.finished_at && !isRunning) ? sp.finished_at : (Date.now() / 1000);
+      const hasErr = Boolean(sp && sp.message && sp.message.startsWith('Error:'));
+
+      if (isRunning || syncRequestInFlight) {
+        panel.className = 'mt-3 flex flex-col gap-2.5 rounded-lg border border-blue-200/80 bg-blue-50/50 p-3 dark:border-blue-900/60 dark:bg-blue-950/25';
+        if (dot) dot.className = 'h-2 w-2 shrink-0 rounded-full bg-blue-500 animate-pulse';
+        if (barEl) {
+          barEl.className = 'sync-bar-active h-full rounded-full transition-all duration-300';
+          barEl.style.width = `${pct}%`;
+        }
+        if (dismissBtn) dismissBtn.classList.add('hidden');
+      } else {
+        panel.className = hasErr
+          ? 'mt-3 flex flex-col gap-2.5 rounded-lg border border-red-200/80 bg-red-50/50 p-3 dark:border-red-900/60 dark:bg-red-950/25'
+          : 'mt-3 flex flex-col gap-2.5 rounded-lg border border-emerald-200/80 bg-emerald-50/50 p-3 dark:border-emerald-900/60 dark:bg-emerald-950/25';
+        if (dot) dot.className = `h-2 w-2 shrink-0 rounded-full ${hasErr ? 'bg-red-500' : 'bg-emerald-500'}`;
+        if (barEl) {
+          barEl.className = `h-full rounded-full transition-all duration-300 ${hasErr ? 'bg-red-500' : 'bg-emerald-500'}`;
+          barEl.style.width = '100%';
+        }
+        if (dismissBtn) dismissBtn.classList.remove('hidden');
+      }
+
+      if (msgEl) msgEl.textContent = (sp && sp.message) || 'Starting sync...';
+      if (elapEl) elapEl.textContent = formatElapsedSec(endAt - startedAt);
+      if (cntEl) cntEl.textContent = `${doneN} / ${totalN} (${pct}%)`;
+
+      if (grid) {
+        grid.innerHTML = targets.map(tg => {
+          const st = tg.state || 'queued';
+          let pillCls = 'border-zinc-200/90 bg-white/80 text-zinc-600 dark:border-zinc-700/80 dark:bg-zinc-900/70 dark:text-zinc-400';
+          let iconHtml = '<span class="h-1.5 w-1.5 shrink-0 rounded-full bg-zinc-400"></span>';
+          if (st === 'running') {
+            pillCls = 'border-blue-300 bg-blue-50 text-blue-800 ring-1 ring-blue-400/30 dark:border-blue-700 dark:bg-blue-950/70 dark:text-blue-200';
+            iconHtml = '<span class="text-blue-500">' + MINI_SPIN_SVG + '</span>';
+          } else if (st === 'done') {
+            pillCls = 'border-emerald-200 bg-emerald-50/80 text-emerald-800 dark:border-emerald-800/80 dark:bg-emerald-950/50 dark:text-emerald-300';
+            iconHtml = '<span class="font-bold text-emerald-600 dark:text-emerald-400">✓</span>';
+          } else if (st === 'skipped') {
+            pillCls = 'border-amber-200 bg-amber-50/80 text-amber-800 dark:border-amber-800/80 dark:bg-amber-950/50 dark:text-amber-300';
+            iconHtml = '<span class="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500"></span>';
+          } else if (st === 'error') {
+            pillCls = 'border-red-200 bg-red-50/80 text-red-700 dark:border-red-800/80 dark:bg-red-950/50 dark:text-red-300';
+            iconHtml = '<span class="font-bold text-red-600 dark:text-red-400">!</span>';
+          }
+          return `
+            <div class="flex min-w-0 items-center justify-between gap-1.5 rounded-md border px-2 py-1 text-[11px] ${pillCls}" title="${esc(syncTargetLabel(tg.id))}: ${esc(tg.detail || st)}">
+              <div class="flex min-w-0 items-center gap-1.5">
+                ${iconHtml}
+                <span class="truncate font-semibold">${esc(syncTargetLabel(tg.id))}</span>
+              </div>
+              <span class="shrink-0 truncate font-mono text-[10px] opacity-85 max-w-[115px]">${esc(tg.detail || st)}</span>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
     async function importReachout(idx, btnEl) {
       const m = reachoutsCache[idx];
       if (!m) return;
-      if (btnEl) { btnEl.disabled = true; btnEl.textContent = '...'; }
+      const origHtml = btnEl ? btnEl.innerHTML : '';
+      if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.innerHTML = `<span class="inline-flex items-center gap-1">${MINI_SPIN_SVG}<span>Adding...</span></span>`;
+      }
       try {
         const res = await api('/api/reachouts/import', {
           method: 'POST',
@@ -3852,11 +4125,11 @@
           await refreshAll();
         } else {
           toast((res && (res.error || res.message)) || 'Import failed', 'error');
-          if (btnEl) { btnEl.disabled = false; btnEl.textContent = t('ro_add_track'); }
+          if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = origHtml; }
         }
       } catch (err) {
         toast('Import failed: ' + (err && err.message ? err.message : String(err)), 'error');
-        if (btnEl) { btnEl.disabled = false; btnEl.textContent = t('ro_add_track'); }
+        if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = origHtml; }
       }
     }
 
@@ -3865,20 +4138,97 @@
       const includeGmail = !!(document.getElementById('syncIncludeGmail') && document.getElementById('syncIncludeGmail').checked);
       const includeLinkedinInbox = !!(document.getElementById('syncIncludeLinkedinInbox') && document.getElementById('syncIncludeLinkedinInbox').checked);
       const importMissing = !!(document.getElementById('syncImportMissing') && document.getElementById('syncImportMissing').checked);
-      const res = await api('/api/sync/status', {
-        method: 'POST',
-        headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({ portals, include_gmail: includeGmail, include_linkedin_inbox: includeLinkedinInbox, import_missing: importMissing }),
-      });
-      if (res.ok) toast(t('sync_started'));
-      else toast(res.message || res.error || 'Sync failed', 'error');
-      await loadStatus();
+      if (!portals.length && !includeGmail && !includeLinkedinInbox) {
+        toast('Pilih minimal 1 portal, Gmail, atau LinkedIn Inbox untuk disinkronkan.', 'error');
+        return;
+      }
+      dismissedSyncFinishedAt = null;
+      syncRequestInFlight = true;
+      const syncBtn = document.getElementById('btnSyncStatus');
+      const syncIcon = document.getElementById('btnSyncIcon');
+      const syncLbl = document.getElementById('btnSyncLabel');
+      if (syncBtn) { syncBtn.disabled = true; syncBtn.setAttribute('aria-busy', 'true'); }
+      if (syncIcon) syncIcon.classList.add('animate-spin');
+      if (syncLbl) syncLbl.textContent = 'Starting sync...';
+      renderSyncProgressPanel({
+        active: true,
+        started_at: Date.now() / 1000,
+        done: 0,
+        total: portals.length + (includeGmail ? 1 : 0) + (includeLinkedinInbox ? 1 : 0),
+        message: 'Connecting to Chrome/Brave CDP...',
+        targets: [
+          ...portals.map(p => ({ id: p, state: 'queued', detail: 'Waiting...', count: 0 })),
+          ...(includeGmail ? [{ id: 'gmail', state: 'queued', detail: 'Waiting...', count: 0 }] : []),
+          ...(includeLinkedinInbox ? [{ id: 'linkedin-inbox', state: 'queued', detail: 'Waiting...', count: 0 }] : []),
+        ],
+      }, true);
+      try {
+        const res = await api('/api/sync/status', {
+          method: 'POST',
+          headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({ portals, include_gmail: includeGmail, include_linkedin_inbox: includeLinkedinInbox, import_missing: importMissing }),
+        });
+        if (res.ok) {
+          toast(t('sync_started'));
+          scheduleStatusPoll(true);
+        } else {
+          toast(res.message || res.error || 'Sync failed', 'error');
+        }
+      } catch (err) {
+        toast('Sync failed: ' + (err && err.message ? err.message : String(err)), 'error');
+      } finally {
+        syncRequestInFlight = false;
+        await loadStatus();
+      }
     }
 
-    async function moveTrackerStage(jobId, newStatus) {
-      await api('/api/jobs/mark', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ job_id: jobId, status: newStatus, close_tab: false }) });
-      toast(`Job #${jobId} moved to ${newStatus}`);
-      await refreshAll();
+    async function stopPortalSync(btnEl) {
+      if (btnEl) {
+        btnEl.disabled = true;
+        const lbl = document.getElementById('btnStopSyncLabel');
+        if (lbl) lbl.textContent = 'Stopping...';
+      }
+      try {
+        const res = await api('/api/search/stop', { method: 'POST' });
+        toast((res && res.message) || 'Stopping sync...');
+      } catch (err) {
+        toast('Stop failed: ' + (err && err.message ? err.message : String(err)), 'error');
+      } finally {
+        await loadStatus();
+      }
+    }
+
+    async function moveTrackerStage(jobId, newStatus, triggerEl = null) {
+      const origHtml = (triggerEl && triggerEl.tagName === 'BUTTON') ? triggerEl.innerHTML : '';
+      if (triggerEl) {
+        triggerEl.disabled = true;
+        if (triggerEl.tagName === 'BUTTON') {
+          triggerEl.innerHTML = `<span class="inline-flex items-center gap-1">${MINI_SPIN_SVG}<span>...</span></span>`;
+        } else {
+          triggerEl.classList.add('opacity-60');
+        }
+      }
+      try {
+        const res = await api('/api/jobs/mark', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ job_id: jobId, status: newStatus, close_tab: false }) });
+        if (res && res.ok === false) {
+          toast(res.error || 'Failed to move stage', 'error');
+          if (triggerEl) {
+            triggerEl.disabled = false;
+            if (triggerEl.tagName === 'BUTTON') triggerEl.innerHTML = origHtml;
+            else triggerEl.classList.remove('opacity-60');
+          }
+          return;
+        }
+        toast(`Job #${jobId} moved to ${newStatus}`);
+        await refreshAll();
+      } catch (err) {
+        toast('Failed to move stage: ' + (err && err.message ? err.message : String(err)), 'error');
+        if (triggerEl) {
+          triggerEl.disabled = false;
+          if (triggerEl.tagName === 'BUTTON') triggerEl.innerHTML = origHtml;
+          else triggerEl.classList.remove('opacity-60');
+        }
+      }
     }
 
     async function openLoginPortals(portals) {
@@ -3912,11 +4262,31 @@
       const bBtn = document.getElementById('btnViewBoard');
       const tBtn = document.getElementById('btnViewTable');
       const actCls = 'rounded px-2.5 py-1 text-[11.5px] font-medium bg-white text-zinc-900 shadow-2xs dark:bg-zinc-800 dark:text-white';
-      const idleCls = 'rounded px-2.5 py-1 text-[11.5px] font-medium text-zinc-500 hover:text-zinc-900 dark:text-zinc-400';
-      if (bBtn) bBtn.className = mode === 'board' ? actCls : idleCls;
-      if (tBtn) tBtn.className = mode === 'table' ? actCls : idleCls;
+      const idleCls = 'rounded px-2.5 py-1 text-[11.5px] font-medium text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200';
+      if (bBtn) { bBtn.className = mode === 'board' ? actCls : idleCls; bBtn.setAttribute('aria-pressed', String(mode === 'board')); }
+      if (tBtn) { tBtn.className = mode === 'table' ? actCls : idleCls; tBtn.setAttribute('aria-pressed', String(mode === 'table')); }
       document.getElementById('kanbanBoard').classList.toggle('hidden', mode !== 'board');
       document.getElementById('trackerTableWrap').classList.toggle('hidden', mode !== 'table');
+      renderTrackerFromCache();
+    }
+
+    function clearTrackerQuery() {
+      const el = document.getElementById('trackerQuery');
+      if (el) { el.value = ''; el.focus(); }
+      trackerTablePage = 1;
+      renderTrackerFromCache();
+    }
+
+    function resetTrackerFilters() {
+      const qEl = document.getElementById('trackerQuery');
+      const pEl = document.getElementById('trackerPlatform');
+      const aEl = document.getElementById('trackerAge');
+      const sEl = document.getElementById('trackerSort');
+      if (qEl) qEl.value = '';
+      if (pEl) pEl.value = '';
+      if (aEl) aEl.value = '';
+      if (sEl) sEl.value = 'date_desc';
+      trackerTablePage = 1;
       renderTrackerFromCache();
     }
 
@@ -3955,10 +4325,30 @@
       return { ts: dt.getTime(), days, dateLabel, bucket, pillHtml };
     }
 
-    async function loadTrackerBoard() {
-      const data = await api('/api/jobs?limit=3000');
-      trackerAllJobs = data.jobs || [];
-      renderTrackerFromCache();
+    async function loadTrackerBoard(manualTrigger = false) {
+      const refBtn = document.getElementById('btnTrackerRefresh');
+      const refIcon = document.getElementById('btnTrackerRefreshIcon');
+      const boardEl = document.getElementById('kanbanBoard');
+      const tblEl = document.getElementById('trackerTableWrap');
+      if (refBtn) { refBtn.disabled = true; refBtn.setAttribute('aria-busy', 'true'); }
+      if (refIcon) refIcon.classList.add('animate-spin');
+      if (manualTrigger) {
+        if (boardEl) boardEl.classList.add('opacity-60');
+        if (tblEl) tblEl.classList.add('opacity-60');
+      }
+      try {
+        const data = await api('/api/jobs?limit=3000');
+        trackerAllJobs = data.jobs || [];
+        renderTrackerFromCache();
+        if (manualTrigger) toast(`Refreshed · ${trackerAllJobs.length} tracked records`);
+      } catch (err) {
+        if (manualTrigger) toast('Refresh failed: ' + (err && err.message ? err.message : String(err)), 'error');
+      } finally {
+        if (refBtn) { refBtn.disabled = false; refBtn.setAttribute('aria-busy', 'false'); }
+        if (refIcon) refIcon.classList.remove('animate-spin');
+        if (boardEl) boardEl.classList.remove('opacity-60');
+        if (tblEl) tblEl.classList.remove('opacity-60');
+      }
     }
 
     function renderTrackerFromCache() {
@@ -3968,6 +4358,7 @@
       const sortF = document.getElementById('trackerSort') ? document.getElementById('trackerSort').value : 'date_desc';
 
       const trackedStatuses = new Set(['shortlisted', 'applied', 'interview', 'offer', 'rejected']);
+      const trackedTotal = trackerAllJobs.filter(j => trackedStatuses.has(j.status)).length;
       const all = trackerAllJobs.filter(j => {
         if (!trackedStatuses.has(j.status)) return false;
         if (platF && j.platform !== platF) return false;
@@ -3978,6 +4369,20 @@
         }
         return true;
       });
+
+      const hasActiveFilter = Boolean(q || platF || ageF);
+      const clrBtn = document.getElementById('btnClearTrackerQuery');
+      if (clrBtn) clrBtn.classList.toggle('hidden', !q);
+      const rstBtn = document.getElementById('btnResetTrackerFilters');
+      if (rstBtn) {
+        rstBtn.classList.toggle('hidden', !hasActiveFilter);
+        rstBtn.classList.toggle('inline-flex', hasActiveFilter);
+      }
+      const fltCnt = document.getElementById('trackerFilterCount');
+      if (fltCnt) {
+        fltCnt.classList.toggle('hidden', !hasActiveFilter);
+        if (hasActiveFilter) fltCnt.textContent = `${all.length} / ${trackedTotal}`;
+      }
 
       all.sort((a, b) => {
         if (sortF === 'date_asc') {
@@ -4048,7 +4453,7 @@
                 </div>
               </td>
               <td class="px-3 py-2.5 text-right" onclick="event.stopPropagation()">
-                <select onchange="moveTrackerStage(${j.id}, this.value)" class="ui-select h-7 rounded border border-zinc-300 bg-white pl-2 text-[11px] dark:border-zinc-700 dark:bg-zinc-950">
+                <select onchange="moveTrackerStage(${j.id}, this.value, this)" class="ui-select h-7 rounded border border-zinc-300 bg-white pl-2 text-[11px] dark:border-zinc-700 dark:bg-zinc-950">
                   ${['shortlisted','applied','interview','offer','rejected'].map(st => `<option value="${st}" ${j.status===st?'selected':''}>${st[0].toUpperCase()+st.slice(1)}</option>`).join('')}
                 </select>
               </td>
@@ -4081,9 +4486,9 @@
             : meta.pillHtml;
           const salTag = j.salary ? `<span class="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-mono text-[10px] text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">${esc(j.salary)}</span>` : '';
           const pStageTag = j.portal_stage ? `<span class="rounded border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-[10px] font-medium text-violet-700 dark:border-violet-800 dark:bg-violet-950/60 dark:text-violet-300">${esc(j.portal_stage)}</span>` : '';
-          const nextBtn = col.next ? `<button onclick="event.stopPropagation();moveTrackerStage(${j.id}, '${col.next}')" class="rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 text-[10.5px] font-medium text-zinc-700 hover:border-blue-400 hover:text-blue-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">&rarr; ${col.nextLabel}</button>` : '';
+          const nextBtn = col.next ? `<button onclick="event.stopPropagation();moveTrackerStage(${j.id}, '${col.next}', this)" class="rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 text-[10.5px] font-medium text-zinc-700 hover:border-blue-400 hover:bg-blue-50/60 hover:text-blue-600 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:border-blue-500 dark:hover:text-blue-300">&rarr; ${col.nextLabel}</button>` : '';
           return `
-            <div draggable="true" ondragstart="onKanbanDragStart(event, ${j.id})" onclick="openJobDetail(${j.id})" class="cursor-pointer rounded-lg border border-zinc-200 bg-white p-3 shadow-2xs transition hover:border-blue-400 hover:shadow-xs dark:border-zinc-700 dark:bg-zinc-950/80 dark:hover:border-blue-500">
+            <div draggable="true" ondragstart="onKanbanDragStart(event, ${j.id}, this)" ondragend="onKanbanDragEnd(this)" onclick="openJobDetail(${j.id})" class="cursor-pointer rounded-lg border border-zinc-200 bg-white p-3 shadow-2xs transition hover:border-blue-400 hover:shadow-xs dark:border-zinc-700 dark:bg-zinc-950/80 dark:hover:border-blue-500">
               <div class="flex items-start justify-between gap-2">
                 <div class="flex min-w-0 items-center gap-1.5">
                   ${platformIconHtml(j.platform)}
@@ -4128,7 +4533,7 @@
     setView('queue');
     refreshAll();
     checkUpdateQuiet(false);
-    setInterval(loadStatus, 2500);
+    scheduleStatusPoll(false);
     setInterval(() => checkUpdateQuiet(false), 15 * 60 * 1000);
   </script>
 </body>
