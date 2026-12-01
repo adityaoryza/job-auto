@@ -36,6 +36,10 @@ class TrackedJob:
     applied_at: str = ""
     salary: str = ""
     work_mode: str = ""
+    description: str = ""
+    interview_at: str = ""
+    interview_link: str = ""
+    hr_name: str = ""
 
 
 def normalize_url(url: str) -> str:
@@ -104,20 +108,28 @@ class JobTracker:
                     applied_at TEXT NOT NULL DEFAULT '',
                     salary TEXT NOT NULL DEFAULT '',
                     work_mode TEXT NOT NULL DEFAULT '',
+                    description TEXT NOT NULL DEFAULT '',
+                    interview_at TEXT NOT NULL DEFAULT '',
+                    interview_link TEXT NOT NULL DEFAULT '',
+                    hr_name TEXT NOT NULL DEFAULT '',
                     UNIQUE(platform, external_id)
                 )
                 """
             )
             # Safe additive migration for existing databases
             existing_cols = {row["name"] for row in conn.execute("PRAGMA table_info(jobs)")}
-            if "cv_used" not in existing_cols:
-                conn.execute("ALTER TABLE jobs ADD COLUMN cv_used TEXT NOT NULL DEFAULT ''")
-            if "applied_at" not in existing_cols:
-                conn.execute("ALTER TABLE jobs ADD COLUMN applied_at TEXT NOT NULL DEFAULT ''")
-            if "salary" not in existing_cols:
-                conn.execute("ALTER TABLE jobs ADD COLUMN salary TEXT NOT NULL DEFAULT ''")
-            if "work_mode" not in existing_cols:
-                conn.execute("ALTER TABLE jobs ADD COLUMN work_mode TEXT NOT NULL DEFAULT ''")
+            for col_name in (
+                "cv_used",
+                "applied_at",
+                "salary",
+                "work_mode",
+                "description",
+                "interview_at",
+                "interview_link",
+                "hr_name",
+            ):
+                if col_name not in existing_cols:
+                    conn.execute(f"ALTER TABLE jobs ADD COLUMN {col_name} TEXT NOT NULL DEFAULT ''")
 
     def upsert_job(
         self,
@@ -133,23 +145,30 @@ class JobTracker:
         match_reason: str = "",
         salary: str = "",
         work_mode: str = "",
+        description: str = "",
     ) -> tuple[bool, int]:
         """Insert a job if not seen before. Returns (is_new, job_id)."""
         norm_url = normalize_url(url)
         ext_id = external_id.strip() or norm_url
         now = _utc_now()
+        desc_clean = (description or "").strip()[:4000]
         with self._connect() as conn:
             existing = conn.execute(
-                "SELECT id, salary, work_mode FROM jobs WHERE (platform = ? AND external_id = ?) OR url = ?",
+                "SELECT id, salary, work_mode, description FROM jobs WHERE (platform = ? AND external_id = ?) OR url = ?",
                 (platform, ext_id, norm_url),
             ).fetchone()
             if existing:
-                # Backfill salary/work_mode if newly discovered on an existing job
-                if (salary and not existing["salary"]) or (work_mode and not existing["work_mode"]):
+                # Backfill salary/work_mode/description if newly discovered on an existing job
+                if (
+                    (salary and not existing["salary"])
+                    or (work_mode and not existing["work_mode"])
+                    or (desc_clean and not existing["description"])
+                ):
                     conn.execute(
                         "UPDATE jobs SET salary = COALESCE(NULLIF(salary, ''), ?), "
-                        "work_mode = COALESCE(NULLIF(work_mode, ''), ?), updated_at = ? WHERE id = ?",
-                        (salary.strip(), work_mode.strip(), now, int(existing["id"])),
+                        "work_mode = COALESCE(NULLIF(work_mode, ''), ?), "
+                        "description = COALESCE(NULLIF(description, ''), ?), updated_at = ? WHERE id = ?",
+                        (salary.strip(), work_mode.strip(), desc_clean, now, int(existing["id"])),
                     )
                 return False, int(existing["id"])
             cur = conn.execute(
@@ -157,8 +176,8 @@ class JobTracker:
                 INSERT INTO jobs (
                     platform, external_id, title, company, location, url,
                     easy_apply, score, match_reason, status, notes,
-                    discovered_at, updated_at, salary, work_mode
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', '', ?, ?, ?, ?)
+                    discovered_at, updated_at, salary, work_mode, description
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', '', ?, ?, ?, ?, ?)
                 """,
                 (
                     platform,
@@ -174,6 +193,7 @@ class JobTracker:
                     now,
                     salary.strip(),
                     work_mode.strip(),
+                    desc_clean,
                 ),
             )
             return True, int(cur.lastrowid)
@@ -199,6 +219,10 @@ class JobTracker:
             applied_at=str(row["applied_at"]) if "applied_at" in keys else "",
             salary=str(row["salary"]) if "salary" in keys else "",
             work_mode=str(row["work_mode"]) if "work_mode" in keys else "",
+            description=str(row["description"]) if "description" in keys else "",
+            interview_at=str(row["interview_at"]) if "interview_at" in keys else "",
+            interview_link=str(row["interview_link"]) if "interview_link" in keys else "",
+            hr_name=str(row["hr_name"]) if "hr_name" in keys else "",
         )
 
     def get_job(self, job_id: int) -> TrackedJob | None:
@@ -372,6 +396,57 @@ class JobTracker:
                 by_cv.append({"cv": str(r["cv_label"]), "sent": sent, "positive": pos, "rate_pct": rate})
 
         return {"by_platform": by_platform, "by_cv": by_cv, "counts": self.stats()}
+
+    def update_job_details(
+        self,
+        job_id: int,
+        *,
+        notes: str | None = None,
+        interview_at: str | None = None,
+        interview_link: str | None = None,
+        hr_name: str | None = None,
+        description: str | None = None,
+        status: str | None = None,
+    ) -> None:
+        """Update editable detail fields (notes, interview schedule, HR contact, JD text)."""
+        if status is not None:
+            self.update_status(job_id, status)
+        now = _utc_now()
+        fields = ["updated_at = ?"]
+        params: list[object] = [now]
+        if notes is not None:
+            fields.append("notes = ?")
+            params.append(notes)
+        if interview_at is not None:
+            fields.append("interview_at = ?")
+            params.append(interview_at.strip())
+        if interview_link is not None:
+            fields.append("interview_link = ?")
+            params.append(interview_link.strip())
+        if hr_name is not None:
+            fields.append("hr_name = ?")
+            params.append(hr_name.strip())
+        if description is not None:
+            fields.append("description = ?")
+            params.append(description.strip()[:6000])
+        if len(fields) == 1:
+            return
+        params.append(job_id)
+        with self._connect() as conn:
+            conn.execute(f"UPDATE jobs SET {', '.join(fields)} WHERE id = ?", params)
+
+    def list_upcoming_interviews(self, limit: int = 10) -> list[TrackedJob]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT * FROM jobs
+                WHERE status = 'interview' OR interview_at != ''
+                ORDER BY CASE WHEN interview_at = '' THEN 1 ELSE 0 END, interview_at ASC, updated_at DESC
+                LIMIT ?
+                """,
+                (int(limit),),
+            ).fetchall()
+            return [self._row_to_job(r) for r in rows]
 
     def skip_company(self, company_name: str) -> int:
         target = company_name.strip().lower()

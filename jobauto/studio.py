@@ -13,6 +13,7 @@ import threading
 import time
 import urllib.request
 import webbrowser
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -20,12 +21,15 @@ from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 from . import APP_VERSION
+from .ai_helper import analyze_skill_gap, generate_application_text
+from .backup import export_workspace_zip, import_workspace_zip
 from .browser import DEFAULT_CDP_URL, detect_active_browser, is_cdp_alive, launch_windows_browser, open_context, resolve_cdp_url
 from .config import BUNDLE_DIR, DATA_DIR, DEFAULT_DB_PATH, DEFAULT_PROFILE_PATH, EXAMPLE_PROFILE_PATH, EVIDENCE_DIR, ROOT_DIR, ensure_default_profile, load_config
 from .cv_parser import build_profile_from_cv_text, extract_pdf_text
+from .notifications import notify_new_jobs_telegram, send_telegram_message
 from .platforms import ADAPTERS, get_adapter
 from .platforms.base import prefill_common_fields, scan_jd_highlights
-from .scoring import evaluate_job, extract_salary, extract_work_mode
+from .scoring import evaluate_job, evaluate_salary_target, extract_salary, extract_work_mode
 from .session import auth_path
 from .tracker import VALID_STATUSES, JobTracker
 from .updater import check_for_update, install_update
@@ -52,6 +56,19 @@ class StudioState:
         self.next_watch_ts: float = 0.0
         self.alert_seq: int = 0
         self.last_alert: dict[str, Any] | None = None
+        self._cv_text_cache: dict[tuple[str, float], str] = {}
+
+    def get_cv_text(self, cfg: Any, job_title: str = "") -> str:
+        rpath = cfg.candidate.resolved_resume_path(job_title)
+        if not rpath or not rpath.is_file():
+            return ""
+        try:
+            key = (str(rpath), rpath.stat().st_mtime)
+            if key not in self._cv_text_cache:
+                self._cv_text_cache[key] = extract_pdf_text(rpath) if rpath.suffix.lower() == ".pdf" else ""
+            return self._cv_text_cache[key]
+        except Exception:
+            return ""
 
     def configure_autowatch(self, interval_minutes: int, platforms: list[str] | None = None) -> None:
         mins = max(0, int(interval_minutes))
@@ -230,8 +247,22 @@ class StudioState:
                     "keywords": cfg.search.keywords,
                     "locations": cfg.search.locations,
                     "platforms": cfg.search.platforms,
+                    "exclude_title_keywords": cfg.filters.exclude_title_keywords,
                     "exclude_companies": cfg.filters.exclude_companies,
+                    "min_score": cfg.filters.min_score,
                     "screening_answers": cfg.screening_answers,
+                    "ai": {
+                        "provider": cfg.ai.get("provider", "offline"),
+                        "model": cfg.ai.get("model", ""),
+                        "base_url": cfg.ai.get("base_url", ""),
+                        "has_key": bool(cfg.ai.get("api_key")),
+                    },
+                    "telegram": {
+                        "enabled": bool(cfg.telegram.get("enabled", False)),
+                        "chat_id": cfg.telegram.get("chat_id", ""),
+                        "min_score": int(cfg.telegram.get("min_score", 5)),
+                        "has_token": bool(cfg.telegram.get("bot_token")),
+                    },
                 }
                 resumes_status.append(
                     {
@@ -264,9 +295,22 @@ class StudioState:
             active_browser, detected_url = detect_active_browser()
             cdp_alive = bool(detected_url)
             target_cdp = detected_url or self.cdp_url or DEFAULT_CDP_URL
+        upcoming = [
+            {
+                "id": j.id,
+                "title": j.title,
+                "company": j.company,
+                "platform": j.platform,
+                "interview_at": j.interview_at,
+                "interview_link": j.interview_link,
+                "hr_name": j.hr_name,
+            }
+            for j in tracker.list_upcoming_interviews(limit=6)
+        ]
         with self.lock:
             return {
                 "version": APP_VERSION,
+                "data_dir": str(ROOT_DIR),
                 "busy": self.busy,
                 "current_task": self.current_task,
                 "progress": self.progress,
@@ -279,6 +323,7 @@ class StudioState:
                 "profile": profile_summary,
                 "resumes": resumes_status,
                 "stats": stats,
+                "upcoming_interviews": upcoming,
                 "platforms": sorted(ADAPTERS),
                 "auto_watch_minutes": self.auto_watch_minutes,
                 "next_watch_in_sec": max(0, int(self.next_watch_ts - time.time())) if self.auto_watch_minutes > 0 else 0,
@@ -301,6 +346,7 @@ class StudioState:
         *,
         posted_within_minutes: int | None = None,
         early_applicant_only: bool = False,
+        parallel_workers: int = 3,
     ) -> tuple[bool, str]:
         with self.lock:
             if self.busy:
@@ -319,10 +365,12 @@ class StudioState:
                 active_cdp = resolve_cdp_url(self.cdp_url)
                 within = posted_within_minutes if posted_within_minutes is not None else cfg.search.posted_within_minutes
                 early = early_applicant_only or cfg.search.early_applicant_only
+                workers = max(1, min(4, int(parallel_workers or 1), len(platforms)))
                 if not active_cdp:
                     self.log("warn", "Browser CDP tidak terdeteksi. Menggunakan Chromium bawaan.")
                 else:
-                    self.log("info", f"Terhubung ke browser via CDP ({active_cdp})")
+                    mode_txt = f"{workers} tab paralel" if workers > 1 else "1 tab serial"
+                    self.log("info", f"Terhubung ke browser via CDP ({active_cdp}) · {mode_txt}")
                 if within or early:
                     parts = []
                     if within:
@@ -334,118 +382,198 @@ class StudioState:
                 keywords = cfg.search.keywords or ["Software Engineer"]
                 locations = cfg.search.locations or [""]
                 total_queries = len(platforms) * len(keywords) * len(locations)
-                done_queries = 0
                 with self.lock:
                     self.progress = {"done": 0, "total": total_queries}
 
                 evidence_dir = EVIDENCE_DIR / f"{datetime.date.today().isoformat()}-search"
                 evidence_dir.mkdir(parents=True, exist_ok=True)
-                total_new = 0
-                total_found = 0
-                errors = 0
-                stopped_early = False
-                best_new: tuple[int, str, str] | None = None
 
-                with sync_playwright() as p:
-                    for plat in platforms:
-                        if self.stop_event.is_set():
-                            stopped_early = True
-                            break
-                        adapter = get_adapter(plat)
-                        session_file = auth_path(plat)
-                        storage = str(session_file) if (not active_cdp and session_file.is_file()) else None
+                stats_lock = threading.Lock()
+                counters = {"done": 0, "new": 0, "found": 0, "errors": 0, "stopped": False}
+                best_new: list[tuple[int, str, str] | None] = [None]
+                new_jobs_batch: list[dict[str, Any]] = []
+
+                def _search_platform(plat: str) -> None:
+                    if self.stop_event.is_set():
+                        with stats_lock:
+                            counters["stopped"] = True
+                        return
+                    adapter = get_adapter(plat)
+                    session_file = auth_path(plat)
+                    storage = str(session_file) if (not active_cdp and session_file.is_file()) else None
+                    with sync_playwright() as p:
                         with open_context(
                             p,
                             headless=False if active_cdp else True,
-                            slow_mo=200 if active_cdp else 0,
+                            slow_mo=120 if active_cdp else 0,
                             storage_state=storage,
                             cdp_url=active_cdp,
                         ) as (ctx, is_cdp):
                             page = ctx.new_page()
-                            for kw in keywords:
-                                if self.stop_event.is_set():
-                                    stopped_early = True
-                                    break
-                                for loc in locations:
+                            try:
+                                for kw in keywords:
                                     if self.stop_event.is_set():
-                                        stopped_early = True
+                                        with stats_lock:
+                                            counters["stopped"] = True
                                         break
-                                    label = f"{plat} | {kw} @ {loc or 'any'}"
-                                    self.log("info", f"[{done_queries + 1}/{total_queries}] Searching {label}...")
-                                    try:
-                                        listings = adapter.search(
-                                            page,
-                                            kw,
-                                            loc,
-                                            max_results=cfg.search.max_results_per_query,
-                                            remote_only=cfg.search.remote_only,
-                                            easy_apply_only=cfg.search.easy_apply_only,
-                                            posted_within_minutes=within,
-                                            early_applicant_only=early,
-                                        )
-                                        total_found += len(listings)
-                                        new_c = 0
-                                        acc_c = 0
-                                        for item in listings:
-                                            match = evaluate_job(
-                                                item.title,
-                                                item.company,
-                                                item.location,
-                                                item.snippet,
-                                                cfg.filters,
-                                                remote_only=cfg.search.remote_only,
-                                            )
-                                            if not match.accepted:
-                                                continue
-                                            acc_c += 1
-                                            is_new, _ = tracker.upsert_job(
-                                                platform=item.platform,
-                                                external_id=item.external_id,
-                                                title=item.title,
-                                                company=item.company,
-                                                location=item.location,
-                                                url=item.url,
-                                                easy_apply=item.easy_apply,
-                                                score=match.score,
-                                                match_reason=match.reason,
-                                                salary=extract_salary(item.snippet),
-                                                work_mode=extract_work_mode(item.location, item.snippet),
-                                            )
-                                            if is_new:
-                                                new_c += 1
-                                                if best_new is None or match.score > best_new[0]:
-                                                    best_new = (match.score, item.title, item.company)
-                                        total_new += new_c
-                                        self.log("ok", f"{label}: {len(listings)} found, {acc_c} matched, {new_c} new")
-                                    except Exception as exc:
-                                        errors += 1
-                                        msg = str(exc).splitlines()[0]
-                                        self.log("warn", f"{label}: {msg}")
-                                        try:
-                                            page.screenshot(
-                                                path=str(evidence_dir / f"fail-{plat}-{errors:02d}.png"),
-                                                timeout=8000,
-                                            )
-                                        except Exception:
-                                            pass
-                                        page.close(run_before_unload=False)
-                                        page = ctx.new_page()
-                                    done_queries += 1
-                                    with self.lock:
-                                        self.progress = {"done": done_queries, "total": total_queries}
-                            if is_cdp:
-                                page.close(run_before_unload=False)
+                                    for loc in locations:
+                                        if self.stop_event.is_set():
+                                            with stats_lock:
+                                                counters["stopped"] = True
+                                            break
+                                        label = f"{plat} | {kw} @ {loc or 'any'}"
+                                        with stats_lock:
+                                            step_idx = counters["done"] + 1
+                                        self.log("info", f"[{step_idx}/{total_queries}] Searching {label}...")
+                                        listings = None
+                                        last_exc: Exception | None = None
+                                        for attempt in range(2):
+                                            try:
+                                                listings = adapter.search(
+                                                    page,
+                                                    kw,
+                                                    loc,
+                                                    max_results=cfg.search.max_results_per_query,
+                                                    remote_only=cfg.search.remote_only,
+                                                    easy_apply_only=cfg.search.easy_apply_only,
+                                                    posted_within_minutes=within,
+                                                    early_applicant_only=early,
+                                                )
+                                                last_exc = None
+                                                break
+                                            except Exception as exc:
+                                                last_exc = exc
+                                                if attempt == 0 and not self.stop_event.is_set():
+                                                    self.log("warn", f"{label}: retry sekali setelah timeout/error ringan...")
+                                                    try:
+                                                        page.close(run_before_unload=False)
+                                                    except Exception:
+                                                        pass
+                                                    page = ctx.new_page()
+                                        if last_exc is not None or listings is None:
+                                            with stats_lock:
+                                                counters["errors"] += 1
+                                                err_num = counters["errors"]
+                                            msg = str(last_exc).splitlines()[0] if last_exc else "Unknown error"
+                                            self.log("warn", f"{label}: {msg}")
+                                            try:
+                                                page.screenshot(
+                                                    path=str(evidence_dir / f"fail-{plat}-{err_num:02d}.png"),
+                                                    timeout=6000,
+                                                )
+                                            except Exception:
+                                                pass
+                                            try:
+                                                page.close(run_before_unload=False)
+                                            except Exception:
+                                                pass
+                                            page = ctx.new_page()
+                                        else:
+                                            new_c = 0
+                                            acc_c = 0
+                                            for item in listings:
+                                                match = evaluate_job(
+                                                    item.title,
+                                                    item.company,
+                                                    item.location,
+                                                    item.snippet,
+                                                    cfg.filters,
+                                                    remote_only=cfg.search.remote_only,
+                                                )
+                                                if not match.accepted:
+                                                    continue
+                                                acc_c += 1
+                                                sal = extract_salary(item.snippet)
+                                                wmode = extract_work_mode(item.location, item.snippet)
+                                                is_new, _ = tracker.upsert_job(
+                                                    platform=item.platform,
+                                                    external_id=item.external_id,
+                                                    title=item.title,
+                                                    company=item.company,
+                                                    location=item.location,
+                                                    url=item.url,
+                                                    easy_apply=item.easy_apply,
+                                                    score=match.score,
+                                                    match_reason=match.reason,
+                                                    salary=sal,
+                                                    work_mode=wmode,
+                                                    description=item.snippet,
+                                                )
+                                                if is_new:
+                                                    new_c += 1
+                                                    with stats_lock:
+                                                        if best_new[0] is None or match.score > best_new[0][0]:
+                                                            best_new[0] = (match.score, item.title, item.company)
+                                                        new_jobs_batch.append(
+                                                            {
+                                                                "platform": item.platform,
+                                                                "title": item.title,
+                                                                "company": item.company,
+                                                                "score": match.score,
+                                                                "salary": sal,
+                                                                "url": item.url,
+                                                            }
+                                                        )
+                                            with stats_lock:
+                                                counters["found"] += len(listings)
+                                                counters["new"] += new_c
+                                            self.log("ok", f"{label}: {len(listings)} found, {acc_c} matched, {new_c} new")
 
-                if total_new > 0 and best_new is not None:
+                                        with stats_lock:
+                                            counters["done"] += 1
+                                            done_now = counters["done"]
+                                        with self.lock:
+                                            self.progress = {"done": done_now, "total": total_queries}
+                            finally:
+                                # Always clean up search tab so Chrome never accumulates orphan tabs
+                                if is_cdp:
+                                    try:
+                                        if len(ctx.pages) > 1:
+                                            page.close(run_before_unload=False)
+                                    except Exception:
+                                        pass
+
+                if workers > 1:
+                    with ThreadPoolExecutor(max_workers=workers) as pool:
+                        futures = [pool.submit(_search_platform, pl) for pl in platforms]
+                        for fut in as_completed(futures):
+                            try:
+                                fut.result()
+                            except Exception as exc:
+                                with stats_lock:
+                                    counters["errors"] += 1
+                                self.log("warn", f"Platform worker error: {exc}")
+                else:
+                    for pl in platforms:
+                        _search_platform(pl)
+
+                total_new = counters["new"]
+                total_found = counters["found"]
+                errors = counters["errors"]
+                done_queries = counters["done"]
+                stopped_early = counters["stopped"]
+
+                if total_new > 0 and best_new[0] is not None:
                     with self.lock:
                         self.alert_seq += 1
                         self.last_alert = {
                             "seq": self.alert_seq,
                             "new_count": total_new,
-                            "top_score": best_new[0],
-                            "top_title": best_new[1],
-                            "top_company": best_new[2],
+                            "top_score": best_new[0][0],
+                            "top_title": best_new[0][1],
+                            "top_company": best_new[0][2],
                         }
+                    if cfg.telegram.get("enabled"):
+                        tg_ok, tg_msg = notify_new_jobs_telegram(
+                            cfg.telegram,
+                            new_jobs_batch,
+                            profile_name=cfg.candidate.full_name,
+                        )
+                        if tg_ok:
+                            self.log("ok", f"Telegram alert terkirim ({len(new_jobs_batch)} lowongan baru).")
+                        elif "min_score" not in tg_msg:
+                            self.log("warn", tg_msg)
+
                 prefix = "Search dihentikan" if stopped_early else "Search selesai"
                 self.log("ok", f"{prefix}: {total_found} ditemukan, {total_new} baru disimpan, {errors} error ({done_queries}/{total_queries} query).")
             except Exception as exc:
@@ -679,10 +807,20 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                 tr = state.tracker()
                 jobs = tr.list_jobs(status=status_filter, platform=platform_filter, limit=limit)
                 twins = tr.cross_platform_map()
+                exp_min = ""
+                exp_max = ""
+                if state.config_path.is_file():
+                    try:
+                        cfg_now = load_config(state.config_path)
+                        exp_min = cfg_now.candidate.expected_salary_idr
+                        exp_max = cfg_now.candidate.expected_salary_max_idr
+                    except Exception:
+                        pass
                 items = []
                 for j in jobs:
                     if query_text and query_text not in f"{j.title} {j.company} {j.location}".lower():
                         continue
+                    sal_target = evaluate_salary_target(j.salary, exp_min, exp_max) if j.salary else {"status": "", "label": "", "delta_pct": 0}
                     items.append(
                         {
                             "id": j.id,
@@ -698,13 +836,85 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                             "cv_used": j.cv_used,
                             "applied_at": j.applied_at,
                             "salary": j.salary,
+                            "salary_target": sal_target,
                             "work_mode": j.work_mode,
                             "cross_platform": twins.get(j.id, []),
                             "notes": j.notes,
+                            "interview_at": j.interview_at,
+                            "interview_link": j.interview_link,
+                            "hr_name": j.hr_name,
+                            "has_description": bool(j.description),
                             "discovered_at": j.discovered_at,
                         }
                     )
                 self._send_json({"jobs": items})
+                return
+
+            if path == "/api/jobs/detail":
+                try:
+                    job_id = int(qs.get("id", ["0"])[0] or "0")
+                except ValueError:
+                    job_id = 0
+                j = state.tracker().get_job(job_id)
+                if not j:
+                    self._send_json({"ok": False, "error": "Job not found"}, HTTPStatus.NOT_FOUND)
+                    return
+                cfg_now = load_config(state.config_path) if state.config_path.is_file() else None
+                cv_text = state.get_cv_text(cfg_now, j.title) if cfg_now else ""
+                gap = analyze_skill_gap(
+                    cv_text,
+                    j.title,
+                    j.description or j.match_reason,
+                    keyword_weights=cfg_now.filters.keyword_weights if cfg_now else None,
+                )
+                sal_target = (
+                    evaluate_salary_target(
+                        j.salary,
+                        cfg_now.candidate.expected_salary_idr if cfg_now else "",
+                        cfg_now.candidate.expected_salary_max_idr if cfg_now else "",
+                    )
+                    if j.salary
+                    else {"status": "", "label": "", "delta_pct": 0}
+                )
+                self._send_json(
+                    {
+                        "ok": True,
+                        "job": {
+                            "id": j.id,
+                            "platform": j.platform,
+                            "title": j.title,
+                            "company": j.company,
+                            "location": j.location,
+                            "url": j.url,
+                            "status": j.status,
+                            "score": j.score,
+                            "match_reason": j.match_reason,
+                            "salary": j.salary,
+                            "salary_target": sal_target,
+                            "work_mode": j.work_mode,
+                            "cv_used": j.cv_used,
+                            "applied_at": j.applied_at,
+                            "discovered_at": j.discovered_at,
+                            "notes": j.notes,
+                            "description": j.description,
+                            "interview_at": j.interview_at,
+                            "interview_link": j.interview_link,
+                            "hr_name": j.hr_name,
+                            "skill_gap": gap,
+                        },
+                    }
+                )
+                return
+
+            if path == "/api/backup/export":
+                raw = export_workspace_zip(ROOT_DIR)
+                fname = f"JobAutoStudio-Backup-{datetime.date.today().isoformat()}.zip"
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", "application/zip")
+                self.send_header("Content-Disposition", f"attachment; filename={fname}")
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
                 return
 
             if path == "/api/export.csv":
@@ -773,10 +983,12 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                 raw_within = body.get("posted_within_minutes")
                 within = int(raw_within) if raw_within not in (None, "", 0, "0") else None
                 early = bool(body.get("early_applicant_only", False))
+                workers = int(body.get("parallel_workers") or 3)
                 ok, msg = state.start_search(
                     platforms,
                     posted_within_minutes=within,
                     early_applicant_only=early,
+                    parallel_workers=workers,
                 )
                 self._send_json({"ok": ok, "message": msg}, HTTPStatus.OK if ok else HTTPStatus.CONFLICT)
                 return
@@ -838,6 +1050,161 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                     state.close_tab_async(str(closed_url))
                 state.log("ok", f"Job #{job_id} ditandai sebagai '{new_status}'.")
                 self._send_json({"ok": True})
+                return
+
+            if path == "/api/jobs/detail":
+                try:
+                    job_id = int(body.get("job_id") or 0)
+                    if job_id <= 0:
+                        self._send_json({"ok": False, "error": "Invalid job_id"}, HTTPStatus.BAD_REQUEST)
+                        return
+                    state.tracker().update_job_details(
+                        job_id,
+                        notes=body.get("notes") if "notes" in body else None,
+                        interview_at=body.get("interview_at") if "interview_at" in body else None,
+                        interview_link=body.get("interview_link") if "interview_link" in body else None,
+                        hr_name=body.get("hr_name") if "hr_name" in body else None,
+                        description=body.get("description") if "description" in body else None,
+                        status=body.get("status") if body.get("status") in VALID_STATUSES else None,
+                    )
+                    state.log("ok", f"Detail Job #{job_id} diperbarui.")
+                    self._send_json({"ok": True})
+                except Exception as exc:
+                    self._send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
+                return
+
+            if path == "/api/ai/generate":
+                try:
+                    job_id = int(body.get("job_id") or 0)
+                    mode = str(body.get("mode") or "cover_letter").strip().lower()
+                    question = str(body.get("question") or "").strip()
+                    jd_override = str(body.get("jd_text") or "").strip()
+                    j = state.tracker().get_job(job_id) if job_id > 0 else None
+                    cfg_now = load_config(state.config_path)
+                    title = j.title if j else str(body.get("title") or "Target Role")
+                    comp = j.company if j else str(body.get("company") or "Company")
+                    jd_txt = jd_override or (j.description if j and j.description else (j.match_reason if j else ""))
+                    cv_txt = state.get_cv_text(cfg_now, title)
+                    res = generate_application_text(
+                        mode,
+                        job_title=title,
+                        company=comp,
+                        cfg=cfg_now,
+                        cv_text=cv_txt,
+                        jd_text=jd_txt,
+                        question=question,
+                        ai_cfg=cfg_now.ai,
+                    )
+                    self._send_json(res)
+                except Exception as exc:
+                    self._send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
+                return
+
+            if path == "/api/company/unblock":
+                company = str(body.get("company") or "").strip().lower()
+                if not company:
+                    self._send_json({"ok": False, "error": "Company name required"}, HTTPStatus.BAD_REQUEST)
+                    return
+                try:
+                    cfg_raw = json.loads(state.config_path.read_text(encoding="utf-8"))
+                    flt = cfg_raw.setdefault("filters", {})
+                    excl = [str(c).strip() for c in (flt.get("exclude_companies") or []) if str(c).strip().lower() != company]
+                    flt["exclude_companies"] = excl
+                    state.config_path.write_text(json.dumps(cfg_raw, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+                    state.log("info", f"Perusahaan '{company}' dihapus dari blacklist.")
+                    self._send_json({"ok": True, "exclude_companies": excl})
+                except Exception as exc:
+                    self._send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
+                return
+
+            if path == "/api/profile/filters":
+                try:
+                    cfg_raw = json.loads(state.config_path.read_text(encoding="utf-8"))
+                    srch = cfg_raw.setdefault("search", {})
+                    flt = cfg_raw.setdefault("filters", {})
+                    if "keywords" in body and isinstance(body["keywords"], list):
+                        srch["keywords"] = [str(k).strip() for k in body["keywords"] if str(k).strip()]
+                    if "locations" in body and isinstance(body["locations"], list):
+                        srch["locations"] = [str(l).strip() for l in body["locations"] if str(l).strip()]
+                    if "exclude_title_keywords" in body and isinstance(body["exclude_title_keywords"], list):
+                        flt["exclude_title_keywords"] = [str(k).strip().lower() for k in body["exclude_title_keywords"] if str(k).strip()]
+                    if "exclude_companies" in body and isinstance(body["exclude_companies"], list):
+                        flt["exclude_companies"] = [str(c).strip().lower() for c in body["exclude_companies"] if str(c).strip()]
+                    if "min_score" in body:
+                        flt["min_score"] = max(0, int(body["min_score"] or 0))
+                    if "ai" in body and isinstance(body["ai"], dict):
+                        ai_old = cfg_raw.setdefault("ai", {})
+                        ai_in = body["ai"]
+                        ai_old["provider"] = str(ai_in.get("provider") or ai_old.get("provider") or "offline").strip().lower()
+                        ai_old["model"] = str(ai_in.get("model") or "").strip()
+                        ai_old["base_url"] = str(ai_in.get("base_url") or "").strip()
+                        if str(ai_in.get("api_key") or "").strip():
+                            ai_old["api_key"] = str(ai_in["api_key"]).strip()
+                        elif ai_in.get("clear_key"):
+                            ai_old["api_key"] = ""
+                    if "telegram" in body and isinstance(body["telegram"], dict):
+                        tg_old = cfg_raw.setdefault("telegram", {})
+                        tg_in = body["telegram"]
+                        tg_old["enabled"] = bool(tg_in.get("enabled", tg_old.get("enabled", False)))
+                        tg_old["chat_id"] = str(tg_in.get("chat_id") or "").strip()
+                        tg_old["min_score"] = max(1, int(tg_in.get("min_score") or 5))
+                        if str(tg_in.get("bot_token") or "").strip():
+                            tg_old["bot_token"] = str(tg_in["bot_token"]).strip()
+                        elif tg_in.get("clear_token"):
+                            tg_old["bot_token"] = ""
+                    state.config_path.write_text(json.dumps(cfg_raw, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+                    load_config(state.config_path)
+                    state.log("ok", "Pengaturan filter, AI, & notifikasi berhasil disimpan.")
+                    self._send_json({"ok": True})
+                except Exception as exc:
+                    self._send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
+                return
+
+            if path == "/api/telegram/test":
+                try:
+                    cfg_now = load_config(state.config_path)
+                    token = str(body.get("bot_token") or cfg_now.telegram.get("bot_token") or "").strip()
+                    chat_id = str(body.get("chat_id") or cfg_now.telegram.get("chat_id") or "").strip()
+                    ok, msg = send_telegram_message(
+                        token,
+                        chat_id,
+                        f"<b>Job-Auto Studio v{APP_VERSION}</b>\nTelegram alert connected! Profil aktif: <i>{cfg_now.candidate.full_name or 'Default'}</i>.",
+                    )
+                    state.log("ok" if ok else "warn", msg)
+                    self._send_json({"ok": ok, "message": msg}, HTTPStatus.OK if ok else HTTPStatus.BAD_REQUEST)
+                except Exception as exc:
+                    self._send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
+                return
+
+            if path == "/api/open-data-dir":
+                try:
+                    ROOT_DIR.mkdir(parents=True, exist_ok=True)
+                    if sys.platform == "win32":
+                        os.startfile(str(ROOT_DIR))  # type: ignore[attr-defined]
+                    elif sys.platform == "darwin":
+                        subprocess.Popen(["open", str(ROOT_DIR)])
+                    else:
+                        subprocess.Popen(["xdg-open", str(ROOT_DIR)])
+                    self._send_json({"ok": True, "path": str(ROOT_DIR)})
+                except Exception as exc:
+                    self._send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
+                return
+
+            if path == "/api/backup/import":
+                try:
+                    b64 = str(body.get("content_base64") or "").strip()
+                    if not b64:
+                        self._send_json({"ok": False, "error": "File backup ZIP kosong."}, HTTPStatus.BAD_REQUEST)
+                        return
+                    counts = import_workspace_zip(ROOT_DIR, base64.b64decode(b64))
+                    state.log(
+                        "ok",
+                        f"Backup direstore: {counts['profiles']} profil, {counts['resumes']} CV, {counts['databases']} database.",
+                    )
+                    self._send_json({"ok": True, "counts": counts})
+                except Exception as exc:
+                    state.log("error", f"Restore backup gagal: {exc}")
+                    self._send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
                 return
 
             if path == "/api/company/block":

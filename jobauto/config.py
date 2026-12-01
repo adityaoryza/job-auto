@@ -11,7 +11,26 @@ from typing import Any
 
 IS_FROZEN = bool(getattr(sys, "frozen", False))
 BUNDLE_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
-ROOT_DIR = Path(sys.executable).resolve().parent if IS_FROZEN else Path(__file__).resolve().parent.parent
+APP_DIR = Path(sys.executable).resolve().parent if IS_FROZEN else Path(__file__).resolve().parent.parent
+
+
+def _resolve_user_data_dir() -> Path:
+    """Keep user data (profiles, CVs, SQLite DB) in persistent OS AppData when running as frozen EXE,
+    so reinstalling or extracting a new version never wipes existing data."""
+    override = os.environ.get("JOBAUTO_DATA_DIR", "").strip()
+    if override:
+        return Path(override).expanduser().resolve()
+    if not IS_FROZEN:
+        return APP_DIR
+    if sys.platform == "win32":
+        base = Path(os.environ.get("LOCALAPPDATA") or (Path.home() / "AppData" / "Local"))
+        return base / "JobAutoStudio"
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Application Support" / "JobAutoStudio"
+    return Path.home() / ".local" / "share" / "JobAutoStudio"
+
+
+ROOT_DIR = _resolve_user_data_dir()
 
 AUTH_DIR = ROOT_DIR / ".auth"
 DATA_DIR = ROOT_DIR / "data"
@@ -21,13 +40,55 @@ EXAMPLE_PROFILE_PATH = BUNDLE_DIR / "profile.example.json"
 DEFAULT_DB_PATH = DATA_DIR / "jobs.db"
 
 
+def _is_placeholder_profile(path: Path) -> bool:
+    if not path.is_file():
+        return True
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        name = str(raw.get("candidate", {}).get("full_name") or "").strip().lower()
+        return name in ("", "your full name")
+    except Exception:
+        return False
+
+
+def migrate_legacy_install_data(source_dir: Path, target_dir: Path) -> bool:
+    """One-time safe migration from an old portable EXE folder into persistent AppData."""
+    if source_dir.resolve() == target_dir.resolve() or not source_dir.is_dir():
+        return False
+    migrated = False
+    target_dir.mkdir(parents=True, exist_ok=True)
+    src_prof = source_dir / "profile.json"
+    dst_prof = target_dir / "profile.json"
+    if src_prof.is_file() and not _is_placeholder_profile(src_prof) and _is_placeholder_profile(dst_prof):
+        shutil.copy2(src_prof, dst_prof)
+        migrated = True
+    for dirname in ("profiles", "resumes", "data"):
+        src_sub = source_dir / dirname
+        dst_sub = target_dir / dirname
+        if not src_sub.is_dir():
+            continue
+        dst_sub.mkdir(parents=True, exist_ok=True)
+        for item in src_sub.rglob("*"):
+            if item.is_file():
+                rel = item.relative_to(src_sub)
+                dest = dst_sub / rel
+                if not dest.exists():
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(item, dest)
+                    migrated = True
+    return migrated
+
+
 def ensure_default_profile(target: Path | None = None) -> Path:
-    """Create profile.json from profile.example.json on first launch if missing."""
+    """Create persistent user data dirs, migrate legacy portable data if found, and seed profile.json."""
     dest = target or DEFAULT_PROFILE_PATH
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if IS_FROZEN and ROOT_DIR != APP_DIR:
+        migrate_legacy_install_data(APP_DIR, ROOT_DIR)
     if not dest.is_file() and EXAMPLE_PROFILE_PATH.is_file():
-        dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(EXAMPLE_PROFILE_PATH, dest)
     (ROOT_DIR / "resumes").mkdir(parents=True, exist_ok=True)
+    (ROOT_DIR / "data").mkdir(parents=True, exist_ok=True)
     return dest
 
 
@@ -59,7 +120,11 @@ class CandidateProfile:
         path = Path(os.path.expanduser(raw_path))
         if not path.is_absolute():
             path = ROOT_DIR / path
-        return path if path.is_file() else None
+        if path.is_file():
+            return path
+        # Fallback: if profile was migrated or restored from another folder, look inside persistent resumes/
+        fallback = ROOT_DIR / "resumes" / Path(raw_path).name
+        return fallback if fallback.is_file() else None
 
     def resolved_resume_path(self, job_title: str = "") -> Path | None:
         title_l = job_title.lower()
@@ -108,6 +173,8 @@ class AppConfig:
     search: SearchConfig
     filters: FilterConfig
     screening_answers: dict[str, str] = field(default_factory=dict)
+    ai: dict[str, str] = field(default_factory=dict)
+    telegram: dict[str, Any] = field(default_factory=dict)
 
 
 def _as_str_list(value: Any) -> list[str]:
@@ -193,9 +260,27 @@ def load_config(path: Path | str | None = None) -> AppConfig:
         if str(k).strip()
     }
 
+    ai_raw = raw.get("ai") or {}
+    ai_cfg = {
+        "provider": str(ai_raw.get("provider") or "offline").strip().lower(),
+        "api_key": str(ai_raw.get("api_key") or "").strip(),
+        "model": str(ai_raw.get("model") or "").strip(),
+        "base_url": str(ai_raw.get("base_url") or "").strip(),
+    }
+
+    tg_raw = raw.get("telegram") or {}
+    tg_cfg: dict[str, Any] = {
+        "enabled": bool(tg_raw.get("enabled", False)),
+        "bot_token": str(tg_raw.get("bot_token") or "").strip(),
+        "chat_id": str(tg_raw.get("chat_id") or "").strip(),
+        "min_score": int(tg_raw.get("min_score") or 5),
+    }
+
     return AppConfig(
         candidate=candidate,
         search=search,
         filters=filters,
         screening_answers=screening_answers,
+        ai=ai_cfg,
+        telegram=tg_cfg,
     )

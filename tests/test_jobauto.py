@@ -303,9 +303,118 @@ class TestTrackerAndStudioApi(unittest.TestCase):
                 an = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{port}/api/analytics").read().decode())
                 self.assertIn("by_platform", an)
                 self.assertIn("by_cv", an)
+
+                # Job detail GET + POST (interview schedule, notes, JD) + skill gap
+                req_det = urllib.request.Request(
+                    f"http://127.0.0.1:{port}/api/jobs/detail",
+                    data=json.dumps(
+                        {
+                            "job_id": jid,
+                            "status": "interview",
+                            "interview_at": "2026-12-05T10:00",
+                            "hr_name": "Rina HR",
+                            "interview_link": "https://meet.google.com/abc-defg-hij",
+                            "notes": "Technical round",
+                            "description": "Looking for Python, PostgreSQL, Docker, and Kubernetes experience.",
+                        }
+                    ).encode(),
+                    headers={"Content-Type": "application/json"},
+                )
+                self.assertTrue(json.loads(urllib.request.urlopen(req_det).read().decode())["ok"])
+                det = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{port}/api/jobs/detail?id={jid}").read().decode())
+                self.assertEqual(det["job"]["hr_name"], "Rina HR")
+                self.assertEqual(det["job"]["interview_at"], "2026-12-05T10:00")
+                self.assertIn("skill_gap", det["job"])
+
+                # Offline Smart Writing Assistant endpoint
+                req_ai = urllib.request.Request(
+                    f"http://127.0.0.1:{port}/api/ai/generate",
+                    data=json.dumps({"job_id": jid, "mode": "cover_letter"}).encode(),
+                    headers={"Content-Type": "application/json"},
+                )
+                ai_res = json.loads(urllib.request.urlopen(req_ai).read().decode())
+                self.assertTrue(ai_res["ok"])
+                self.assertEqual(ai_res["engine"], "offline")
+                self.assertIn("Python Developer", ai_res["text"])
+
+                # Visual filters + company unblock
+                req_flt = urllib.request.Request(
+                    f"http://127.0.0.1:{port}/api/profile/filters",
+                    data=json.dumps({"exclude_title_keywords": ["intern", "sales"], "min_score": 3}).encode(),
+                    headers={"Content-Type": "application/json"},
+                )
+                self.assertTrue(json.loads(urllib.request.urlopen(req_flt).read().decode())["ok"])
+                req_unb = urllib.request.Request(
+                    f"http://127.0.0.1:{port}/api/company/unblock",
+                    data=json.dumps({"company": "BlockMe"}).encode(),
+                    headers={"Content-Type": "application/json"},
+                )
+                self.assertTrue(json.loads(urllib.request.urlopen(req_unb).read().decode())["ok"])
             finally:
                 srv.shutdown()
                 srv.server_close()
+
+    def test_v130_salary_target_skill_gap_backup_and_migration(self) -> None:
+        from jobauto.ai_helper import analyze_skill_gap, generate_application_text
+        from jobauto.backup import export_workspace_zip, import_workspace_zip
+        from jobauto.config import migrate_legacy_install_data
+        from jobauto.scoring import evaluate_salary_target
+
+        # Salary vs target
+        above = evaluate_salary_target("Rp 15 - 20 juta/bulan", "10000000")
+        self.assertEqual(above["status"], "above")
+        in_r = evaluate_salary_target("Rp 8 - 12 jt", "10000000")
+        self.assertEqual(in_r["status"], "in_range")
+        below = evaluate_salary_target("Rp 5 - 7 jt", "10000000")
+        self.assertEqual(below["status"], "below")
+
+        # Skill gap & offline synthesizer
+        gap = analyze_skill_gap(
+            "Experienced Python, Odoo, PostgreSQL developer",
+            "Senior Python Backend Engineer",
+            "Requirements: Python, PostgreSQL, Docker, Kubernetes",
+        )
+        self.assertIn("python", gap["matched"])
+        self.assertIn("postgresql", gap["matched"])
+        self.assertIn("docker", gap["missing"])
+        cfg = load_config(EXAMPLE_CONFIG)
+        dm = generate_application_text("cold_dm", job_title="Odoo Dev", company="Acme", cfg=cfg)
+        self.assertTrue(dm["ok"])
+        self.assertIn("Acme", dm["text"])
+
+        # Backup export & import roundtrip + path traversal protection
+        import io
+        import zipfile
+
+        with tempfile.TemporaryDirectory() as src, tempfile.TemporaryDirectory() as dst:
+            src_p, dst_p = Path(src), Path(dst)
+            (src_p / "profile.json").write_text(json.dumps({"candidate": {"full_name": "Widha Test"}}), encoding="utf-8")
+            (src_p / "resumes").mkdir()
+            (src_p / "resumes" / "cv.pdf").write_bytes(b"%PDF-1.4")
+            (src_p / "data").mkdir()
+            (src_p / "data" / "jobs.db").write_bytes(b"sqlite")
+
+            zbytes = export_workspace_zip(src_p)
+            # Inject a malicious path traversal entry into a copy to ensure it is skipped
+            buf = io.BytesIO(zbytes)
+            with zipfile.ZipFile(buf, "a") as zf:
+                zf.writestr("../evil.txt", "nope")
+                zf.writestr(".auth/secret.json", "nope")
+            counts = import_workspace_zip(dst_p, buf.getvalue())
+            self.assertEqual(counts["profiles"], 1)
+            self.assertEqual(counts["resumes"], 1)
+            self.assertEqual(counts["databases"], 1)
+            self.assertGreaterEqual(counts["skipped"], 2)
+            self.assertFalse((dst_p.parent / "evil.txt").exists())
+            self.assertFalse((dst_p / ".auth" / "secret.json").exists())
+
+            # Legacy portable-folder migration into persistent AppData
+            with tempfile.TemporaryDirectory() as appdata:
+                ad_p = Path(appdata)
+                self.assertTrue(migrate_legacy_install_data(src_p, ad_p))
+                self.assertTrue((ad_p / "profile.json").is_file())
+                self.assertTrue((ad_p / "resumes" / "cv.pdf").is_file())
+                self.assertTrue((ad_p / "data" / "jobs.db").is_file())
 
 
 if __name__ == "__main__":

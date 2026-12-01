@@ -75,7 +75,7 @@
           <div class="grid h-6 w-6 place-items-center rounded-md bg-zinc-950 text-[11px] font-bold tracking-tight text-white dark:bg-white dark:text-zinc-950">JA</div>
           <span class="text-sm font-semibold tracking-tight">Job-Auto</span>
         </div>
-        <button id="verBadge" onclick="manualCheckUpdate()" title="Click to check for updates" class="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-500 transition hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-700">v1.2.2</button>
+        <button id="verBadge" onclick="manualCheckUpdate()" title="Click to check for updates" class="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-500 transition hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-700">v1.3.0</button>
       </div>
       <div id="updateBanner" class="hidden flex-col gap-1.5 rounded-lg border border-blue-200 bg-blue-50 p-2.5 text-xs dark:border-blue-800 dark:bg-blue-950/60">
         <div class="flex items-center justify-between font-semibold text-blue-800 dark:text-blue-200">
@@ -121,12 +121,23 @@
             </div>
           </button>
 
+          <button id="nav-tracker" onclick="setView('tracker')" class="nav-btn group flex w-full items-start gap-2.5 rounded-lg border border-transparent px-2.5 py-2 text-left transition hover:bg-zinc-100 dark:hover:bg-zinc-800/70">
+            <svg class="ico mt-0.5 text-zinc-400 group-hover:text-zinc-700 dark:group-hover:text-zinc-200" viewBox="0 0 24 24"><rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="11" rx="1"/><rect x="17" y="4" width="4" height="14" rx="1"/></svg>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center justify-between gap-1 text-[13px] font-medium">
+                <span>Job Tracker</span>
+                <span class="font-mono text-[10.5px] text-zinc-400">04</span>
+              </div>
+              <div id="railTrackerMeta" class="truncate text-[11.5px] text-zinc-500">Kanban pipeline</div>
+            </div>
+          </button>
+
           <button id="nav-insights" onclick="setView('insights')" class="nav-btn group flex w-full items-start gap-2.5 rounded-lg border border-transparent px-2.5 py-2 text-left transition hover:bg-zinc-100 dark:hover:bg-zinc-800/70">
             <svg class="ico mt-0.5 text-zinc-400 group-hover:text-zinc-700 dark:group-hover:text-zinc-200" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 16v-4"/><path d="M12 16V8"/><path d="M17 16v-6"/></svg>
             <div class="min-w-0 flex-1">
               <div class="flex items-center justify-between gap-1 text-[13px] font-medium">
                 <span>Insights</span>
-                <span class="font-mono text-[10.5px] text-zinc-400">04</span>
+                <span class="font-mono text-[10.5px] text-zinc-400">05</span>
               </div>
               <div class="truncate text-[11.5px] text-zinc-500">CV &amp; platform rates</div>
             </div>
@@ -363,6 +374,144 @@
               </div>
             </div>
           </div>
+
+          <!-- Visual Filter & Blacklist Manager + Backup -->
+          <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <!-- Visual Blacklist & Exclude Keywords -->
+            <div class="rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-5 py-3.5 dark:border-zinc-800">
+                <div>
+                  <h2 class="text-sm font-semibold">Filters &amp; Blacklist Manager</h2>
+                  <p class="text-xs text-zinc-500">Kelola kata terlarang &amp; perusahaan diblokir tanpa edit JSON.</p>
+                </div>
+                <button onclick="saveVisualFilters()" class="h-7 rounded-md bg-blue-600 px-3 text-xs font-medium text-white hover:bg-blue-700">Save Filters</button>
+              </div>
+              <div class="flex flex-col gap-3.5 p-5">
+                <div>
+                  <div class="mb-1.5 flex items-center justify-between">
+                    <span class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Exclude Title Keywords</span>
+                    <label class="inline-flex items-center gap-1.5 text-[11px] text-zinc-500">
+                      <span>Min Score</span>
+                      <input id="fltMinScore" type="number" min="0" max="50" value="1" class="h-6 w-14 rounded border border-zinc-300 bg-white px-1.5 text-center font-mono text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+                    </label>
+                  </div>
+                  <div id="excludeKwChips" class="mb-2 flex flex-wrap gap-1.5"></div>
+                  <div class="flex gap-1.5">
+                    <input id="addExcludeKwInput" type="text" placeholder="e.g. intern, sales, telemarketing..." onkeydown="if(event.key==='Enter'){event.preventDefault();addExcludeKwChip();}" class="h-7 flex-1 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+                    <button onclick="addExcludeKwChip()" class="h-7 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800">Add</button>
+                  </div>
+                </div>
+                <div class="border-t border-zinc-200 pt-3 dark:border-zinc-800">
+                  <div class="mb-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-300">Blocked Companies</div>
+                  <div id="blockedCompChips" class="mb-2 flex flex-wrap gap-1.5"></div>
+                  <div class="flex gap-1.5">
+                    <input id="addBlockedCompInput" type="text" placeholder="Company name to block..." onkeydown="if(event.key==='Enter'){event.preventDefault();addBlockedCompChip();}" class="h-7 flex-1 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+                    <button onclick="addBlockedCompChip()" class="h-7 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800">Block</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 1-Click Backup & Restore -->
+            <div class="rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
+              <div class="border-b border-zinc-200 px-5 py-3.5 dark:border-zinc-800">
+                <h2 class="text-sm font-semibold">Backup &amp; Restore Workspace</h2>
+                <p class="text-xs text-zinc-500">Export / import semua profil, CV PDF, &amp; database lamaran dalam 1 file ZIP.</p>
+              </div>
+              <div class="flex flex-col gap-3 p-5">
+                <div class="rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-xs text-zinc-600 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-300">
+                  <div class="font-medium text-zinc-800 dark:text-zinc-100">Persistent Data Folder (aman saat reinstall / update):</div>
+                  <div class="mt-1 flex items-center justify-between gap-2">
+                    <code id="dataDirPath" class="truncate font-mono text-[11px] text-zinc-500">—</code>
+                    <button onclick="openDataFolder()" class="shrink-0 rounded border border-zinc-300 bg-white px-2 py-0.5 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">Open Folder</button>
+                  </div>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  <a href="/api/backup/export" class="inline-flex h-8 items-center gap-1.5 rounded-md bg-blue-600 px-3.5 text-xs font-medium text-white hover:bg-blue-700">
+                    <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    <span>Download Backup ZIP</span>
+                  </a>
+                  <button onclick="document.getElementById('backupZipInput').click()" class="inline-flex h-8 items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-3.5 text-xs font-medium text-zinc-800 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
+                    <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                    <span>Restore from ZIP</span>
+                  </button>
+                  <input id="backupZipInput" type="file" accept=".zip" class="hidden" onchange="handleBackupRestore(event)" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- AI Assistant (BYOK) & Telegram Alerts -->
+          <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <!-- AI Assistant Card -->
+            <div class="rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-5 py-3.5 dark:border-zinc-800">
+                <div>
+                  <h2 class="text-sm font-semibold">AI Writing Assistant (Optional BYOK)</h2>
+                  <p class="text-xs text-zinc-500">Default 100% gratis (Offline Template). Tambah API Key untuk hasil lebih personal.</p>
+                </div>
+                <span id="aiKeyBadge" class="inline-flex items-center rounded-full border border-zinc-200 bg-zinc-100 px-2 py-0.5 text-[10.5px] font-semibold text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">Offline</span>
+              </div>
+              <div class="grid grid-cols-1 gap-3 p-5 sm:grid-cols-2">
+                <div class="flex flex-col gap-1">
+                  <label for="aiProvider" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Provider</label>
+                  <select id="aiProvider" class="ui-select h-8 rounded-md border border-zinc-300 bg-white pl-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950">
+                    <option value="offline">Offline Smart Template (Free)</option>
+                    <option value="gemini">Google Gemini (gemini-2.0-flash)</option>
+                    <option value="openai">OpenAI / OpenRouter / Groq</option>
+                    <option value="ollama">Ollama (Local Free LLM)</option>
+                  </select>
+                </div>
+                <div class="flex flex-col gap-1">
+                  <label for="aiModel" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Model (optional)</label>
+                  <input id="aiModel" type="text" placeholder="e.g. gemini-2.0-flash / gpt-4o-mini" class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+                </div>
+                <div class="flex flex-col gap-1">
+                  <label for="aiApiKey" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">API Key (stored locally only)</label>
+                  <input id="aiApiKey" type="password" placeholder="Leave blank to keep existing key" class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+                </div>
+                <div class="flex flex-col gap-1">
+                  <label for="aiBaseUrl" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Base URL (OpenAI-compat / Ollama)</label>
+                  <input id="aiBaseUrl" type="text" placeholder="Optional (e.g. http://127.0.0.1:11434)" class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+                </div>
+                <div class="flex justify-end sm:col-span-2">
+                  <button onclick="saveIntegrations()" class="h-8 rounded-md bg-blue-600 px-3.5 text-xs font-medium text-white hover:bg-blue-700">Save AI Settings</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Telegram Alerts Card -->
+            <div class="rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-5 py-3.5 dark:border-zinc-800">
+                <div>
+                  <h2 class="text-sm font-semibold">Telegram Alerts (Auto-Watch)</h2>
+                  <p class="text-xs text-zinc-500">Kirim notif lowongan fresh skor tinggi langsung ke HP via Bot Telegram.</p>
+                </div>
+                <label class="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium">
+                  <input type="checkbox" id="tgEnabled" />
+                  <span>Enabled</span>
+                </label>
+              </div>
+              <div class="grid grid-cols-1 gap-3 p-5 sm:grid-cols-2">
+                <div class="flex flex-col gap-1 sm:col-span-2">
+                  <label for="tgBotToken" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Bot Token (from @BotFather)</label>
+                  <input id="tgBotToken" type="password" placeholder="Leave blank to keep saved token" class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+                </div>
+                <div class="flex flex-col gap-1">
+                  <label for="tgChatId" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Chat ID (from @userinfobot)</label>
+                  <input id="tgChatId" type="text" placeholder="e.g. 123456789" class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+                </div>
+                <div class="flex flex-col gap-1">
+                  <label for="tgMinScore" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Alert Min Score</label>
+                  <input id="tgMinScore" type="number" min="1" max="50" value="6" class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 font-mono text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+                </div>
+                <div class="flex flex-wrap justify-end gap-2 sm:col-span-2">
+                  <button onclick="testTelegramAlert()" class="h-8 rounded-md border border-zinc-300 bg-white px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">Send Test</button>
+                  <button onclick="saveIntegrations()" class="h-8 rounded-md bg-blue-600 px-3.5 text-xs font-medium text-white hover:bg-blue-700">Save Telegram</button>
+                </div>
+              </div>
+            </div>
+          </div>
         </section>
 
         <!-- VIEW 02: SEARCH JOBS -->
@@ -396,6 +545,15 @@
                 <label class="inline-flex cursor-pointer items-center gap-2 rounded-md border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
                   <input type="checkbox" id="searchEarlyOnly" />
                   <span>Under 10 applicants (LinkedIn)</span>
+                </label>
+                <label class="inline-flex items-center gap-2 text-xs text-zinc-700 dark:text-zinc-300">
+                  <span>Speed</span>
+                  <select id="searchWorkers" class="ui-select h-8 rounded-md border border-zinc-300 bg-white pl-2.5 text-xs text-zinc-800 outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
+                    <option value="1">1 tab (Serial)</option>
+                    <option value="2">2 tabs (Fast)</option>
+                    <option value="3" selected>3 tabs (Turbo)</option>
+                    <option value="4">4 tabs (Max)</option>
+                  </select>
                 </label>
                 <label class="inline-flex items-center gap-2 text-xs text-zinc-700 dark:text-zinc-300">
                   <span>Auto-watch</span>
@@ -442,6 +600,18 @@
 
         <!-- VIEW 03: QUEUE & APPLY (Zero-overflow Responsive Card-List) -->
         <section id="view-queue" class="view flex flex-col gap-4">
+          <!-- Upcoming Interviews Banner -->
+          <div id="upcomingInterviewsBanner" class="hidden flex-col gap-2 rounded-xl border border-indigo-200 bg-indigo-50/70 p-3.5 dark:border-indigo-900/60 dark:bg-indigo-950/30">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2 text-xs font-semibold text-indigo-800 dark:text-indigo-300">
+                <svg class="ico ico-sm" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                <span>Upcoming Interviews</span>
+              </div>
+              <button onclick="selectPipelineStatus('interview')" class="text-[11px] font-medium text-indigo-700 hover:underline dark:text-indigo-300">View all</button>
+            </div>
+            <div id="upcomingInterviewsList" class="flex flex-wrap gap-2"></div>
+          </div>
+
           <div class="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
             <!-- Dynamic Presets + Bulk Bar -->
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-4 py-2.5 dark:border-zinc-800">
@@ -523,7 +693,28 @@
           </div>
         </section>
 
-        <!-- VIEW 04: INSIGHTS (CV & Platform Conversion) -->
+        <!-- VIEW 04: JOB TRACKER (Kanban Pipeline & Funnel Dashboard) -->
+        <section id="view-tracker" class="view hidden flex-col gap-4">
+          <!-- Funnel KPI Strip -->
+          <div id="trackerKpiRow" class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"></div>
+
+          <!-- Tracker Filter Toolbar -->
+          <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-white px-4 py-2.5 shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
+            <div class="relative min-w-[200px] flex-1">
+              <svg class="ico ico-sm pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-400" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+              <input id="trackerQuery" type="text" placeholder="Filter tracked jobs by title, company, or note..." oninput="loadTrackerBoard()" class="h-8 w-full rounded-md border border-zinc-300 bg-white pl-8 pr-3 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+            </div>
+            <div class="flex items-center gap-2 text-[11.5px] text-zinc-500">
+              <span>Drag card antar kolom atau klik untuk detail &amp; jadwal interview</span>
+              <button onclick="loadTrackerBoard()" class="h-7 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">Refresh</button>
+            </div>
+          </div>
+
+          <!-- Kanban Columns -->
+          <div id="kanbanBoard" class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-5"></div>
+        </section>
+
+        <!-- VIEW 05: INSIGHTS (CV & Platform Conversion) -->
         <section id="view-insights" class="view hidden flex-col gap-4">
           <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <div class="rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
@@ -657,6 +848,112 @@
   </div>
 
   <!-- TOAST STACK -->
+  <!-- SLIDE-OVER JOB DETAIL & AI ASSISTANT DRAWER -->
+  <div id="jobDetailBackdrop" onclick="closeJobDetail()" class="fixed inset-0 z-50 hidden bg-zinc-950/40 backdrop-blur-[2px]"></div>
+  <aside id="jobDetailDrawer" class="fixed inset-y-0 right-0 z-50 hidden w-full max-w-xl flex-col border-l border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900">
+    <div class="flex items-start justify-between gap-3 border-b border-zinc-200 px-5 py-4 dark:border-zinc-800">
+      <div class="min-w-0 flex-1">
+        <div id="jdBadges" class="mb-1.5 flex flex-wrap items-center gap-1.5"></div>
+        <h2 id="jdTitle" class="text-[15px] font-semibold tracking-tight">—</h2>
+        <div id="jdSub" class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">—</div>
+      </div>
+      <button onclick="closeJobDetail()" class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800">
+        <svg class="ico" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+
+    <div class="flex-1 space-y-4 overflow-y-auto p-5">
+      <!-- Quick Actions & Links -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="jdPrepareBtn" class="h-8 rounded-md bg-blue-600 px-3 text-xs font-medium text-white hover:bg-blue-700">Prepare &amp; Pre-Fill</button>
+        <select id="jdStatusSelect" onchange="saveJobDetailStatus(this.value)" class="ui-select h-8 rounded-md border border-zinc-300 bg-white pl-2.5 text-xs dark:border-zinc-700 dark:bg-zinc-950">
+          <option value="new">New</option>
+          <option value="shortlisted">Shortlisted</option>
+          <option value="applied">Applied</option>
+          <option value="interview">Interview</option>
+          <option value="offer">Offer</option>
+          <option value="rejected">Rejected</option>
+          <option value="skipped">Skipped</option>
+        </select>
+        <a id="jdOpenUrl" href="#" target="_blank" class="inline-flex h-8 items-center rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">Open Job</a>
+        <a id="jdFindHr" href="#" target="_blank" class="inline-flex h-8 items-center rounded-md border border-indigo-200 bg-indigo-50 px-2.5 text-xs font-medium text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-300">Find HR</a>
+      </div>
+
+      <!-- CV vs JD Skill Gap -->
+      <div class="rounded-lg border border-zinc-200 bg-zinc-50/80 p-3.5 dark:border-zinc-800 dark:bg-zinc-950/60">
+        <div class="mb-2 flex items-center justify-between">
+          <span class="text-xs font-semibold">CV vs Job Skill Match</span>
+          <span id="jdMatchPct" class="font-mono text-xs font-semibold text-blue-600 dark:text-blue-400">—</span>
+        </div>
+        <div class="mb-2.5 h-1.5 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
+          <div id="jdMatchBar" class="h-full rounded-full bg-emerald-500 transition-all" style="width:0%"></div>
+        </div>
+        <div class="space-y-1.5 text-xs">
+          <div class="flex flex-wrap items-center gap-1">
+            <span class="mr-1 font-medium text-emerald-700 dark:text-emerald-400">Matched:</span>
+            <span id="jdMatchedSkills" class="flex flex-wrap gap-1"></span>
+          </div>
+          <div class="flex flex-wrap items-center gap-1">
+            <span class="mr-1 font-medium text-amber-700 dark:text-amber-400">Missing:</span>
+            <span id="jdMissingSkills" class="flex flex-wrap gap-1"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Smart Writing Assistant (Offline + BYOK AI) -->
+      <div class="rounded-lg border border-zinc-200 bg-white p-3.5 dark:border-zinc-800 dark:bg-zinc-950/40">
+        <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs font-semibold">Smart Writing Assistant</span>
+          <span id="aiEngineTag" class="font-mono text-[10.5px] text-zinc-400">Ready</span>
+        </div>
+        <div class="mb-2 flex flex-wrap gap-1.5">
+          <button onclick="setAiMode('cover_letter')" id="aiTab-cover_letter" class="ai-mode-btn rounded-md bg-zinc-900 px-2.5 py-1 text-[11.5px] font-medium text-white dark:bg-white dark:text-zinc-900">Cover Letter</button>
+          <button onclick="setAiMode('cold_dm')" id="aiTab-cold_dm" class="ai-mode-btn rounded-md bg-zinc-100 px-2.5 py-1 text-[11.5px] font-medium text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">HR Cold DM</button>
+          <button onclick="setAiMode('screening_answer')" id="aiTab-screening_answer" class="ai-mode-btn rounded-md bg-zinc-100 px-2.5 py-1 text-[11.5px] font-medium text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">Screening Q&amp;A</button>
+        </div>
+        <input id="aiQuestionInput" type="text" placeholder="Paste screening question (e.g. Why do you want to work here?)" class="mb-2 hidden h-8 w-full rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900" />
+        <textarea id="aiOutputBox" rows="5" placeholder="Click Generate to draft a tailored message from your CV + this role..." class="w-full rounded-md border border-zinc-300 bg-zinc-50 p-2.5 text-xs leading-relaxed outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900"></textarea>
+        <div class="mt-2 flex items-center justify-between gap-2">
+          <button id="btnGenerateAi" onclick="generateAiDraft()" class="h-7 rounded-md bg-blue-600 px-3 text-xs font-medium text-white hover:bg-blue-700">Generate</button>
+          <button onclick="copySnippet('Generated text', document.getElementById('aiOutputBox').value)" class="h-7 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">Copy Text</button>
+        </div>
+      </div>
+
+      <!-- Interview Tracker & Notes -->
+      <div class="rounded-lg border border-zinc-200 bg-white p-3.5 dark:border-zinc-800 dark:bg-zinc-950/40">
+        <div class="mb-2.5 flex items-center justify-between">
+          <span class="text-xs font-semibold">Interview Schedule &amp; Private Notes</span>
+          <a id="jdGcalBtn" href="#" target="_blank" class="hidden items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300">+ Google Calendar</a>
+        </div>
+        <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <div class="flex flex-col gap-1">
+            <label for="jdInterviewAt" class="text-[11px] font-medium text-zinc-500">Interview Date &amp; Time</label>
+            <input id="jdInterviewAt" type="datetime-local" onchange="updateGcalLink()" class="h-8 rounded-md border border-zinc-300 bg-white px-2 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900" />
+          </div>
+          <div class="flex flex-col gap-1">
+            <label for="jdHrName" class="text-[11px] font-medium text-zinc-500">HR / Interviewer Name</label>
+            <input id="jdHrName" type="text" placeholder="e.g. Sarah (Talent Acquisition)" class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900" />
+          </div>
+          <div class="flex flex-col gap-1 sm:col-span-2">
+            <label for="jdInterviewLink" class="text-[11px] font-medium text-zinc-500">Meeting Link (Zoom / Google Meet)</label>
+            <input id="jdInterviewLink" type="url" placeholder="https://meet.google.com/..." class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900" />
+          </div>
+          <div class="flex flex-col gap-1 sm:col-span-2">
+            <label for="jdNotes" class="text-[11px] font-medium text-zinc-500">Private Notes</label>
+            <textarea id="jdNotes" rows="2" placeholder="Salary discussed, interview questions, follow-up date..." class="rounded-md border border-zinc-300 bg-white p-2 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900"></textarea>
+          </div>
+          <div class="flex flex-col gap-1 sm:col-span-2">
+            <label for="jdDescription" class="text-[11px] font-medium text-zinc-500">Job Description Snippet (paste full JD to refine Skill Match &amp; AI)</label>
+            <textarea id="jdDescription" rows="3" placeholder="Job description text..." class="rounded-md border border-zinc-300 bg-white p-2 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900"></textarea>
+          </div>
+        </div>
+        <div class="mt-3 flex justify-end">
+          <button onclick="saveJobDetail()" class="h-8 rounded-md bg-blue-600 px-3.5 text-xs font-medium text-white hover:bg-blue-700">Save Details &amp; Re-Analyze</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
   <div id="toastStack" class="fixed right-5 bottom-5 z-60 flex max-w-xs flex-col gap-2"></div>
 
   <script>
@@ -676,28 +973,49 @@
     let seenAlertSeq = -1;
     const defaultChecked = new Set(['linkedin', 'jobstreet', 'glints', 'dealls']);
 
-    const VIEW_TITLES = { setup: 'Browser & Profile', search: 'Search Jobs', queue: 'Queue & Apply', insights: 'Insights' };
+    const VIEW_TITLES = { setup: 'Browser & Profile', search: 'Search Jobs', queue: 'Queue & Apply', tracker: 'Job Tracker', insights: 'Insights' };
 
     const PLATFORM_META = {
-      linkedin: { label: 'LinkedIn', domain: 'linkedin.com', bg: '#0A66C2', fg: '#ffffff', short: 'in' },
-      jobstreet: { label: 'JobStreet', domain: 'id.jobstreet.com', bg: '#E60278', fg: '#ffffff', short: 'JS' },
-      glints: { label: 'Glints', domain: 'glints.com', bg: '#017EB7', fg: '#ffffff', short: 'GL' },
-      dealls: { label: 'Dealls', domain: 'dealls.com', bg: '#6941C6', fg: '#ffffff', short: 'DL' },
-      kalibrr: { label: 'Kalibrr', domain: 'kalibrr.com', bg: '#1A73E8', fg: '#ffffff', short: 'KB' },
-      indeed: { label: 'Indeed', domain: 'indeed.com', bg: '#2164F3', fg: '#ffffff', short: 'id' },
-      ats: { label: 'ATS Direct', domain: 'greenhouse.io', bg: '#059669', fg: '#ffffff', short: 'AT' },
-      remoteok: { label: 'RemoteOK', domain: 'remoteok.com', bg: '#FF4742', fg: '#ffffff', short: 'RO' },
+      linkedin: {
+        label: 'LinkedIn',
+        svg: '<svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="4" fill="#0A66C2"/><path fill="#fff" d="M6.94 8.5a1.44 1.44 0 1 1 0-2.88 1.44 1.44 0 0 1 0 2.88ZM5.7 9.8h2.48v8.5H5.7V9.8Zm4.05 0h2.38v1.16h.03c.33-.63 1.14-1.3 2.35-1.3 2.51 0 2.98 1.65 2.98 3.8v4.84h-2.48v-4.29c0-1.02-.02-2.34-1.42-2.34-1.43 0-1.65 1.12-1.65 2.26v4.37H9.75V9.8Z"/></svg>',
+      },
+      jobstreet: {
+        label: 'JobStreet',
+        svg: '<svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="4" fill="#E60278"/><circle cx="9.2" cy="11.2" r="3.4" fill="none" stroke="#fff" stroke-width="2.2"/><path fill="#fff" d="M13.5 15.8c1.1.8 2.4 1.2 3.8 1.2 1.2 0 2.2-.3 2.7-.8l-1.2-1.8c-.4.3-1 .5-1.5.5-.9 0-1.7-.3-2.5-.9l-1.3 1.8Z"/><path stroke="#fff" stroke-width="2.2" stroke-linecap="round" d="M11.8 13.8 15 17"/></svg>',
+      },
+      glints: {
+        label: 'Glints',
+        svg: '<svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="4" fill="#017EB7"/><path fill="#FFF240" d="M12 4.2 14.2 9l5.2.6-3.9 3.5 1.1 5.1L12 15.6l-4.6 2.6 1.1-5.1-3.9-3.5L9.8 9 12 4.2Z"/></svg>',
+      },
+      dealls: {
+        label: 'Dealls',
+        svg: '<svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="4" fill="#6941C6"/><path fill="#fff" d="M7.2 6.2h5.1c3.3 0 5.5 2.2 5.5 5.8s-2.2 5.8-5.5 5.8H7.2V6.2Zm2.6 2.3v7h2.4c1.9 0 3-1.3 3-3.5s-1.1-3.5-3-3.5H9.8Z"/></svg>',
+      },
+      kalibrr: {
+        label: 'Kalibrr',
+        svg: '<svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="4" fill="#1A73E8"/><path fill="#fff" d="M7.2 6h2.6v5.1L14.5 6h3.2l-4.9 5.5L18 18h-3.2l-3.8-4.7-1.2 1.3V18H7.2V6Z"/></svg>',
+      },
+      indeed: {
+        label: 'Indeed',
+        svg: '<svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="4" fill="#003A9B"/><path fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" d="M7.5 10.2C8.8 7 12.2 5.4 15.8 6.4"/><circle cx="13.2" cy="9.2" r="1.7" fill="#fff"/><path fill="#fff" d="M11.8 11.8h2.8v6.4h-2.8z"/></svg>',
+      },
+      ats: {
+        label: 'ATS Direct',
+        svg: '<svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="4" fill="#059669"/><path fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M6.8 12.5 10.4 16l7-7.5"/></svg>',
+      },
+      remoteok: {
+        label: 'RemoteOK',
+        svg: '<svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="4" fill="#FF4742"/><circle cx="12" cy="12" r="6" fill="none" stroke="#fff" stroke-width="1.8"/><path fill="none" stroke="#fff" stroke-width="1.6" d="M6.2 12h11.6M12 6a8.5 8.5 0 0 1 0 12M12 6a8.5 8.5 0 0 0 0 12"/></svg>',
+      },
     };
 
     function platformIconHtml(plat) {
       const key = String(plat || '').toLowerCase();
-      const meta = PLATFORM_META[key] || { label: plat, domain: '', bg: '#52525b', fg: '#ffffff', short: key.slice(0, 2).toUpperCase() };
-      const fav = meta.domain ? `https://www.google.com/s2/favicons?domain=${meta.domain}&sz=32` : '';
-      const fallback = `<span class="hidden h-3.5 w-3.5 shrink-0 items-center justify-center rounded-[3px] text-[8px] font-bold leading-none" style="background:${meta.bg};color:${meta.fg};">${esc(meta.short)}</span>`;
-      if (!fav) {
-        return `<span class="inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-[3px] text-[8px] font-bold leading-none" style="background:${meta.bg};color:${meta.fg};">${esc(meta.short)}</span>`;
-      }
-      return `<img src="${fav}" alt="" width="14" height="14" class="h-3.5 w-3.5 shrink-0 rounded-[3px] object-contain" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex';" />${fallback}`;
+      const meta = PLATFORM_META[key];
+      if (meta && meta.svg) return meta.svg;
+      const short = key.slice(0, 2).toUpperCase() || 'JB';
+      return `<span class="inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-[3px] bg-zinc-600 text-[8px] font-bold leading-none text-white">${esc(short)}</span>`;
     }
 
     function platformBadgeHtml(plat) {
@@ -739,7 +1057,7 @@
     function setView(name) {
       currentView = name;
       document.getElementById('viewTitle').textContent = VIEW_TITLES[name] || name;
-      for (const k of ['setup', 'search', 'queue', 'insights']) {
+      for (const k of ['setup', 'search', 'queue', 'tracker', 'insights']) {
         const sec = document.getElementById('view-' + k);
         if (!sec) continue;
         sec.classList.toggle('hidden', k !== name);
@@ -752,6 +1070,7 @@
         nav.classList.toggle('dark:border-zinc-700', k === name);
         nav.classList.toggle('border-transparent', k !== name);
       }
+      if (name === 'tracker') loadTrackerBoard();
       if (name === 'insights') loadInsights();
       closeSidebar();
     }
@@ -835,6 +1154,32 @@
       if (st.version) {
         document.getElementById('verBadge').textContent = 'v' + st.version;
       }
+      if (st.data_dir) {
+        const ddEl = document.getElementById('dataDirPath');
+        if (ddEl) ddEl.textContent = st.data_dir;
+      }
+
+      // Upcoming Interviews Banner
+      const upList = st.upcoming_interviews || [];
+      const upBanner = document.getElementById('upcomingInterviewsBanner');
+      if (upBanner) {
+        if (upList.length) {
+          upBanner.classList.remove('hidden');
+          upBanner.classList.add('flex');
+          document.getElementById('upcomingInterviewsList').innerHTML = upList.map(iv => {
+            const when = iv.interview_at ? iv.interview_at.replace('T', ' ') : 'Schedule TBD';
+            return `<button onclick="openJobDetail(${iv.id})" class="inline-flex items-center gap-2 rounded-lg border border-indigo-200 bg-white px-2.5 py-1.5 text-left text-xs transition hover:border-indigo-400 dark:border-indigo-800 dark:bg-zinc-900">
+              ${platformIconHtml(iv.platform)}
+              <span class="font-semibold text-zinc-900 dark:text-zinc-100">${esc(iv.company)}</span>
+              <span class="text-zinc-500">· ${esc(iv.title)}</span>
+              <span class="rounded bg-indigo-100 px-1.5 py-0.5 font-mono text-[10.5px] font-semibold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">${esc(when)}</span>
+            </button>`;
+          }).join('');
+        } else {
+          upBanner.classList.add('hidden');
+          upBanner.classList.remove('flex');
+        }
+      }
 
       // Account switcher popover (always clickable + '+ Add New Profile' button)
       const avail = st.available_profiles || [];
@@ -881,6 +1226,25 @@
         document.getElementById('qpKeywords').value = (p.keywords || []).join(', ');
         document.getElementById('qpLocations').value = (p.locations || []).join(', ');
         document.getElementById('qpBlocked').value = (p.exclude_companies || []).join(', ');
+        visualExcludeKws = [...(p.exclude_title_keywords || [])];
+        visualBlockedComps = [...(p.exclude_companies || [])];
+        document.getElementById('fltMinScore').value = p.min_score !== undefined ? p.min_score : 1;
+        renderFilterChips();
+        const ai = p.ai || {};
+        document.getElementById('aiProvider').value = ai.provider || 'offline';
+        document.getElementById('aiModel').value = ai.model || '';
+        document.getElementById('aiBaseUrl').value = ai.base_url || '';
+        document.getElementById('aiApiKey').value = '';
+        const aiBadge = document.getElementById('aiKeyBadge');
+        if (aiBadge) {
+          aiBadge.textContent = ai.provider && ai.provider !== 'offline' ? (ai.has_key || ai.provider === 'ollama' ? `${ai.provider.toUpperCase()} Ready` : `${ai.provider.toUpperCase()} (No Key)`) : 'Offline Free';
+        }
+        const tg = p.telegram || {};
+        document.getElementById('tgEnabled').checked = !!tg.enabled;
+        document.getElementById('tgChatId').value = tg.chat_id || '';
+        document.getElementById('tgMinScore').value = tg.min_score || 6;
+        document.getElementById('tgBotToken').value = '';
+        document.getElementById('tgBotToken').placeholder = tg.has_token ? 'Token saved (leave blank to keep)' : 'Paste Bot Token from @BotFather';
         renderDynamicPresets(p.keywords || []);
       }
 
@@ -897,6 +1261,12 @@
 
       const queuedCount = (s.new || 0) + (s.shortlisted || 0);
       document.getElementById('railQueueMeta').textContent = `${queuedCount} queued · ${s.applied || 0} applied`;
+      const railTrk = document.getElementById('railTrackerMeta');
+      if (railTrk) {
+        const ivCnt = s.interview || 0;
+        const offCnt = s.offer || 0;
+        railTrk.textContent = `${s.applied || 0} applied · ${ivCnt} interview` + (offCnt ? ` · ${offCnt} offer` : '');
+      }
       const awMins = st.auto_watch_minutes || 0;
       const platTotal = (st.platforms || []).length || 6;
       document.getElementById('railSearchMeta').textContent = awMins > 0
@@ -1270,6 +1640,16 @@
       listEl.innerHTML = jobs.map((j, idx) => {
         const badgeCls = STATUS_BADGE_CLS[j.status] || STATUS_BADGE_CLS.skipped;
         const salPill = j.salary ? `<span class="inline-flex items-center rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono text-[11px] font-medium text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">${esc(j.salary)}</span>` : '';
+        let targetPill = '';
+        if (j.salary_target && j.salary_target.status) {
+          const stCls = j.salary_target.status === 'above'
+            ? 'border-emerald-300 bg-emerald-100/80 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+            : (j.salary_target.status === 'in_range'
+              ? 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300'
+              : 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300');
+          targetPill = `<span class="inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10.5px] font-semibold ${stCls}">${esc(j.salary_target.label)}</span>`;
+        }
+        const ivPill = j.interview_at ? `<span class="inline-flex items-center rounded-md border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 font-mono text-[10.5px] font-semibold text-indigo-700 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300">Interview ${esc(j.interview_at.replace('T', ' '))}</span>` : '';
         const modePill = j.work_mode ? `<span class="inline-flex items-center rounded-md border border-blue-200 bg-blue-50 px-1.5 py-0.5 font-mono text-[10.5px] font-medium capitalize text-blue-700 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300">${esc(j.work_mode)}</span>` : '';
         const cvPill = j.cv_used ? `<span class="inline-flex items-center rounded-md border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-mono text-[10.5px] text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">${esc(j.cv_used)}</span>` : '';
         const twinPills = (j.cross_platform || []).map(tw => {
@@ -1297,13 +1677,16 @@
               </div>
               <div class="min-w-0 flex-1">
                 <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <a href="${esc(j.url)}" target="_blank" class="text-[13.5px] font-semibold tracking-tight text-zinc-950 hover:text-blue-600 hover:underline dark:text-zinc-100 dark:hover:text-blue-400">${esc(j.title)}</a>
+                  <button onclick="openJobDetail(${j.id})" class="text-left text-[13.5px] font-semibold tracking-tight text-zinc-950 hover:text-blue-600 hover:underline dark:text-zinc-100 dark:hover:text-blue-400">${esc(j.title)}</button>
+                  <a href="${esc(j.url)}" target="_blank" title="Open original job posting" class="inline-flex items-center text-zinc-400 hover:text-blue-600">
+                    <svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                  </a>
                   <span class="font-mono text-[11px] text-zinc-400">#${j.id}</span>
                 </div>
                 <div class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">${esc(j.company)} · ${esc(j.location)}</div>
                 ${j.notes ? `<div class="mt-0.5 text-xs text-zinc-600 dark:text-zinc-300">${esc(j.notes)}</div>` : ''}
                 <div class="mt-2 flex flex-wrap items-center gap-1.5">
-                  ${salPill}${modePill}${twinPills}${renderMatchTags(j.match_reason)}${cvPill}
+                  ${salPill}${targetPill}${ivPill}${modePill}${twinPills}${renderMatchTags(j.match_reason)}${cvPill}
                 </div>
               </div>
             </div>
@@ -1315,6 +1698,7 @@
                 ${followUp}
               </div>
               <div class="flex items-center gap-1">
+                <button onclick="openJobDetail(${j.id})" title="Skill Match, AI Draft & Interview Notes" class="h-7 rounded-md border border-zinc-300 bg-white px-2 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">Details</button>
                 <button onclick="prepareApply(${j.id})" class="h-7 rounded-md bg-blue-600 px-2.5 text-xs font-medium text-white hover:bg-blue-700">Prepare</button>
                 <a href="${esc(hrSearchUrl)}" target="_blank" title="Find HR / Recruiter on LinkedIn" class="inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-500 hover:bg-indigo-50 hover:text-indigo-700 dark:hover:bg-indigo-950/60 dark:hover:text-indigo-300">
                   <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
@@ -1488,8 +1872,9 @@
       if (!platforms.length) { toast('Select at least one platform', 'error'); return; }
       const withinVal = document.getElementById('searchWithin').value;
       const earlyOnly = document.getElementById('searchEarlyOnly').checked;
-      const res = await api('/api/search', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ platforms, posted_within_minutes: withinVal ? Number(withinVal) : null, early_applicant_only: earlyOnly }) });
-      if (res.ok) toast(`Scanning ${platforms.join(', ')}`);
+      const workers = Number(document.getElementById('searchWorkers').value || '3');
+      const res = await api('/api/search', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ platforms, posted_within_minutes: withinVal ? Number(withinVal) : null, early_applicant_only: earlyOnly, parallel_workers: workers }) });
+      if (res.ok) toast(`Scanning ${platforms.join(', ')} (${workers}x)`);
       else toast(res.error || res.message, 'error');
       await loadStatus();
     }
@@ -1721,8 +2106,280 @@
       } catch (e) { toast('Invalid JSON: ' + e.message, 'error'); }
     }
 
+    let activeDetailJob = null;
+    let activeAiMode = 'cover_letter';
+    let visualExcludeKws = [];
+    let visualBlockedComps = [];
+
+    function renderFilterChips() {
+      const kwEl = document.getElementById('excludeKwChips');
+      if (kwEl) {
+        kwEl.innerHTML = visualExcludeKws.length
+          ? visualExcludeKws.map((k, i) => `<span class="inline-flex items-center gap-1 rounded-full border border-zinc-200 bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">${esc(k)}<button onclick="removeExcludeKwChip(${i})" class="ml-0.5 text-zinc-400 hover:text-red-600">&times;</button></span>`).join('')
+          : '<span class="text-[11px] text-zinc-400">No excluded title keywords.</span>';
+      }
+      const compEl = document.getElementById('blockedCompChips');
+      if (compEl) {
+        compEl.innerHTML = visualBlockedComps.length
+          ? visualBlockedComps.map((c, i) => `<span class="inline-flex items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-700 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300">${esc(c)}<button onclick="removeBlockedCompChip(${i})" class="ml-0.5 text-red-400 hover:text-red-700">&times;</button></span>`).join('')
+          : '<span class="text-[11px] text-zinc-400">No blocked companies.</span>';
+      }
+    }
+
+    function addExcludeKwChip() {
+      const inp = document.getElementById('addExcludeKwInput');
+      const items = inp.value.split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+      items.forEach(k => { if (!visualExcludeKws.includes(k)) visualExcludeKws.push(k); });
+      inp.value = '';
+      renderFilterChips();
+    }
+    function removeExcludeKwChip(idx) { visualExcludeKws.splice(idx, 1); renderFilterChips(); }
+    function addBlockedCompChip() {
+      const inp = document.getElementById('addBlockedCompInput');
+      const items = inp.value.split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+      items.forEach(c => { if (!visualBlockedComps.includes(c)) visualBlockedComps.push(c); });
+      inp.value = '';
+      renderFilterChips();
+    }
+    function removeBlockedCompChip(idx) { visualBlockedComps.splice(idx, 1); renderFilterChips(); }
+
+    async function saveVisualFilters() {
+      const minScore = Number(document.getElementById('fltMinScore').value || '1');
+      const res = await api('/api/profile/filters', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({
+          exclude_title_keywords: visualExcludeKws,
+          exclude_companies: visualBlockedComps,
+          min_score: minScore,
+        }),
+      });
+      if (res.ok) { quickFormLoaded = false; toast('Filters & blacklist saved'); await refreshAll(); }
+      else toast(res.error || 'Failed to save filters', 'error');
+    }
+
+    async function saveIntegrations() {
+      const res = await api('/api/profile/filters', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({
+          ai: {
+            provider: document.getElementById('aiProvider').value,
+            model: document.getElementById('aiModel').value.trim(),
+            base_url: document.getElementById('aiBaseUrl').value.trim(),
+            api_key: document.getElementById('aiApiKey').value.trim(),
+          },
+          telegram: {
+            enabled: document.getElementById('tgEnabled').checked,
+            bot_token: document.getElementById('tgBotToken').value.trim(),
+            chat_id: document.getElementById('tgChatId').value.trim(),
+            min_score: Number(document.getElementById('tgMinScore').value || '6'),
+          },
+        }),
+      });
+      if (res.ok) { quickFormLoaded = false; toast('AI & Telegram settings saved'); await loadStatus(); }
+      else toast(res.error || 'Save failed', 'error');
+    }
+
+    async function testTelegramAlert() {
+      const res = await api('/api/telegram/test', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({
+          bot_token: document.getElementById('tgBotToken').value.trim(),
+          chat_id: document.getElementById('tgChatId').value.trim(),
+        }),
+      });
+      if (res.ok) toast('Telegram test sent! Check your phone.');
+      else toast(res.message || res.error || 'Telegram test failed', 'error');
+    }
+
+    async function handleBackupRestore(ev) {
+      const file = ev.target.files && ev.target.files[0];
+      if (!file) return;
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      let bin = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+      const res = await api('/api/backup/import', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ content_base64: btoa(bin) }),
+      });
+      ev.target.value = '';
+      if (res.ok) {
+        const c = res.counts || {};
+        quickFormLoaded = false;
+        toast(`Restored ${c.profiles || 0} profiles, ${c.resumes || 0} CVs, ${c.databases || 0} DBs`);
+        await refreshAll();
+      } else {
+        toast(res.error || 'Restore failed', 'error');
+      }
+    }
+
+    async function openDataFolder() {
+      const res = await api('/api/open-data-dir', { method: 'POST', headers: {'Content-Type':'application/json'}, body: '{}' });
+      if (!res.ok) toast(res.error || 'Could not open folder', 'error');
+    }
+
+    async function openJobDetail(jobId) {
+      const res = await api(`/api/jobs/detail?id=${jobId}`);
+      if (!res.ok || !res.job) { toast(res.error || 'Job not found', 'error'); return; }
+      activeDetailJob = res.job;
+      renderJobDetail(res.job);
+      document.getElementById('jobDetailBackdrop').classList.remove('hidden');
+      const dr = document.getElementById('jobDetailDrawer');
+      dr.classList.remove('hidden');
+      dr.classList.add('flex');
+    }
+
+    function closeJobDetail() {
+      document.getElementById('jobDetailBackdrop').classList.add('hidden');
+      const dr = document.getElementById('jobDetailDrawer');
+      dr.classList.add('hidden');
+      dr.classList.remove('flex');
+    }
+
+    function renderJobDetail(j) {
+      document.getElementById('jdTitle').textContent = `#${j.id} ${j.title}`;
+      document.getElementById('jdSub').textContent = `${j.company} · ${j.location}`;
+      const badges = [platformBadgeHtml(j.platform)];
+      if (j.salary) badges.push(`<span class="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono text-[11px] font-medium text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">${esc(j.salary)}</span>`);
+      if (j.salary_target && j.salary_target.status) badges.push(`<span class="rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300">${esc(j.salary_target.label)}</span>`);
+      document.getElementById('jdBadges').innerHTML = badges.join('');
+
+      document.getElementById('jdPrepareBtn').onclick = () => { closeJobDetail(); prepareApply(j.id); };
+      document.getElementById('jdStatusSelect').value = j.status || 'new';
+      document.getElementById('jdOpenUrl').href = j.url || '#';
+      document.getElementById('jdFindHr').href = 'https://www.linkedin.com/search/results/people/?keywords=' + encodeURIComponent(`Talent Acquisition OR HR ${j.company}`);
+
+      const gap = j.skill_gap || { matched: [], missing: [], match_pct: 0 };
+      document.getElementById('jdMatchPct').textContent = `${gap.match_pct || 0}% match`;
+      document.getElementById('jdMatchBar').style.width = `${Math.min(100, gap.match_pct || 0)}%`;
+      document.getElementById('jdMatchedSkills').innerHTML = (gap.matched || []).length
+        ? gap.matched.map(s => `<span class="rounded bg-emerald-100 px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">${esc(s)}</span>`).join('')
+        : '<span class="text-[11px] text-zinc-400">Paste JD below to analyze</span>';
+      document.getElementById('jdMissingSkills').innerHTML = (gap.missing || []).length
+        ? gap.missing.map(s => `<span class="rounded bg-amber-100 px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-300">${esc(s)}</span>`).join('')
+        : '<span class="text-[11px] text-zinc-400">None detected</span>';
+
+      document.getElementById('jdInterviewAt').value = j.interview_at || '';
+      document.getElementById('jdHrName').value = j.hr_name || '';
+      document.getElementById('jdInterviewLink').value = j.interview_link || '';
+      document.getElementById('jdNotes').value = j.notes || '';
+      document.getElementById('jdDescription').value = j.description || '';
+      document.getElementById('aiOutputBox').value = '';
+      document.getElementById('aiEngineTag').textContent = 'Ready';
+      updateGcalLink();
+    }
+
+    function updateGcalLink() {
+      const btn = document.getElementById('jdGcalBtn');
+      const dtVal = document.getElementById('jdInterviewAt').value;
+      if (!activeDetailJob || !dtVal) {
+        btn.classList.add('hidden');
+        btn.classList.remove('inline-flex');
+        return;
+      }
+      const start = new Date(dtVal);
+      if (isNaN(start.getTime())) return;
+      const end = new Date(start.getTime() + 60 * 60000);
+      const fmt = (d) => d.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+      const title = `Interview: ${activeDetailJob.title} @ ${activeDetailJob.company}`;
+      const details = [
+        activeDetailJob.url ? `Job URL: ${activeDetailJob.url}` : '',
+        document.getElementById('jdHrName').value ? `Interviewer: ${document.getElementById('jdHrName').value}` : '',
+        document.getElementById('jdInterviewLink').value ? `Meeting: ${document.getElementById('jdInterviewLink').value}` : '',
+        document.getElementById('jdNotes').value ? `Notes: ${document.getElementById('jdNotes').value}` : '',
+      ].filter(Boolean).join('\n');
+      btn.href = 'https://calendar.google.com/calendar/render?action=TEMPLATE' +
+        '&text=' + encodeURIComponent(title) +
+        '&dates=' + encodeURIComponent(`${fmt(start)}/${fmt(end)}`) +
+        '&details=' + encodeURIComponent(details) +
+        '&location=' + encodeURIComponent(document.getElementById('jdInterviewLink').value || activeDetailJob.location || '');
+      btn.classList.remove('hidden');
+      btn.classList.add('inline-flex');
+    }
+
+    async function saveJobDetailStatus(status) {
+      if (!activeDetailJob) return;
+      await api('/api/jobs/detail', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ job_id: activeDetailJob.id, status }) });
+      activeDetailJob.status = status;
+      toast(`Status updated to ${status}`);
+      await refreshAll();
+    }
+
+    async function saveJobDetail() {
+      if (!activeDetailJob) return;
+      const interviewAt = document.getElementById('jdInterviewAt').value;
+      const statusSel = document.getElementById('jdStatusSelect').value;
+      const nextStatus = (interviewAt && statusSel === 'applied') ? 'interview' : statusSel;
+      const res = await api('/api/jobs/detail', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({
+          job_id: activeDetailJob.id,
+          status: nextStatus,
+          interview_at: interviewAt,
+          hr_name: document.getElementById('jdHrName').value.trim(),
+          interview_link: document.getElementById('jdInterviewLink').value.trim(),
+          notes: document.getElementById('jdNotes').value.trim(),
+          description: document.getElementById('jdDescription').value.trim(),
+        }),
+      });
+      if (res.ok) {
+        toast('Job details saved & re-analyzed');
+        await openJobDetail(activeDetailJob.id);
+        await refreshAll();
+      } else {
+        toast(res.error || 'Save failed', 'error');
+      }
+    }
+
+    function setAiMode(mode) {
+      activeAiMode = mode;
+      for (const m of ['cover_letter', 'cold_dm', 'screening_answer']) {
+        const b = document.getElementById('aiTab-' + m);
+        if (!b) continue;
+        if (m === mode) {
+          b.className = 'ai-mode-btn rounded-md bg-zinc-900 px-2.5 py-1 text-[11.5px] font-medium text-white dark:bg-white dark:text-zinc-900';
+        } else {
+          b.className = 'ai-mode-btn rounded-md bg-zinc-100 px-2.5 py-1 text-[11.5px] font-medium text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300';
+        }
+      }
+      document.getElementById('aiQuestionInput').classList.toggle('hidden', mode !== 'screening_answer');
+    }
+
+    async function generateAiDraft() {
+      if (!activeDetailJob) return;
+      const btn = document.getElementById('btnGenerateAi');
+      btn.disabled = true;
+      btn.textContent = 'Generating...';
+      try {
+        const res = await api('/api/ai/generate', {
+          method: 'POST',
+          headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({
+            job_id: activeDetailJob.id,
+            mode: activeAiMode,
+            question: document.getElementById('aiQuestionInput').value.trim(),
+            jd_text: document.getElementById('jdDescription').value.trim(),
+          }),
+        });
+        if (res.ok) {
+          document.getElementById('aiOutputBox').value = res.text || '';
+          document.getElementById('aiEngineTag').textContent = res.engine || 'offline';
+          if (res.warning) toast(res.warning);
+        } else {
+          toast(res.error || 'Generation failed', 'error');
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Generate';
+      }
+    }
+
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') { closeProfileModal(); closeResetModal(); closeGoalModal(); closeNewProfileModal(); closeSidebar(); closeAccountMenu(); return; }
+      if (e.key === 'Escape') { closeJobDetail(); closeProfileModal(); closeResetModal(); closeGoalModal(); closeNewProfileModal(); closeSidebar(); closeAccountMenu(); return; }
       const tag = (e.target && e.target.tagName || '').toLowerCase();
       if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
       if (currentView !== 'queue' || !renderedJobs.length) return;
@@ -1730,6 +2387,7 @@
       else if (e.key === 'j') { kbIndex = Math.min(renderedJobs.length - 1, kbIndex + 1); highlightKbRow(); }
       else if (e.key === 'k') { kbIndex = Math.max(0, kbIndex - 1); highlightKbRow(); }
       else if (e.key === 'p' && kbIndex >= 0) prepareApply(renderedJobs[kbIndex].id);
+      else if ((e.key === 'd' || e.key === 'Enter') && kbIndex >= 0) openJobDetail(renderedJobs[kbIndex].id);
       else if (e.key === 's' && kbIndex >= 0) markJob(renderedJobs[kbIndex].id, 'skipped', false);
     });
 
@@ -1741,7 +2399,125 @@
       });
     }
 
-    async function refreshAll() { await Promise.all([loadStatus(), loadJobs()]); }
+    const KANBAN_COLS = [
+      { key: 'shortlisted', label: 'Shortlisted', accent: 'border-t-amber-400', next: 'applied', nextLabel: 'Applied' },
+      { key: 'applied', label: 'Applied', accent: 'border-t-emerald-500', next: 'interview', nextLabel: 'Interview' },
+      { key: 'interview', label: 'Interview', accent: 'border-t-indigo-500', next: 'offer', nextLabel: 'Offer' },
+      { key: 'offer', label: 'Offer', accent: 'border-t-emerald-600', next: null, nextLabel: '' },
+      { key: 'rejected', label: 'Rejected', accent: 'border-t-red-400', next: null, nextLabel: '' },
+    ];
+    let draggedJobId = null;
+
+    function onKanbanDragStart(ev, jobId) {
+      draggedJobId = jobId;
+      ev.dataTransfer.effectAllowed = 'move';
+      ev.dataTransfer.setData('text/plain', String(jobId));
+    }
+    function onKanbanDragOver(ev, colEl) {
+      ev.preventDefault();
+      colEl.classList.add('ring-2', 'ring-blue-500/40');
+    }
+    function onKanbanDragLeave(colEl) {
+      colEl.classList.remove('ring-2', 'ring-blue-500/40');
+    }
+    async function onKanbanDrop(ev, newStatus, colEl) {
+      ev.preventDefault();
+      colEl.classList.remove('ring-2', 'ring-blue-500/40');
+      const jid = draggedJobId || Number(ev.dataTransfer.getData('text/plain') || '0');
+      draggedJobId = null;
+      if (!jid) return;
+      await moveTrackerStage(jid, newStatus);
+    }
+
+    async function moveTrackerStage(jobId, newStatus) {
+      await api('/api/jobs/mark', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ job_id: jobId, status: newStatus, close_tab: false }) });
+      toast(`Job #${jobId} moved to ${newStatus}`);
+      await refreshAll();
+    }
+
+    async function loadTrackerBoard() {
+      const data = await api('/api/jobs?limit=500');
+      const q = (document.getElementById('trackerQuery') ? document.getElementById('trackerQuery').value : '').trim().toLowerCase();
+      const all = (data.jobs || []).filter(j => {
+        if (!q) return true;
+        return `${j.title} ${j.company} ${j.location} ${j.notes || ''} ${j.hr_name || ''}`.toLowerCase().includes(q);
+      });
+
+      const buckets = { shortlisted: [], applied: [], interview: [], offer: [], rejected: [] };
+      all.forEach(j => { if (buckets[j.status]) buckets[j.status].push(j); });
+
+      const sentTotal = buckets.applied.length + buckets.interview.length + buckets.offer.length + buckets.rejected.length;
+      const positiveTotal = buckets.interview.length + buckets.offer.length;
+      const respRate = sentTotal > 0 ? Math.round((positiveTotal / sentTotal) * 100) : 0;
+
+      const kpiItems = [
+        { label: 'Shortlisted', val: buckets.shortlisted.length, sub: 'Siap dilamar', tone: 'text-amber-600 dark:text-amber-400' },
+        { label: 'Applied', val: buckets.applied.length, sub: `${sentTotal} total sent`, tone: 'text-emerald-600 dark:text-emerald-400' },
+        { label: 'Interview', val: buckets.interview.length, sub: 'Proses aktif', tone: 'text-indigo-600 dark:text-indigo-400' },
+        { label: 'Offer', val: buckets.offer.length, sub: 'Tawaran diterima', tone: 'text-emerald-700 dark:text-emerald-300' },
+        { label: 'Response Rate', val: `${respRate}%`, sub: `${positiveTotal} / ${sentTotal} sent`, tone: 'text-blue-600 dark:text-blue-400' },
+      ];
+      document.getElementById('trackerKpiRow').innerHTML = kpiItems.map(k => `
+        <div class="rounded-xl border border-zinc-200 bg-white px-4 py-3 shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
+          <div class="text-[11px] font-medium uppercase tracking-wider text-zinc-400">${k.label}</div>
+          <div class="mt-1 font-mono text-2xl font-bold tabular-nums ${k.tone}">${k.val}</div>
+          <div class="mt-0.5 text-[11px] text-zinc-500">${k.sub}</div>
+        </div>
+      `).join('');
+
+      document.getElementById('kanbanBoard').innerHTML = KANBAN_COLS.map(col => {
+        const items = buckets[col.key] || [];
+        const cards = items.length ? items.map(j => {
+          let agePill = '';
+          if (j.interview_at) {
+            agePill = `<span class="rounded bg-indigo-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">${esc(j.interview_at.replace('T', ' '))}</span>`;
+          } else if (j.status === 'applied') {
+            const ref = j.applied_at || j.discovered_at;
+            if (ref) {
+              const days = Math.floor((Date.now() - new Date(ref).getTime()) / 86400000);
+              if (days >= 7) agePill = `<span class="rounded bg-amber-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-800 dark:bg-amber-950 dark:text-amber-300">Follow up (${days}d)</span>`;
+              else agePill = `<span class="font-mono text-[10px] text-zinc-400">${days === 0 ? 'Today' : `${days}d ago`}</span>`;
+            }
+          }
+          const salTag = j.salary ? `<span class="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-mono text-[10px] text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">${esc(j.salary)}</span>` : '';
+          const nextBtn = col.next ? `<button onclick="event.stopPropagation();moveTrackerStage(${j.id}, '${col.next}')" class="rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 text-[10.5px] font-medium text-zinc-700 hover:border-blue-400 hover:text-blue-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">&rarr; ${col.nextLabel}</button>` : '';
+          return `
+            <div draggable="true" ondragstart="onKanbanDragStart(event, ${j.id})" onclick="openJobDetail(${j.id})" class="cursor-pointer rounded-lg border border-zinc-200 bg-white p-3 shadow-2xs transition hover:border-blue-400 hover:shadow-xs dark:border-zinc-800 dark:bg-zinc-950/80 dark:hover:border-blue-700">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex min-w-0 items-center gap-1.5">
+                  ${platformIconHtml(j.platform)}
+                  <span class="truncate text-[11px] font-medium text-zinc-500">${esc(j.company)}</span>
+                </div>
+                <span class="shrink-0 rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">${j.score}</span>
+              </div>
+              <div class="mt-1.5 line-clamp-2 text-xs font-semibold leading-snug text-zinc-900 dark:text-zinc-100">${esc(j.title)}</div>
+              ${j.notes ? `<div class="mt-1 line-clamp-2 text-[11px] text-zinc-500">${esc(j.notes)}</div>` : ''}
+              <div class="mt-2 flex flex-wrap items-center justify-between gap-1.5">
+                <div class="flex flex-wrap items-center gap-1">${salTag}${agePill}</div>
+                ${nextBtn}
+              </div>
+            </div>
+          `;
+        }).join('') : '<div class="rounded-lg border border-dashed border-zinc-200 py-6 text-center text-[11px] text-zinc-400 dark:border-zinc-800">Drop job here</div>';
+
+        return `
+          <div ondragover="onKanbanDragOver(event, this)" ondragleave="onKanbanDragLeave(this)" ondrop="onKanbanDrop(event, '${col.key}', this)" class="flex min-h-[260px] flex-col rounded-xl border border-zinc-200 border-t-2 ${col.accent} bg-zinc-50/70 transition dark:border-zinc-800 dark:bg-zinc-900/60">
+            <div class="flex items-center justify-between border-b border-zinc-200 px-3 py-2.5 dark:border-zinc-800">
+              <span class="text-xs font-semibold">${col.label}</span>
+              <span class="rounded-full bg-zinc-200/80 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">${items.length}</span>
+            </div>
+            <div class="flex flex-1 flex-col gap-2 p-2.5">${cards}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function refreshAll() {
+      const tasks = [loadStatus(), loadJobs()];
+      if (currentView === 'tracker') tasks.push(loadTrackerBoard());
+      if (currentView === 'insights') tasks.push(loadInsights());
+      await Promise.all(tasks);
+    }
 
     setView('queue');
     refreshAll();

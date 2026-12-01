@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from . import APP_VERSION, GITHUB_REPO
-from .config import IS_FROZEN, ROOT_DIR
+from .config import APP_DIR, IS_FROZEN
 
 _CACHE: dict[str, Any] = {"ts": 0.0, "data": None}
 CACHE_TTL_SEC = 900  # 15 minutes
@@ -55,7 +55,7 @@ def check_for_update(*, force: bool = False) -> dict[str, Any]:
     if not force and _CACHE["data"] is not None and (now - float(_CACHE["ts"])) < CACHE_TTL_SEC:
         return dict(_CACHE["data"])
 
-    mode = "exe" if IS_FROZEN else ("git" if (ROOT_DIR / ".git").is_dir() else "source")
+    mode = "exe" if IS_FROZEN else ("git" if (APP_DIR / ".git").is_dir() else "source")
     try:
         try:
             latest_tag, release_url, win_asset_url = _fetch_latest_via_redirect()
@@ -114,11 +114,11 @@ def install_update() -> tuple[bool, str]:
     info = check_for_update(force=True)
 
     # 1. Git repository mode (WSL / developer setup)
-    if not IS_FROZEN and (ROOT_DIR / ".git").is_dir():
+    if not IS_FROZEN and (APP_DIR / ".git").is_dir():
         try:
             out = subprocess.check_output(
                 ["git", "pull", "--ff-only", "origin", "main"],
-                cwd=str(ROOT_DIR),
+                cwd=str(APP_DIR),
                 stderr=subprocess.STDOUT,
                 text=True,
                 timeout=30,
@@ -134,7 +134,7 @@ def install_update() -> tuple[bool, str]:
         if not dl_url:
             return False, "Asset ZIP Windows belum tersedia atau repo masih Private."
 
-        staging = ROOT_DIR / "_update_staging"
+        staging = APP_DIR / "_update_staging"
         zip_path = staging / "update.zip"
         extract_dir = staging / "extracted"
         try:
@@ -158,15 +158,15 @@ def install_update() -> tuple[bool, str]:
                 src_dir = found[0].parent
 
             # Write hidden helper script to swap binaries after current process exits and relaunch
-            bat_path = ROOT_DIR / "_apply_update.bat"
-            exe_target = ROOT_DIR / "JobAutoStudio.exe"
+            bat_path = APP_DIR / "_apply_update.bat"
+            exe_target = APP_DIR / "JobAutoStudio.exe"
             pid = os.getpid()
             bat_content = (
                 "@echo off\r\n"
                 f"timeout /t 2 /nobreak >nul\r\n"
                 f"taskkill /PID {pid} /F >nul 2>&1\r\n"
                 f"timeout /t 1 /nobreak >nul\r\n"
-                f'xcopy "{src_dir}\\*" "{ROOT_DIR}\\" /E /Y /Q >nul\r\n'
+                f'xcopy "{src_dir}\\*" "{APP_DIR}\\" /E /Y /Q >nul\r\n'
                 f'rmdir /S /Q "{staging}" >nul 2>&1\r\n'
                 f'start "" "{exe_target}"\r\n'
                 f'del "%~f0"\r\n'

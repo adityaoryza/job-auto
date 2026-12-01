@@ -47,6 +47,100 @@ def extract_work_mode(location: str, snippet: str = "") -> str:
     return ""
 
 
+def parse_salary_idr(salary_text: str) -> tuple[int, int]:
+    """Normalize a salary string (IDR/USD/SGD/EUR) to approximate monthly (min_idr, max_idr)."""
+    if not salary_text:
+        return 0, 0
+    s = salary_text.lower()
+    mult = 1
+    if "usd" in s or "$" in s:
+        mult = 16000
+    elif "sgd" in s:
+        mult = 12000
+    elif "eur" in s or "€" in s:
+        mult = 17500
+
+    is_yearly = bool(re.search(r"/\s*(?:yr|year)|per\s*year|annual", s))
+    raw_matches = list(re.finditer(r"(\d+(?:[.,]\d+)?)\s*(jt|juta|m|mio|rb|ribu|k)?", s))
+    shared_unit = next(((m.group(2) or "").lower() for m in raw_matches if m.group(2)), "")
+
+    nums: list[float] = []
+    for m in raw_matches:
+        raw_num = m.group(1)
+        unit = (m.group(2) or "").lower()
+        if not unit and shared_unit and not re.match(r"^\d{1,3}(?:[.,]\d{3})+$", raw_num):
+            # Inherit shared range unit for patterns like "Rp 8 - 12 jt" or "Rp 3,5-4jt"
+            unit = shared_unit
+        if unit in ("jt", "juta", "m", "mio"):
+            val = float(raw_num.replace(",", ".")) * 1_000_000
+        elif unit in ("rb", "ribu", "k"):
+            val = float(raw_num.replace(",", ".")) * 1_000
+        else:
+            # Handle Indonesian thousand dots like 5.000.000 or 200.000
+            if re.match(r"^\d{1,3}(?:\.\d{3})+$", raw_num):
+                val = float(raw_num.replace(".", ""))
+            elif re.match(r"^\d{1,3}(?:,\d{3})+$", raw_num):
+                val = float(raw_num.replace(",", ""))
+            else:
+                val = float(raw_num.replace(",", "."))
+        val *= mult
+        if is_yearly:
+            val /= 12.0
+        if val >= 500_000:
+            nums.append(val)
+
+    if not nums:
+        return 0, 0
+    return int(min(nums)), int(max(nums))
+
+
+def evaluate_salary_target(
+    salary_text: str,
+    expected_min_idr: str | int = "",
+    expected_max_idr: str | int = "",
+) -> dict[str, object]:
+    """Compare extracted job salary against candidate's expected monthly IDR salary."""
+    min_idr, max_idr = parse_salary_idr(salary_text)
+    try:
+        exp_min = int(re.sub(r"\D", "", str(expected_min_idr or "")) or "0")
+    except ValueError:
+        exp_min = 0
+    try:
+        exp_max = int(re.sub(r"\D", "", str(expected_max_idr or "")) or "0")
+    except ValueError:
+        exp_max = 0
+
+    if min_idr <= 0 or exp_min <= 0:
+        return {"status": "", "label": "", "delta_pct": 0, "min_idr": min_idr, "max_idr": max_idr}
+
+    ref_high = max(exp_min, exp_max)
+    if min_idr >= ref_high:
+        pct = round(((min_idr - exp_min) / exp_min) * 100)
+        return {
+            "status": "above",
+            "label": f"Above target (+{pct}%)" if pct > 0 else "Meets target",
+            "delta_pct": pct,
+            "min_idr": min_idr,
+            "max_idr": max_idr,
+        }
+    if max_idr >= exp_min:
+        return {
+            "status": "in_range",
+            "label": "In target range",
+            "delta_pct": 0,
+            "min_idr": min_idr,
+            "max_idr": max_idr,
+        }
+    pct = round(((max_idr - exp_min) / exp_min) * 100)
+    return {
+        "status": "below",
+        "label": f"Below target ({pct}%)",
+        "delta_pct": pct,
+        "min_idr": min_idr,
+        "max_idr": max_idr,
+    }
+
+
 def _contains_term(text: str, term: str) -> bool:
     """Match term using word boundaries for alphanumeric edges to prevent false positives (e.g. erp in eRpay)."""
     cleaned = term.strip().lower()
