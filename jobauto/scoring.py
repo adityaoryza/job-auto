@@ -152,6 +152,42 @@ def _contains_term(text: str, term: str) -> bool:
     return bool(re.search(prefix + escaped + suffix, text))
 
 
+def compute_preference_bonus(
+    location: str,
+    work_mode: str = "",
+    salary_text: str = "",
+    *,
+    preferred_city: str = "",
+    expected_min_idr: str | int = "",
+    expected_max_idr: str | int = "",
+) -> tuple[int, list[str]]:
+    """Compute additive ranking bonus for preferred city / remote and target salary match."""
+    bonus = 0
+    tags: list[str] = []
+    loc_l = (location or "").lower()
+    city_l = (preferred_city or "").strip().lower()
+    mode_l = (work_mode or "").strip().lower()
+
+    if city_l and _contains_term(loc_l, city_l):
+        bonus += 2
+        tags.append("local(+2)")
+    elif mode_l == "remote" or _contains_term(loc_l, "remote") or _contains_term(loc_l, "wfh"):
+        bonus += 2
+        tags.append("remote(+2)")
+
+    if salary_text and expected_min_idr:
+        sal_eval = evaluate_salary_target(salary_text, expected_min_idr, expected_max_idr)
+        st = str(sal_eval.get("status") or "")
+        if st == "above":
+            bonus += 3
+            tags.append("salary>target(+3)")
+        elif st == "in_range":
+            bonus += 1
+            tags.append("salary-ok(+1)")
+
+    return bonus, tags
+
+
 def evaluate_job(
     title: str,
     company: str,
@@ -159,6 +195,11 @@ def evaluate_job(
     snippet: str,
     filters: FilterConfig,
     remote_only: bool = False,
+    *,
+    preferred_city: str = "",
+    salary_text: str = "",
+    expected_min_idr: str | int = "",
+    expected_max_idr: str | int = "",
 ) -> MatchResult:
     title_l = title.lower()
     company_l = company.lower()
@@ -202,4 +243,18 @@ def evaluate_job(
 
     hits.sort(key=lambda x: (-x[0], x[1]))
     top_hits = [f"{kw}(+{w})" if w > 1 else kw for w, kw in hits[:6]]
+
+    if preferred_city or salary_text:
+        wmode = extract_work_mode(location, snippet)
+        bonus, bonus_tags = compute_preference_bonus(
+            location,
+            wmode,
+            salary_text,
+            preferred_city=preferred_city,
+            expected_min_idr=expected_min_idr,
+            expected_max_idr=expected_max_idr,
+        )
+        score += bonus
+        top_hits.extend(bonus_tags)
+
     return MatchResult(True, score, "matched: " + ", ".join(top_hits))

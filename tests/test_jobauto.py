@@ -81,6 +81,37 @@ class TestConfigAndScoring(unittest.TestCase):
         self.assertFalse(evaluate_job("Python Developer", "BadCorp", "Remote", "Python", flt).accepted)
         self.assertFalse(evaluate_job("Python Developer", "GoodCo", "Riyadh, Saudi Arabia", "Onsite", flt).accepted)
 
+        # Location + salary preference bonus (applied only after min_score passes)
+        res_bonus = evaluate_job(
+            "Backend Engineer Python",
+            "Cyber Olympus",
+            "Kab. Sleman, DI Yogyakarta, Indonesia",
+            "Python Rp 20-22jt",
+            flt,
+            preferred_city="Yogyakarta",
+            salary_text="Rp 20-22jt",
+            expected_min_idr="9000000",
+            expected_max_idr="12000000",
+        )
+        self.assertTrue(res_bonus.accepted)
+        self.assertEqual(res_bonus.score, 10)  # python(+3) + backend(+2) + local(+2) + salary>target(+3)
+        self.assertIn("local(+2)", res_bonus.reason)
+        self.assertIn("salary>target(+3)", res_bonus.reason)
+
+        # Unrelated role must NOT pass min_score via salary/remote bonus
+        res_unrelated = evaluate_job(
+            "Office Driver",
+            "GoodCo",
+            "Remote",
+            "Rp 20-22jt",
+            flt,
+            preferred_city="Yogyakarta",
+            salary_text="Rp 20-22jt",
+            expected_min_idr="9000000",
+            expected_max_idr="12000000",
+        )
+        self.assertFalse(res_unrelated.accepted)
+
     def test_salary_and_work_mode_extraction(self) -> None:
         self.assertIn("12.000.000", extract_salary("Odoo Dev Rp 12.000.000 - Rp 18.000.000 / bulan"))
         self.assertIn("$4,000", extract_salary("Remote Engineer $4,000 - $6,000 / mo"))

@@ -4,6 +4,11 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.2] - 2026-12-02
+
+### Added
+- **Smart Location & Salary-Target Ranking Bonus**: Added `compute_preference_bonus()` to `evaluate_job()` and live `/api/jobs` ranking — awarding `+2` for jobs in your preferred city (`local(+2)`) or Remote (`remote(+2)`), `+3` for salaries above your target (`salary>target(+3)`), and `+1` for salaries in range (`salary-ok(+1)`), applied strictly after skill `min_score` passes so high-value local/remote roles automatically rise to the top of `Today · Apply`.
+
 ## [2.3.1] - 2026-12-02
 
 ### Changed

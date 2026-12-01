@@ -42,7 +42,7 @@ from .cv_parser import build_profile_from_cv_text, extract_pdf_text
 from .notifications import notify_new_jobs_telegram, notify_status_updates_telegram, send_telegram_message
 from .platforms import ADAPTERS, get_adapter
 from .platforms.base import prefill_common_fields, scan_jd_highlights
-from .scoring import evaluate_job, evaluate_salary_target, extract_salary, extract_work_mode
+from .scoring import compute_preference_bonus, evaluate_job, evaluate_salary_target, extract_salary, extract_work_mode
 from .session import auth_path
 from .sync_status import SYNCABLE_PORTALS, scrape_gmail_hr_updates, scrape_linkedin_inbox, scrape_portal_applications
 from .tracker import VALID_STATUSES, JobTracker
@@ -665,6 +665,8 @@ class StudioState:
                                             new_c = 0
                                             acc_c = 0
                                             for item in listings:
+                                                sal = extract_salary(item.snippet)
+                                                wmode = extract_work_mode(item.location, item.snippet)
                                                 match = evaluate_job(
                                                     item.title,
                                                     item.company,
@@ -672,12 +674,14 @@ class StudioState:
                                                     item.snippet,
                                                     cfg.filters,
                                                     remote_only=cfg.search.remote_only,
+                                                    preferred_city=cfg.candidate.city,
+                                                    salary_text=sal,
+                                                    expected_min_idr=cfg.candidate.expected_salary_idr,
+                                                    expected_max_idr=cfg.candidate.expected_salary_max_idr,
                                                 )
                                                 if not match.accepted:
                                                     continue
                                                 acc_c += 1
-                                                sal = extract_salary(item.snippet)
-                                                wmode = extract_work_mode(item.location, item.snippet)
                                                 is_new, _ = tracker.upsert_job(
                                                     platform=item.platform,
                                                     external_id=item.external_id,
@@ -1381,11 +1385,13 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                 twins = tr.cross_platform_map()
                 exp_min = ""
                 exp_max = ""
+                pref_city = ""
                 if state.config_path.is_file():
                     try:
                         cfg_now = load_config(state.config_path)
                         exp_min = cfg_now.candidate.expected_salary_idr
                         exp_max = cfg_now.candidate.expected_salary_max_idr
+                        pref_city = cfg_now.candidate.city
                     except Exception:
                         pass
                 items = []
@@ -1393,6 +1399,21 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                     if query_text and query_text not in f"{j.title} {j.company} {j.location}".lower():
                         continue
                     sal_target = evaluate_salary_target(j.salary, exp_min, exp_max) if j.salary else {"status": "", "label": "", "delta_pct": 0}
+                    eff_score = j.score
+                    eff_reason = j.match_reason or ""
+                    has_bonus_tag = any(t in eff_reason for t in ("local(+", "remote(+", "salary>target(+", "salary-ok(+"))
+                    if not has_bonus_tag and j.status in ("new", "shortlisted"):
+                        b_pts, b_tags = compute_preference_bonus(
+                            j.location,
+                            j.work_mode,
+                            j.salary,
+                            preferred_city=pref_city,
+                            expected_min_idr=exp_min,
+                            expected_max_idr=exp_max,
+                        )
+                        if b_pts > 0:
+                            eff_score += b_pts
+                            eff_reason = (f"{eff_reason}, " if eff_reason else "matched: ") + ", ".join(b_tags)
                     items.append(
                         {
                             "id": j.id,
@@ -1402,8 +1423,8 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                             "location": j.location,
                             "url": j.url,
                             "easy_apply": j.easy_apply,
-                            "score": j.score,
-                            "match_reason": j.match_reason,
+                            "score": eff_score,
+                            "match_reason": eff_reason,
                             "status": j.status,
                             "cv_used": j.cv_used,
                             "applied_at": j.applied_at,
