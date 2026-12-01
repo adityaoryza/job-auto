@@ -267,14 +267,75 @@
       border-top: 1px solid var(--border);
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 8px;
+      position: relative;
     }
-    .user-chip {
-      padding: 2px 8px;
-      min-width: 0;
+    .account-wrap { position: relative; }
+    .account-btn {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      width: 100%;
+      padding: 7px 8px;
+      border-radius: var(--r-md);
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--ink);
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.12s ease, border-color 0.12s ease;
     }
-    .user-chip-name { font-size: 12.5px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .user-chip-email { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .account-btn:hover { background: var(--surface-hover); border-color: var(--border-strong); }
+    .avatar {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--ink);
+      font-size: 11px;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      letter-spacing: -0.02em;
+    }
+    .account-info { min-width: 0; flex: 1; }
+    .account-name { font-size: 12.5px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.3; }
+    .account-email { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.3; }
+    .account-menu {
+      display: none;
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: calc(100% + 6px);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r-md);
+      box-shadow: var(--shadow-md);
+      padding: 4px;
+      z-index: 45;
+    }
+    .account-menu.open { display: flex; flex-direction: column; gap: 2px; }
+    .account-opt {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+      padding: 7px 8px;
+      border: none;
+      border-radius: var(--r-sm);
+      background: transparent;
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      text-align: left;
+    }
+    .account-opt:hover { background: var(--surface-hover); }
+    .account-opt.active { background: var(--surface-2); font-weight: 600; }
 
     /* MAIN AREA */
     .main {
@@ -876,10 +937,16 @@
           </div>
           <div class="goal-track"><div class="goal-fill" id="dailyGoalFill" style="width:0%"></div></div>
         </div>
-        <div class="user-chip">
-          <div class="user-chip-name" id="railUserName">Loading...</div>
-          <div class="user-chip-email" id="railUserEmail">—</div>
-          <select class="select hidden" id="profileSwitcher" onchange="switchProfile(this.value)" style="width:100%; height:28px; margin-top:6px; font-size:12px;"></select>
+        <div class="account-wrap" id="accountWrap">
+          <div class="account-menu" id="accountMenu"></div>
+          <button class="account-btn" id="accountBtn" onclick="toggleAccountMenu()" title="Switch profile">
+            <span class="avatar" id="railUserAvatar">--</span>
+            <div class="account-info">
+              <div class="account-name" id="railUserName">Loading...</div>
+              <div class="account-email" id="railUserEmail">—</div>
+            </div>
+            <svg class="ico ico-sm hidden" id="railSwitchIcon" viewBox="0 0 24 24" style="color:var(--muted);"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg>
+          </button>
         </div>
         <div style="display:flex; gap:6px;">
           <button class="btn xs" style="flex:1;" onclick="openProfileModal()">
@@ -1340,22 +1407,30 @@
       const p = st.profile || {};
       const s = st.stats || {};
 
-      document.getElementById('railUserName').textContent = p.full_name || 'No profile';
+      const fullName = p.full_name || 'No profile';
+      const initials = fullName.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '--';
+      document.getElementById('railUserAvatar').textContent = initials;
+      document.getElementById('railUserName').textContent = fullName;
       document.getElementById('railUserEmail').textContent = p.email || 'Edit profile.json';
 
-      // Profile switcher (shown when 2+ profiles exist)
-      const switcher = document.getElementById('profileSwitcher');
+      // Account popover switcher (shown when 2+ profiles exist)
       const avail = st.available_profiles || [];
-      if (switcher && avail.length > 1) {
-        switcher.classList.remove('hidden');
-        const desired = avail.map(pr => `${pr.id}:${pr.label}`).join('|');
-        if (switcher.dataset.sig !== desired) {
-          switcher.dataset.sig = desired;
-          switcher.innerHTML = avail.map(pr => `<option value="${esc(pr.id)}">${esc(pr.label)}</option>`).join('');
-        }
-        if (st.active_profile_id) switcher.value = st.active_profile_id;
-      } else if (switcher) {
-        switcher.classList.add('hidden');
+      const switchIcon = document.getElementById('railSwitchIcon');
+      const menu = document.getElementById('accountMenu');
+      const hasMulti = avail.length > 1;
+      if (switchIcon) switchIcon.classList.toggle('hidden', !hasMulti);
+      if (menu && hasMulti) {
+        menu.innerHTML = avail.map(pr => {
+          const isAct = pr.id === st.active_profile_id;
+          const ini = (pr.label || pr.id).split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
+          return `<button class="account-opt ${isAct ? 'active' : ''}" onclick="switchProfile(${esc(JSON.stringify(pr.id))})">
+            <span style="display:flex; align-items:center; gap:8px; min-width:0;">
+              <span class="avatar" style="width:22px; height:22px; font-size:10px;">${esc(ini)}</span>
+              <span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(pr.label)}</span>
+            </span>
+            ${isAct ? '<svg class="ico ico-sm" viewBox="0 0 24 24" style="color:var(--accent);"><polyline points="20 6 9 17 4 12"/></svg>' : ''}
+          </button>`;
+        }).join('');
       }
 
       // Daily Goal progress
@@ -1994,7 +2069,24 @@
       if (thenNext) await prepareApply(null);
     }
 
+    function toggleAccountMenu() {
+      const menu = document.getElementById('accountMenu');
+      if (!menu || !menu.children.length) return;
+      menu.classList.toggle('open');
+    }
+
+    function closeAccountMenu() {
+      const menu = document.getElementById('accountMenu');
+      if (menu) menu.classList.remove('open');
+    }
+
+    document.addEventListener('click', (e) => {
+      const wrap = document.getElementById('accountWrap');
+      if (wrap && !wrap.contains(e.target)) closeAccountMenu();
+    });
+
     async function switchProfile(profileId) {
+      closeAccountMenu();
       const res = await api('/api/profile/switch', {
         method: 'POST',
         headers: {'Content-Type':'application/json'},
@@ -2110,6 +2202,7 @@
         closeProfileModal();
         closeResetModal();
         closeSidebar();
+        closeAccountMenu();
         return;
       }
       const tag = (e.target && e.target.tagName || '').toLowerCase();
