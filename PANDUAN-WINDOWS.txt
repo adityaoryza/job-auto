@@ -1,29 +1,27 @@
-PANDUAN CEPAT JOB-AUTO STUDIO (WINDOWS 10 / 11)
-===============================================
+PANDUAN CEPAT JOB-AUTO STUDIO (WINDOWS 10)
+==========================================
 
-TIDAK PERLU INSTALL PYTHON ATAU CODING!
-Cukup pastikan Google Chrome sudah terinstall di laptop kamu.
+PERSIAPAN SEKALI SAJA:
+1. Pastikan Google Chrome sudah terinstall.
+2. Install Python dari https://www.python.org/downloads/
+   -> PENTING: saat layar pertama install muncul, CENTANG kotak
+      "Add Python to PATH" di bagian bawah, lalu klik Install Now.
+3. Extract folder job-auto ini ke Desktop atau Documents.
+4. Pastikan file "profile.json" ada di dalam folder job-auto.
 
-CARA PAKAI (VERSI DESKTOP .EXE):
-1. Klik kanan file "JobAutoStudio-Windows-x64.zip" -> pilih "Extract All...".
-2. Jika ada file "profile.json" khusus milikmu, taruh di dalam folder
-   "JobAutoStudio" (sejajar dengan JobAutoStudio.exe).
-3. Double-click "JobAutoStudio.exe".
-   (Jika muncul peringatan biru Windows SmartScreen pertama kali, klik
-   "More info" -> klik "Run anyway".)
-4. Jendela aplikasi Job-Auto Studio akan langsung terbuka!
-
-LANGKAH DI DALAM APLIKASI:
-1. Menu kiri "01 Browser & Profile":
-   - Klik tombol "Chrome" -> login sekali ke LinkedIn / JobStreet / Glints /
-     Dealls / Indeed di jendela Chrome yang terbuka.
+CARA PAKAI SEHARI-HARI:
+1. Double-click file "Start-JobAuto-Studio.bat".
+   (Pertama kali jalan akan otomatis install komponen ~1 menit, tunggu sebentar.)
+2. Browser akan otomatis membuka halaman Job-Auto Studio (http://127.0.0.1:8765).
+   *Jangan tutup jendela hitam selama memakai aplikasi.*
+3. Di menu kiri "01 Browser & Profile":
+   - Klik tombol "Chrome" -> login sekali ke LinkedIn / JobStreet / Glints / Indeed.
    - Klik tombol "Upload" di bagian CV -> pilih file PDF CV kamu.
-   - Isi Current Salary / Expected Salary jika perlu -> klik "Save Settings".
-2. Menu kiri "02 Search Jobs":
-   - Pilih situs lowongan & "Posted within" (misal Last 24 hours) -> klik "Run Search".
-3. Menu kiri "03 Queue & Apply":
-   - Klik tombol "Prepare" pada lowongan yang diminati -> Chrome otomatis
-     membuka halaman lamaran, mengisi data, & mengupload CV kamu.
+   - Isi Current Salary / Expected Salary jika perlu, lalu klik "Save Settings".
+4. Pindah ke "02 Search Jobs":
+   - Pilih platform & "Posted within" (misal Last 24 hours), lalu klik "Run Search".
+5. Pindah ke "03 Queue & Apply":
+   - Klik "Prepare" pada lowongan yang diminati -> Chrome akan otomatis membuka
+     halaman lamaran & mengisi form + upload CV.
    - Cek ulang isian di Chrome, lalu klik tombol Submit sendiri.
-   - Kembali ke jendela Job-Auto Studio -> klik "Applied & Next"!
-4. Selesai memakai? Cukup tutup (X) jendela aplikasi Job-Auto Studio.
+   - Kembali ke Studio -> klik "Applied & Next" untuk lanjut ke lowongan berikutnya!
