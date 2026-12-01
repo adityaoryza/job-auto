@@ -4,6 +4,11 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.8.6] - 2026-12-01
+
+### Fixed
+- **SPA Loading Skeleton Race Breaking Page 2+ on LinkedIn, JobStreet, and Glints**: Fixed `_wait_for_dom_change()` treating the transient empty loading state `(0, "", "")` between pages as "next page ready", which caused LinkedIn (`Applied:10/2p`), JobStreet (`25`), and Glints (`25`) to read 0 cards on page 2 and stop early. `_wait_for_dom_change()` now ignores empty counts (`cur_sig[0] <= 0`) and waits up to 12s until real cards render before advancing.
+
 ## [1.8.5] - 2026-12-01
 
 ### Fixed

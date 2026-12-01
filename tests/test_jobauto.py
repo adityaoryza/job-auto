@@ -695,18 +695,24 @@ class TestTrackerAndStudioApi(unittest.TestCase):
         self.assertFalse(_is_locator_clickable(_FakeLocator(True, "Next", aria_disabled="true")))
 
         class _FakeLinkedInPage:
-            def __init__(self, total_pages: int = 25, per_page: int = 10) -> None:
+            def __init__(self, total_pages: int = 25, per_page: int = 10, skeleton_polls: int = 2) -> None:
                 self.url = "https://www.linkedin.com/jobs-tracker/"
                 self.total_pages = total_pages
                 self.per_page = per_page
                 self.active_tab = "Applied"
                 self.page_idx = 0
+                self.skeleton_polls = skeleton_polls
+                self._loading_ticks = 0
 
             def goto(self, url: str, **_kw) -> None:
                 self.url = url
 
-            def wait_for_timeout(self, _ms: int) -> None:
+            def wait_for_selector(self, _sel: str, timeout: int = 6000) -> None:
                 pass
+
+            def wait_for_timeout(self, _ms: int) -> None:
+                if self._loading_ticks > 0:
+                    self._loading_ticks -= 1
 
             def locator(self, selector: str, has_text=None):
                 if has_text is not None:
@@ -717,15 +723,19 @@ class TestTrackerAndStudioApi(unittest.TestCase):
                             self.page_idx = 0
                         return _FakeLocator(True, "Applied · 250", on_click=_click_applied)
                     return _FakeLocator(False)
-                if "Next" in selector and self.page_idx + 1 < self.total_pages:
+                if "Next" in selector and self.page_idx + 1 < self.total_pages and self._loading_ticks == 0:
                     def _next():
                         self.page_idx += 1
+                        # Simulate LinkedIn SPA clearing list into empty loading skeleton before rendering next page
+                        self._loading_ticks = self.skeleton_polls
                     return _FakeLocator(True, "Next", on_click=_next)
                 return _FakeLocator(False)
 
             def evaluate(self, script: str):
                 if "scrollTo" in script:
                     return None
+                if self._loading_ticks > 0:
+                    return []
                 # Simulate 25 pages of 10 jobs each = 250 jobs total
                 start = self.page_idx * self.per_page
                 return [

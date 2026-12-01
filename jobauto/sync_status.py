@@ -338,18 +338,24 @@ def _wait_for_dom_change(
     snapshot_fn: Callable[[], Any],
     prev_sig: Any,
     *,
-    timeout_ms: int = 7500,
+    timeout_ms: int = 12000,
     poll_ms: int = 350,
+    require_nonempty: bool = True,
 ) -> bool:
-    """Wait until snapshot_fn() differs from prev_sig (condition-based wait instead of brittle sleeps)."""
+    """Wait until snapshot_fn() differs from prev_sig AND is non-empty (ignores SPA loading skeletons)."""
     elapsed = 0
     while elapsed < timeout_ms:
         page.wait_for_timeout(poll_ms)
         elapsed += poll_ms
         try:
-            if snapshot_fn() != prev_sig:
-                # Brief settle after DOM mutation so cards finish hydrating
-                page.wait_for_timeout(450)
+            cur_sig = snapshot_fn()
+            if require_nonempty and isinstance(cur_sig, (tuple, list)) and cur_sig:
+                first_val = cur_sig[0]
+                if isinstance(first_val, (int, float)) and first_val <= 0:
+                    continue
+            if cur_sig != prev_sig:
+                # Settle briefly after new cards appear so all card text & pagination controls finish hydrating
+                page.wait_for_timeout(650)
                 return True
         except Exception:
             pass
@@ -582,7 +588,7 @@ def _advance_linkedin_page(page: Any, next_page_num: int, prev_sig: tuple[Any, .
         ids = [str(it.get("jid") or "") for it in _extract_linkedin_cards_on_page(page)]
         return (len(ids), ids[0] if ids else "", ids[-1] if ids else "")
 
-    return _wait_for_dom_change(page, _sig, prev_sig, timeout_ms=7500, poll_ms=350)
+    return _wait_for_dom_change(page, _sig, prev_sig, timeout_ms=12000, poll_ms=350)
 
 
 def _scrape_linkedin(
@@ -623,7 +629,11 @@ def _scrape_linkedin(
                 continue
             if not _click_locator_reliable(pill):
                 continue
-            page.wait_for_timeout(2600)
+            try:
+                page.wait_for_selector('a[href*="/jobs/view/"]', timeout=6000)
+            except Exception:
+                pass
+            page.wait_for_timeout(1200)
         except Exception:
             continue
 
@@ -829,7 +839,7 @@ def _scrape_jobstreet(
                 "|".join(c2[-1].get("lines", [])[:3]) if c2 else "",
             )
 
-        if not _wait_for_dom_change(page, _js_sig, page_sig, timeout_ms=7000, poll_ms=350):
+        if not _wait_for_dom_change(page, _js_sig, page_sig, timeout_ms=12000, poll_ms=350):
             break
 
     return records, f"jobstreet: {len(records)} lamaran dicek"
@@ -953,7 +963,7 @@ def _scrape_glints(
                 str(i2[-1].get("href") or "") if i2 else "",
             )
 
-        if not _wait_for_dom_change(page, _gl_sig, page_sig, timeout_ms=7000, poll_ms=350):
+        if not _wait_for_dom_change(page, _gl_sig, page_sig, timeout_ms=12000, poll_ms=350):
             break
 
     return records, f"glints: {len(records)} lamaran dicek"
