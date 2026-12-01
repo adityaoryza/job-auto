@@ -50,11 +50,14 @@ jobs:
           Copy-Item "PANDUAN-WINDOWS.txt" "dist/JobAutoStudio/PANDUAN-WINDOWS.txt"
 
       - name: Optional Windows Code Signing (when signing secrets are configured)
-        if: ${{ secrets.WINDOWS_SIGN_CERT_B64 != '' }}
         env:
           SIGN_CERT_B64: ${{ secrets.WINDOWS_SIGN_CERT_B64 }}
           SIGN_CERT_PASS: ${{ secrets.WINDOWS_SIGN_CERT_PASS }}
         run: |
+          if ([string]::IsNullOrWhiteSpace($env:SIGN_CERT_B64)) {
+            Write-Host "No WINDOWS_SIGN_CERT_B64 secret configured; skipping code signing."
+            exit 0
+          }
           $pfxPath = Join-Path $env:RUNNER_TEMP "codesign.pfx"
           [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:SIGN_CERT_B64))
           $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" | Select-Object -Last 1
