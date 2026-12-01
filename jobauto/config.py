@@ -30,23 +30,29 @@ class CandidateProfile:
     years_of_experience: str = ""
     current_salary_idr: str = ""
     expected_salary_idr: str = ""
+    expected_salary_max_idr: str = ""
     notice_period_days: str = ""
     work_authorization: str = ""
     cover_note: str = ""
     cover_note_by_keyword: dict[str, str] = field(default_factory=dict)
     resume_by_keyword: dict[str, str] = field(default_factory=dict)
 
+    def _resolve_file(self, raw_path: str) -> Path | None:
+        if not raw_path:
+            return None
+        path = Path(os.path.expanduser(raw_path))
+        if not path.is_absolute():
+            path = ROOT_DIR / path
+        return path if path.is_file() else None
+
     def resolved_resume_path(self, job_title: str = "") -> Path | None:
         title_l = job_title.lower()
         for kw, raw_path in self.resume_by_keyword.items():
             if kw and kw in title_l and raw_path:
-                candidate = Path(os.path.expanduser(raw_path))
-                if candidate.is_file():
+                candidate = self._resolve_file(raw_path)
+                if candidate:
                     return candidate
-        if not self.resume_path:
-            return None
-        path = Path(os.path.expanduser(self.resume_path))
-        return path if path.is_file() else None
+        return self._resolve_file(self.resume_path)
 
     def resolved_cover_note(self, job_title: str = "") -> str:
         title_l = job_title.lower()
@@ -119,6 +125,7 @@ def load_config(path: Path | str | None = None) -> AppConfig:
         years_of_experience=str(cand_raw.get("years_of_experience", "")).strip(),
         current_salary_idr=str(cand_raw.get("current_salary_idr", "")).strip(),
         expected_salary_idr=str(cand_raw.get("expected_salary_idr", "")).strip(),
+        expected_salary_max_idr=str(cand_raw.get("expected_salary_max_idr", "")).strip(),
         notice_period_days=str(cand_raw.get("notice_period_days", "")).strip(),
         work_authorization=str(cand_raw.get("work_authorization", "")).strip(),
         cover_note=str(cand_raw.get("cover_note", "")).strip(),

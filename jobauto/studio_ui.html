@@ -587,6 +587,9 @@
       background: var(--surface);
       white-space: nowrap;
     }
+    th.sortable { cursor: pointer; user-select: none; }
+    th.sortable:hover { color: var(--ink); }
+    th.sortable .sort-ind { margin-left: 4px; font-size: 10px; color: var(--accent); }
     td {
       padding: 11px 14px;
       border-bottom: 1px solid var(--border);
@@ -1003,11 +1006,15 @@
               <div class="form-grid">
                 <div class="form-field">
                   <label class="form-label" for="qpCurrentSalary">Current Salary (IDR)</label>
-                  <input class="input" id="qpCurrentSalary" type="text" placeholder="e.g. 10000000" />
+                  <input class="input" id="qpCurrentSalary" type="text" inputmode="numeric" placeholder="e.g. 6.500.000" oninput="formatSalaryInput(this)" />
                 </div>
-                <div class="form-field">
-                  <label class="form-label" for="qpSalary">Expected Salary (IDR)</label>
-                  <input class="input" id="qpSalary" type="text" placeholder="e.g. 15000000" />
+                <div class="form-field span-2">
+                  <label class="form-label" for="qpSalaryMin">Expected Salary Range (IDR)</label>
+                  <div style="display:flex; align-items:center; gap:8px;">
+                    <input class="input" id="qpSalaryMin" type="text" inputmode="numeric" placeholder="Min (e.g. 8.000.000)" style="flex:1;" oninput="formatSalaryInput(this)" />
+                    <span style="color:var(--muted); font-size:12px;">–</span>
+                    <input class="input" id="qpSalaryMax" type="text" inputmode="numeric" placeholder="Max (e.g. 12.000.000)" style="flex:1;" oninput="formatSalaryInput(this)" />
+                  </div>
                 </div>
                 <div class="form-field">
                   <label class="form-label" for="qpNotice">Notice Period (days)</label>
@@ -1017,17 +1024,17 @@
                   <label class="form-label" for="qpExp">Years of Experience</label>
                   <input class="input" id="qpExp" type="text" placeholder="e.g. 2.5" />
                 </div>
+                <div class="form-field">
+                  <label class="form-label" for="qpLocations">Locations (comma-separated)</label>
+                  <input class="input" id="qpLocations" type="text" placeholder="Indonesia, Remote, Yogyakarta" />
+                </div>
                 <div class="form-field span-2">
                   <label class="form-label" for="qpKeywords">Search Keywords (comma-separated)</label>
                   <input class="input" id="qpKeywords" type="text" placeholder="e.g. Customer Service, Translator, Content Creator" />
                 </div>
-                <div class="form-field span-2">
+                <div class="form-field">
                   <label class="form-label" for="qpBlocked">Blocked Companies (comma-separated)</label>
                   <input class="input" id="qpBlocked" type="text" placeholder="company-a, company-b" />
-                </div>
-                <div class="form-field">
-                  <label class="form-label" for="qpLocations">Locations (comma-separated)</label>
-                  <input class="input" id="qpLocations" type="text" placeholder="Indonesia, Remote, Yogyakarta" />
                 </div>
               </div>
             </div>
@@ -1140,6 +1147,17 @@
                 <option value="hybrid">Hybrid</option>
                 <option value="onsite">Onsite / WFO</option>
               </select>
+              <select class="select" id="filterLocation" onchange="loadJobs()">
+                <option value="">All locations</option>
+              </select>
+              <select class="select" id="sortJobs" onchange="onSortSelectChange()">
+                <option value="score:desc">Sort: Best match</option>
+                <option value="salary:desc">Sort: Highest salary</option>
+                <option value="salary:asc">Sort: Lowest salary</option>
+                <option value="id:desc">Sort: Newest</option>
+                <option value="title:asc">Sort: Title A–Z</option>
+                <option value="company:asc">Sort: Company A–Z</option>
+              </select>
               <label class="plat-chip" style="height:32px; font-size:12px; padding:0 10px;">
                 <input type="checkbox" id="filterHasSalary" onchange="loadJobs()" />
                 Has salary
@@ -1148,6 +1166,7 @@
                 <svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
                 <input class="input" type="text" id="filterQuery" placeholder="Filter by title, company, or location..." oninput="loadJobs()" />
               </div>
+              <button class="btn ghost xs" onclick="resetQueueFilters()" title="Reset filters">Clear</button>
               <button class="btn icon-only" onclick="refreshAll()" title="Refresh">
                 <svg class="ico" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
               </button>
@@ -1158,16 +1177,17 @@
                 <thead>
                   <tr>
                     <th style="width:36px;"><input type="checkbox" id="selectAllJobs" onchange="toggleSelectAllJobs(this.checked)" aria-label="Select all" /></th>
-                    <th class="hide-sm" style="width:58px;">ID</th>
-                    <th class="hide-sm" style="width:96px;">Score</th>
-                    <th>Role &amp; Match</th>
-                    <th style="width:88px;">Source</th>
-                    <th style="width:98px;">Status</th>
+                    <th class="hide-sm sortable" style="width:58px;" onclick="toggleColSort('id')">ID<span class="sort-ind" id="sort-id"></span></th>
+                    <th class="hide-sm sortable" style="width:96px;" onclick="toggleColSort('score')">Score<span class="sort-ind" id="sort-score"></span></th>
+                    <th class="sortable" onclick="toggleColSort('title')">Role &amp; Match<span class="sort-ind" id="sort-title"></span></th>
+                    <th class="sortable" style="width:155px;" onclick="toggleColSort('salary')">Salary<span class="sort-ind" id="sort-salary"></span></th>
+                    <th class="sortable" style="width:88px;" onclick="toggleColSort('platform')">Source<span class="sort-ind" id="sort-platform"></span></th>
+                    <th class="sortable" style="width:98px;" onclick="toggleColSort('status')">Status<span class="sort-ind" id="sort-status"></span></th>
                     <th style="width:210px; text-align:right;">Actions</th>
                   </tr>
                 </thead>
                 <tbody id="jobsBody">
-                  <tr><td colspan="7"><div class="empty">Loading jobs...</div></td></tr>
+                  <tr><td colspan="8"><div class="empty">Loading jobs...</div></td></tr>
                 </tbody>
               </table>
             </div>
@@ -1241,6 +1261,8 @@
     let kbIndex = -1;
     let quickFormLoaded = false;
     let dailyGoal = Number(localStorage.getItem('jobauto-daily-goal') || '15') || 15;
+    let sortKey = 'score';
+    let sortDir = 'desc';
     const defaultChecked = new Set(['linkedin', 'jobstreet', 'glints']);
 
     const VIEW_TITLES = {
@@ -1329,8 +1351,9 @@
       // Populate Quick Profile Form & dynamic presets once
       if (!quickFormLoaded && p.full_name) {
         quickFormLoaded = true;
-        document.getElementById('qpCurrentSalary').value = p.current_salary_idr || '';
-        document.getElementById('qpSalary').value = p.expected_salary_idr || '';
+        document.getElementById('qpCurrentSalary').value = formatIdrDigits(p.current_salary_idr);
+        document.getElementById('qpSalaryMin').value = formatIdrDigits(p.expected_salary_idr);
+        document.getElementById('qpSalaryMax').value = formatIdrDigits(p.expected_salary_max_idr);
         document.getElementById('qpNotice').value = p.notice_period_days || '';
         document.getElementById('qpExp').value = p.years_of_experience || '';
         document.getElementById('qpKeywords').value = (p.keywords || []).join(', ');
@@ -1452,6 +1475,9 @@
           blk.classList.add('hidden');
         }
 
+        const expRange = (p.expected_salary_idr && p.expected_salary_max_idr)
+          ? `Rp ${formatIdrDigits(p.expected_salary_idr)} - Rp ${formatIdrDigits(p.expected_salary_max_idr)}`
+          : (p.expected_salary_idr ? `Rp ${formatIdrDigits(p.expected_salary_idr)}` : '');
         const copyItems = [
           ['Email', p.email],
           ['Phone', p.phone],
@@ -1460,8 +1486,8 @@
           ['Cover Note', act.cover_note || p.cover_note],
           ['Exp (yrs)', p.years_of_experience],
           ['Notice', p.notice_period_days],
-          ['Current Salary', p.current_salary_idr],
-          ['Expected Salary', p.expected_salary_idr],
+          ['Current Salary', p.current_salary_idr ? `Rp ${formatIdrDigits(p.current_salary_idr)}` : ''],
+          ['Expected Salary', expRange],
         ].filter(([, v]) => Boolean(v));
         document.getElementById('dockCopyBar').innerHTML =
           '<span style="font-size:11.5px; color:var(--muted); margin-right:2px;">Copy:</span>' +
@@ -1588,6 +1614,111 @@
       await refreshAll();
     }
 
+    function updateLocationOptions(allJobs) {
+      const sel = document.getElementById('filterLocation');
+      if (!sel) return;
+      const current = sel.value;
+      const counts = new Map();
+      for (const j of allJobs) {
+        const raw = (j.location || '').trim();
+        if (!raw) continue;
+        // Take primary city/region before comma for clean grouping
+        const bucket = raw.split(',')[0].trim();
+        if (bucket.length < 2) continue;
+        counts.set(bucket, (counts.get(bucket) || 0) + 1);
+      }
+      const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 25);
+      sel.innerHTML = '<option value="">All locations</option>' +
+        sorted.map(([loc, cnt]) =>
+          `<option value="${esc(loc.toLowerCase())}" ${current === loc.toLowerCase() ? 'selected' : ''}>${esc(loc)} (${cnt})</option>`
+        ).join('');
+      if (current && ![...sel.options].some(o => o.value === current)) {
+        sel.value = '';
+      }
+    }
+
+    function parseSalaryIdr(raw) {
+      if (!raw) return 0;
+      const s = String(raw).toLowerCase();
+      let fx = 1;
+      if (/\bsgd\b/.test(s)) fx = 12000;
+      else if (/\busd\b/.test(s) || s.includes('$')) fx = 16000;
+      else if (/\beur\b/.test(s) || s.includes('€')) fx = 17000;
+
+      const isMillion = /\b(jt|juta|m|mio)\b|(jt|juta)\b/.test(s);
+      const isThousand = /\b(rb|ribu|k)\b|k\b/.test(s);
+      const isYearly = /\b(year|yr|tahun|annum)\b/.test(s);
+
+      const nums = [...s.matchAll(/(\d+(?:[.,]\d+)*)/g)].map(m => {
+        let tok = m[1];
+        // Handle Indonesian thousand separators (6.500.000) vs decimals (3,2jt or 5.5jt)
+        if (/^\d{1,3}(\.\d{3})+$/.test(tok)) {
+          return Number(tok.replace(/\./g, ''));
+        }
+        if (/^\d{1,3}(,\d{3})+$/.test(tok)) {
+          return Number(tok.replace(/,/g, ''));
+        }
+        return Number(tok.replace(',', '.'));
+      }).filter(n => Number.isFinite(n) && n > 0);
+
+      if (!nums.length) return 0;
+      let val = Math.max(...nums);
+      if (isMillion && val < 1000) val *= 1000000;
+      else if (isThousand && val < 100000) val *= 1000;
+      val *= fx;
+      if (isYearly) val = val / 12;
+      return val;
+    }
+
+    function updateSortIndicators() {
+      for (const col of ['id', 'score', 'title', 'salary', 'platform', 'status']) {
+        const el = document.getElementById('sort-' + col);
+        if (!el) continue;
+        el.textContent = col === sortKey ? (sortDir === 'asc' ? '▲' : '▼') : '';
+      }
+    }
+
+    function onSortSelectChange() {
+      const val = document.getElementById('sortJobs').value;
+      const [k, d] = val.split(':');
+      sortKey = k || 'score';
+      sortDir = d || 'desc';
+      updateSortIndicators();
+      loadJobs();
+    }
+
+    function toggleColSort(col) {
+      if (sortKey === col) {
+        sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+      } else {
+        sortKey = col;
+        sortDir = (col === 'score' || col === 'id' || col === 'salary') ? 'desc' : 'asc';
+      }
+      const sel = document.getElementById('sortJobs');
+      const combined = `${sortKey}:${sortDir}`;
+      if ([...sel.options].some(o => o.value === combined)) {
+        sel.value = combined;
+      }
+      updateSortIndicators();
+      loadJobs();
+    }
+
+    function resetQueueFilters() {
+      document.getElementById('filterStatus').value = 'new';
+      document.getElementById('filterPlatform').value = '';
+      document.getElementById('filterWorkMode').value = '';
+      document.getElementById('filterLocation').value = '';
+      document.getElementById('sortJobs').value = 'score:desc';
+      sortKey = 'score';
+      sortDir = 'desc';
+      updateSortIndicators();
+      document.getElementById('filterHasSalary').checked = false;
+      document.getElementById('filterQuery').value = '';
+      currentPreset = 'all';
+      document.querySelectorAll('.preset-btn').forEach((el, idx) => el.classList.toggle('active', idx === 0));
+      loadJobs();
+    }
+
     async function loadJobs() {
       const status = document.getElementById('filterStatus').value;
       const platform = document.getElementById('filterPlatform').value;
@@ -1598,10 +1729,16 @@
       if (q) params.set('q', q);
 
       const data = await api('/api/jobs?' + params.toString());
+      const rawJobs = data.jobs || [];
+      updateLocationOptions(rawJobs);
+
       const body = document.getElementById('jobsBody');
       const modeFilter = document.getElementById('filterWorkMode').value;
+      const locFilter = document.getElementById('filterLocation').value;
       const salaryOnly = document.getElementById('filterHasSalary').checked;
-      const jobs = (data.jobs || []).filter(j => {
+      const sortBy = document.getElementById('sortJobs').value;
+
+      const jobs = rawJobs.filter(j => {
         if (!matchesPreset(j)) return false;
         if (modeFilter) {
           const mode = (j.work_mode || '').toLowerCase();
@@ -1609,9 +1746,29 @@
           if (modeFilter === 'remote' && mode !== 'remote' && !/remote|wfh/.test(locLow)) return false;
           if (modeFilter !== 'remote' && mode !== modeFilter) return false;
         }
+        if (locFilter && !(j.location || '').toLowerCase().includes(locFilter)) return false;
         if (salaryOnly && !(j.salary && j.salary.trim())) return false;
         return true;
       });
+
+      const dir = sortDir === 'asc' ? 1 : -1;
+      jobs.sort((a, b) => {
+        if (sortKey === 'salary') {
+          const sa = parseSalaryIdr(a.salary);
+          const sb = parseSalaryIdr(b.salary);
+          if (sa === 0 && sb === 0) return (b.score || 0) - (a.score || 0);
+          if (sa === 0) return 1;
+          if (sb === 0) return -1;
+          return (sa - sb) * dir || (b.score || 0) - (a.score || 0);
+        }
+        if (sortKey === 'score') return ((a.score || 0) - (b.score || 0)) * dir || (b.id || 0) - (a.id || 0);
+        if (sortKey === 'id') return ((a.id || 0) - (b.id || 0)) * dir;
+        if (sortKey === 'title' || sortKey === 'company' || sortKey === 'platform' || sortKey === 'status') {
+          return String(a[sortKey] || '').localeCompare(String(b[sortKey] || '')) * dir;
+        }
+        return (b.score || 0) - (a.score || 0);
+      });
+      updateSortIndicators();
       renderedJobs = jobs;
       const sc = document.getElementById('shownCount');
       if (sc) sc.textContent = `${jobs.length} shown`;
@@ -1619,7 +1776,7 @@
 
       if (!jobs.length) {
         body.innerHTML = `
-          <tr><td colspan="7">
+          <tr><td colspan="8">
             <div class="empty">
               <svg class="ico ico-lg" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
               <div class="empty-title">No matching jobs</div>
@@ -1651,8 +1808,9 @@
               <a class="job-title" href="${esc(j.url)}" target="_blank">${esc(j.title)}</a>
               <div class="job-meta">${esc(j.company)} · ${esc(j.location)}</div>
               ${noteMeta}
-              <div class="tags">${salMeta}${modeMeta}${renderMatchTags(j.match_reason)}${cvMeta}</div>
+              <div class="tags">${modeMeta}${renderMatchTags(j.match_reason)}${cvMeta}</div>
             </td>
+            <td>${j.salary ? `<span class="tag cv" style="white-space:nowrap;">${esc(j.salary)}</span>` : '<span style="color:var(--muted); font-size:12px;">—</span>'}</td>
             <td><span class="tag">${esc(j.platform)}</span></td>
             <td><span class="badge ${esc(j.status)}">${esc(j.status)}</span></td>
             <td>
@@ -1836,14 +1994,27 @@
       }
     }
 
+    function formatIdrDigits(val) {
+      const digits = String(val ?? '').replace(/\D/g, '');
+      if (!digits) return '';
+      return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    }
+
+    function formatSalaryInput(el) {
+      const digits = el.value.replace(/\D/g, '');
+      el.value = formatIdrDigits(digits);
+    }
+
     async function saveQuickProfile() {
       const splitList = (id) => document.getElementById(id).value.split(',').map(s => s.trim()).filter(Boolean);
+      const onlyDigits = (id) => document.getElementById(id).value.replace(/\D/g, '');
       const res = await api('/api/profile/quick', {
         method: 'POST',
         headers: {'Content-Type':'application/json'},
         body: JSON.stringify({
-          current_salary_idr: document.getElementById('qpCurrentSalary').value.trim(),
-          expected_salary_idr: document.getElementById('qpSalary').value.trim(),
+          current_salary_idr: onlyDigits('qpCurrentSalary'),
+          expected_salary_idr: onlyDigits('qpSalaryMin'),
+          expected_salary_max_idr: onlyDigits('qpSalaryMax'),
           notice_period_days: document.getElementById('qpNotice').value.trim(),
           years_of_experience: document.getElementById('qpExp').value.trim(),
           keywords: splitList('qpKeywords'),

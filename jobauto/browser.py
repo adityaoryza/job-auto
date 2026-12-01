@@ -1,8 +1,9 @@
-"""Browser lifecycle helper supporting bundled Chromium or external CDP (Windows Chrome / Brave)."""
+"""Browser lifecycle helper supporting bundled Chromium or external CDP (Windows native / WSL2)."""
 from __future__ import annotations
 
 import os
 import subprocess
+import sys
 import time
 import urllib.request
 from contextlib import contextmanager
@@ -12,24 +13,68 @@ from typing import TYPE_CHECKING, Iterator
 if TYPE_CHECKING:
     from playwright.sync_api import BrowserContext, Playwright
 
-CHROME_WSL_PATH = Path("/mnt/c/Program Files/Google/Chrome/Application/chrome.exe")
-BRAVE_WSL_PATH = Path("/mnt/c/Program Files/BraveSoftware/Brave-Browser/Application/brave.exe")
+IS_WINDOWS = sys.platform == "win32"
 
-# Distinct default ports so Chrome and Brave never collide
-BROWSER_CONFIG: dict[str, dict[str, object]] = {
-    "chrome": {
-        "exe": CHROME_WSL_PATH,
-        "profile": "chrome-job-auto",
-        "port": 9222,
-    },
-    "brave": {
-        "exe": BRAVE_WSL_PATH,
-        "profile": "brave-job-auto",
-        "port": 9223,
-    },
+BROWSER_DEFAULTS: dict[str, dict[str, object]] = {
+    "chrome": {"profile": "chrome-job-auto", "port": 9222},
+    "brave": {"profile": "brave-job-auto", "port": 9223},
 }
 
 DEFAULT_CDP_URL = "http://localhost:9222"
+
+
+def _candidate_executables(browser: str) -> list[Path]:
+    key = browser.lower().strip()
+    if IS_WINDOWS:
+        local_app = os.environ.get("LOCALAPPDATA", "")
+        if key == "chrome":
+            return [
+                Path(r"C:\Program Files\Google\Chrome\Application\chrome.exe"),
+                Path(r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe"),
+                Path(local_app) / r"Google\Chrome\Application\chrome.exe",
+            ]
+        return [
+            Path(r"C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe"),
+            Path(r"C:\Program Files (x86)\BraveSoftware\Brave-Browser\Application\brave.exe"),
+            Path(local_app) / r"BraveSoftware\Brave-Browser\Application\brave.exe",
+        ]
+
+    # WSL2 paths
+    if key == "chrome":
+        return [
+            Path("/mnt/c/Program Files/Google/Chrome/Application/chrome.exe"),
+            Path("/mnt/c/Program Files (x86)/Google/Chrome/Application/chrome.exe"),
+        ]
+    return [
+        Path("/mnt/c/Program Files/BraveSoftware/Brave-Browser/Application/brave.exe"),
+        Path("/mnt/c/Program Files (x86)/BraveSoftware/Brave-Browser/Application/brave.exe"),
+    ]
+
+
+def _find_browser_exe(browser: str) -> Path | None:
+    for path in _candidate_executables(browser):
+        if path.is_file():
+            return path
+    return None
+
+
+def _get_windows_user_dir(profile_name: str) -> str:
+    if IS_WINDOWS:
+        base = os.environ.get("USERPROFILE") or str(Path.home())
+        return str(Path(base) / profile_name)
+    win_user = "Public"
+    try:
+        out = subprocess.check_output(
+            ["cmd.exe", "/c", "echo", "%USERNAME%"],
+            stderr=subprocess.DEVNULL,
+            text=True,
+            timeout=5,
+        ).strip()
+        if out and "%" not in out:
+            win_user = out
+    except Exception:
+        pass
+    return f"C:\\Users\\{win_user}\\{profile_name}"
 
 
 def is_cdp_alive(cdp_url: str = DEFAULT_CDP_URL, timeout: float = 1.0) -> bool:
@@ -39,6 +84,10 @@ def is_cdp_alive(cdp_url: str = DEFAULT_CDP_URL, timeout: float = 1.0) -> bool:
             return resp.status == 200
     except Exception:
         return False
+
+
+def _ps_exe() -> str:
+    return "powershell" if IS_WINDOWS else "powershell.exe"
 
 
 def _stop_debug_profile(profile_name: str) -> bool:
@@ -53,7 +102,7 @@ def _stop_debug_profile(profile_name: str) -> bool:
     )
     try:
         subprocess.run(
-            ["powershell.exe", "-NoProfile", "-Command", ps],
+            [_ps_exe(), "-NoProfile", "-Command", ps],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             timeout=8,
@@ -75,7 +124,7 @@ def _is_debug_profile_running(profile_name: str) -> bool:
     )
     try:
         out = subprocess.check_output(
-            ["powershell.exe", "-NoProfile", "-Command", ps],
+            [_ps_exe(), "-NoProfile", "-Command", ps],
             stderr=subprocess.DEVNULL,
             text=True,
             timeout=6,
@@ -88,10 +137,9 @@ def _is_debug_profile_running(profile_name: str) -> bool:
 def detect_active_browser() -> tuple[str | None, str | None]:
     """Return (browser_name, cdp_url) for whichever debug browser is currently alive."""
     for name in ("chrome", "brave"):
-        cfg = BROWSER_CONFIG[name]
+        cfg = BROWSER_DEFAULTS[name]
         url = f"http://localhost:{cfg['port']}"
         if is_cdp_alive(url, timeout=0.5):
-            # If port 9222 is alive, check whether legacy brave-job-auto is holding it
             if name == "chrome" and _is_debug_profile_running("brave-job-auto") and not _is_debug_profile_running("chrome-job-auto"):
                 return "brave", url
             return name, url
@@ -112,21 +160,16 @@ def launch_windows_browser(
     port: int | None = None,
     profile_name: str | None = None,
 ) -> str:
-    """Launch Windows Chrome or Brave from WSL with remote debugging enabled.
-
-    Automatically frees port 9222 if a legacy brave-job-auto debug window was holding it.
-    """
+    """Launch Google Chrome or Brave (native Windows or WSL2) with remote debugging enabled."""
     key = browser.lower().strip()
-    if key not in BROWSER_CONFIG:
+    if key not in BROWSER_DEFAULTS:
         raise ValueError(f"Unsupported browser '{browser}'. Choose: chrome, brave")
 
-    cfg = BROWSER_CONFIG[key]
-    exe_path = Path(str(cfg["exe"]))
+    cfg = BROWSER_DEFAULTS[key]
     target_port = int(port if port is not None else cfg["port"])
     prof = profile_name or str(cfg["profile"])
     cdp_url = f"http://localhost:{target_port}"
 
-    # If launching Chrome on 9222 while legacy brave-job-auto is holding 9222, close only brave-job-auto
     if key == "chrome" and is_cdp_alive(cdp_url, timeout=0.8):
         if _is_debug_profile_running("brave-job-auto") and not _is_debug_profile_running(prof):
             print("Closing previous brave-job-auto debug window to switch to Chrome...")
@@ -140,39 +183,30 @@ def launch_windows_browser(
         print(f"{key.title()} CDP is already running at {cdp_url}")
         return cdp_url
 
-    if not exe_path.is_file():
+    exe_path = _find_browser_exe(key)
+    if not exe_path:
         raise FileNotFoundError(
-            f"{key.title()} executable not found at {exe_path}. "
-            f"Launch {key.title()} manually on Windows with --remote-debugging-port={target_port}."
+            f"{key.title()} tidak ditemukan di komputer ini. Pastikan Google Chrome sudah terinstall."
         )
 
-    win_user = "Public"
-    try:
-        out = subprocess.check_output(
-            ["cmd.exe", "/c", "echo", "%USERNAME%"],
-            stderr=subprocess.DEVNULL,
-            text=True,
-            timeout=5,
-        ).strip()
-        if out and "%" not in out:
-            win_user = out
-    except Exception:
-        pass
-
-    user_data_dir = f"C:\\Users\\{win_user}\\{prof}"
+    user_data_dir = _get_windows_user_dir(prof)
     cmd = [
         str(exe_path),
         f"--remote-debugging-port={target_port}",
         f"--user-data-dir={user_data_dir}",
     ]
-    subprocess.Popen(
-        cmd,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        start_new_session=True,
-    )
+    popen_kwargs: dict[str, object] = {
+        "stdout": subprocess.DEVNULL,
+        "stderr": subprocess.DEVNULL,
+    }
+    if IS_WINDOWS:
+        popen_kwargs["creationflags"] = 0x00000008 | 0x00000200  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+    else:
+        popen_kwargs["start_new_session"] = True
 
-    print(f"Launching Windows {key.title()} (profile: {user_data_dir})...")
+    subprocess.Popen(cmd, **popen_kwargs)
+
+    print(f"Launching {key.title()} (profile: {user_data_dir})...")
     for _ in range(24):
         time.sleep(0.5)
         if is_cdp_alive(cdp_url, timeout=1.0):
@@ -200,11 +234,7 @@ def open_context(
     storage_state: str | None = None,
     cdp_url: str | None = None,
 ) -> Iterator[tuple[BrowserContext, bool]]:
-    """Yield (context, is_external_cdp).
-
-    When connecting over CDP (Windows Chrome/Brave), reuses the existing browser profile
-    context and leaves the user's browser running when finished.
-    """
+    """Yield (context, is_external_cdp)."""
     target_cdp = resolve_cdp_url(cdp_url)
     if target_cdp:
         browser = playwright.chromium.connect_over_cdp(target_cdp)

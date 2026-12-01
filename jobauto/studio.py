@@ -67,6 +67,7 @@ class StudioState:
                     "notice_period_days": cfg.candidate.notice_period_days,
                     "current_salary_idr": cfg.candidate.current_salary_idr,
                     "expected_salary_idr": cfg.candidate.expected_salary_idr,
+                    "expected_salary_max_idr": cfg.candidate.expected_salary_max_idr,
                     "cover_note": cfg.candidate.cover_note,
                     "keywords": cfg.search.keywords,
                     "locations": cfg.search.locations,
@@ -670,9 +671,11 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                     srch = cfg_raw.setdefault("search", {})
                     flt = cfg_raw.setdefault("filters", {})
                     if "current_salary_idr" in body:
-                        cand["current_salary_idr"] = str(body["current_salary_idr"]).strip()
+                        cand["current_salary_idr"] = re.sub(r"\D", "", str(body["current_salary_idr"]))
                     if "expected_salary_idr" in body:
-                        cand["expected_salary_idr"] = str(body["expected_salary_idr"]).strip()
+                        cand["expected_salary_idr"] = re.sub(r"\D", "", str(body["expected_salary_idr"]))
+                    if "expected_salary_max_idr" in body:
+                        cand["expected_salary_max_idr"] = re.sub(r"\D", "", str(body["expected_salary_max_idr"]))
                     if "notice_period_days" in body:
                         cand["notice_period_days"] = str(body["notice_period_days"]).strip()
                     if "years_of_experience" in body:
