@@ -159,8 +159,8 @@
       border-right: 1px solid var(--border);
       display: flex;
       flex-direction: column;
-      padding: 16px 12px;
-      gap: 20px;
+      padding: 14px 12px;
+      gap: 14px;
       position: sticky;
       top: 0;
       height: 100vh;
@@ -411,11 +411,12 @@
 
     .container {
       width: 100%;
-      max-width: 1180px;
-      padding: 24px 24px 48px;
+      max-width: 1680px;
+      margin: 0 auto;
+      padding: 20px 24px 40px;
       display: flex;
       flex-direction: column;
-      gap: 20px;
+      gap: 16px;
     }
 
     /* BUTTONS */
@@ -468,6 +469,7 @@
     .btn.xs { height: 26px; padding: 0 8px; font-size: 12px; }
     .btn.icon-only { width: 32px; padding: 0; }
     .btn.xs.icon-only { width: 26px; padding: 0; }
+    .btn.menu-toggle { display: none; }
 
     /* CARDS / PANELS */
     .card {
@@ -659,7 +661,9 @@
     .select {
       appearance: none;
       -webkit-appearance: none;
-      padding-right: 28px;
+      padding-right: 26px;
+      max-width: 168px;
+      text-overflow: ellipsis;
       cursor: pointer;
       background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2371717a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 8 4 4 4-4'/%3E%3C/svg%3E");
       background-repeat: no-repeat;
@@ -668,7 +672,7 @@
     }
     .input:hover, .select:hover { border-color: var(--muted); }
     .input:focus, .select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--ring); }
-    .search-wrap { position: relative; flex: 1; min-width: 200px; }
+    .search-wrap { position: relative; flex: 1; min-width: 170px; }
     .search-wrap svg.ico { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
     .search-wrap .input { width: 100%; padding-left: 32px; }
 
@@ -676,7 +680,7 @@
     table { width: 100%; border-collapse: collapse; }
     th {
       text-align: left;
-      padding: 9px 14px;
+      padding: 9px 12px;
       font-size: 11px;
       font-weight: 600;
       text-transform: uppercase;
@@ -690,7 +694,7 @@
     th.sortable:hover { color: var(--ink); }
     th.sortable .sort-ind { margin-left: 4px; font-size: 10px; color: var(--accent); }
     td {
-      padding: 11px 14px;
+      padding: 10px 12px;
       border-bottom: 1px solid var(--border);
       vertical-align: middle;
     }
@@ -900,7 +904,7 @@
         box-shadow: var(--shadow-md);
       }
       aside.sidebar.open { transform: translateX(0); }
-      .menu-toggle { display: inline-flex; }
+      .btn.menu-toggle { display: inline-flex; }
       .grid-2 { grid-template-columns: 1fr; }
       .topbar { padding: 0 14px; }
       .container { padding: 16px 14px 40px; }
@@ -1282,14 +1286,14 @@
               <table>
                 <thead>
                   <tr>
-                    <th style="width:36px;"><input type="checkbox" id="selectAllJobs" onchange="toggleSelectAllJobs(this.checked)" aria-label="Select all" /></th>
-                    <th class="hide-sm sortable" style="width:58px;" onclick="toggleColSort('id')">ID<span class="sort-ind" id="sort-id"></span></th>
-                    <th class="hide-sm sortable" style="width:96px;" onclick="toggleColSort('score')">Score<span class="sort-ind" id="sort-score"></span></th>
+                    <th style="width:32px;"><input type="checkbox" id="selectAllJobs" onchange="toggleSelectAllJobs(this.checked)" aria-label="Select all" /></th>
+                    <th class="hide-sm sortable" style="width:52px;" onclick="toggleColSort('id')">ID<span class="sort-ind" id="sort-id"></span></th>
+                    <th class="hide-sm sortable" style="width:84px;" onclick="toggleColSort('score')">Score<span class="sort-ind" id="sort-score"></span></th>
                     <th class="sortable" onclick="toggleColSort('title')">Role &amp; Match<span class="sort-ind" id="sort-title"></span></th>
-                    <th class="sortable" style="width:155px;" onclick="toggleColSort('salary')">Salary<span class="sort-ind" id="sort-salary"></span></th>
-                    <th class="sortable" style="width:88px;" onclick="toggleColSort('platform')">Source<span class="sort-ind" id="sort-platform"></span></th>
-                    <th class="sortable" style="width:98px;" onclick="toggleColSort('status')">Status<span class="sort-ind" id="sort-status"></span></th>
-                    <th style="width:210px; text-align:right;">Actions</th>
+                    <th class="sortable" style="width:140px;" onclick="toggleColSort('salary')">Salary<span class="sort-ind" id="sort-salary"></span></th>
+                    <th class="sortable" style="width:82px;" onclick="toggleColSort('platform')">Source<span class="sort-ind" id="sort-platform"></span></th>
+                    <th class="sortable" style="width:88px;" onclick="toggleColSort('status')">Status<span class="sort-ind" id="sort-status"></span></th>
+                    <th style="width:206px; text-align:right;">Actions</th>
                   </tr>
                 </thead>
                 <tbody id="jobsBody">
