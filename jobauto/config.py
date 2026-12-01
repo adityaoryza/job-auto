@@ -3,16 +3,32 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-ROOT_DIR = Path(__file__).resolve().parent.parent
+IS_FROZEN = bool(getattr(sys, "frozen", False))
+BUNDLE_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
+ROOT_DIR = Path(sys.executable).resolve().parent if IS_FROZEN else Path(__file__).resolve().parent.parent
+
 AUTH_DIR = ROOT_DIR / ".auth"
 DATA_DIR = ROOT_DIR / "data"
 EVIDENCE_DIR = ROOT_DIR / "evidence"
 DEFAULT_PROFILE_PATH = ROOT_DIR / "profile.json"
+EXAMPLE_PROFILE_PATH = BUNDLE_DIR / "profile.example.json"
 DEFAULT_DB_PATH = DATA_DIR / "jobs.db"
+
+
+def ensure_default_profile(target: Path | None = None) -> Path:
+    """Create profile.json from profile.example.json on first launch if missing."""
+    dest = target or DEFAULT_PROFILE_PATH
+    if not dest.is_file() and EXAMPLE_PROFILE_PATH.is_file():
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(EXAMPLE_PROFILE_PATH, dest)
+    (ROOT_DIR / "resumes").mkdir(parents=True, exist_ok=True)
+    return dest
 
 
 @dataclass

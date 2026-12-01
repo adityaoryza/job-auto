@@ -1,0 +1,64 @@
+name: Build Windows Desktop App
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies and PyInstaller
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+
+      - name: Run unit tests on Windows
+        run: |
+          python job_auto.py --selftest
+          python -m unittest discover -s tests -v
+
+      - name: Build JobAutoStudio.exe with PyInstaller
+        run: |
+          pyinstaller --noconfirm --onedir --windowed `
+            --name JobAutoStudio `
+            --collect-all playwright `
+            --add-data "jobauto/studio_ui.html;jobauto" `
+            --add-data "profile.example.json;." `
+            job_auto.py
+          Copy-Item "PANDUAN-WINDOWS.txt" "dist/JobAutoStudio/PANDUAN-WINDOWS.txt"
+
+      - name: Smoke test built EXE
+        run: |
+          $p = Start-Process -FilePath "dist/JobAutoStudio/JobAutoStudio.exe" -ArgumentList "--selftest" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "EXE selftest failed with exit code $($p.ExitCode)" }
+
+      - name: Package ZIP archive
+        run: |
+          Compress-Archive -Path "dist/JobAutoStudio" -DestinationPath "JobAutoStudio-Windows-x64.zip" -Force
+
+      - name: Upload Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: JobAutoStudio-Windows-x64
+          path: JobAutoStudio-Windows-x64.zip
+
+      - name: Publish GitHub Release (on tag)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${{ github.ref_name }}" "JobAutoStudio-Windows-x64.zip" `
+            --title "Job-Auto Studio ${{ github.ref_name }}" `
+            --notes "Standalone Windows 10/11 Desktop App (no Python installation required). Download **JobAutoStudio-Windows-x64.zip**, extract, and double-click **JobAutoStudio.exe**."

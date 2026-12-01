@@ -12,17 +12,24 @@ Examples:
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 import tempfile
 from pathlib import Path
 
+# In PyInstaller --windowed (.exe without console), stdout/stderr are None on Windows
+if sys.stdout is None:
+    sys.stdout = open(os.devnull, "w", encoding="utf-8")
+if sys.stderr is None:
+    sys.stderr = open(os.devnull, "w", encoding="utf-8")
+
 from jobauto.browser import launch_windows_brave, launch_windows_chrome
-from jobauto.config import DATA_DIR, DEFAULT_PROFILE_PATH, AppConfig, FilterConfig, load_config
+from jobauto.config import DATA_DIR, DEFAULT_PROFILE_PATH, EXAMPLE_PROFILE_PATH, IS_FROZEN, AppConfig, FilterConfig, load_config
 from jobauto.platforms import ADAPTERS, get_adapter
 from jobauto.runner import run_apply, run_search
 from jobauto.scoring import evaluate_job
 from jobauto.session import has_session, interactive_login
-from jobauto.studio import run_studio
+from jobauto.studio import run_desktop_app, run_studio
 from jobauto.tracker import VALID_STATUSES, JobTracker
 
 
@@ -105,10 +112,21 @@ def run_selftest() -> None:
         assert csv_out.is_file() and "Acme" in csv_out.read_text(encoding="utf-8")
 
     # 4. Example config parses cleanly
-    example_cfg = load_config(Path(__file__).resolve().parent / "profile.example.json")
+    example_cfg = load_config(EXAMPLE_PROFILE_PATH)
     assert isinstance(example_cfg, AppConfig) and example_cfg.search.keywords
 
     print("selftest OK (adapters, scoring, tracker, config)")
+
+
+def _cmd_desktop(args: argparse.Namespace) -> int:
+    run_desktop_app(
+        host=args.host,
+        port=args.port,
+        config_path=args.config,
+        db_path=args.db,
+        cdp_url=args.cdp,
+    )
+    return 0
 
 
 def _cmd_studio(args: argparse.Namespace) -> int:
@@ -227,6 +245,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub = parser.add_subparsers(dest="command")
 
+    p_desktop = sub.add_parser("desktop", help="Launch Job-Auto Studio as a standalone desktop app window.")
+    p_desktop.add_argument("--host", default="127.0.0.1", help="Bind host (default: 127.0.0.1)")
+    p_desktop.add_argument("--port", type=int, default=8765, help="Port (default: 8765)")
+    p_desktop.set_defaults(func=_cmd_desktop)
+
     p_studio = sub.add_parser("studio", help="Start the local Job-Auto Studio web UI.")
     p_studio.add_argument("--host", default="127.0.0.1", help="Bind host (default: 127.0.0.1)")
     p_studio.add_argument("--port", type=int, default=8765, help="Port (default: 8765)")
@@ -283,8 +306,13 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    raw_argv = sys.argv[1:] if argv is None else argv
+    # When double-clicked as a packaged Windows .exe (no CLI args), open Desktop App directly
+    if IS_FROZEN and not raw_argv:
+        run_desktop_app()
+        return 0
     parser = build_parser()
-    args = parser.parse_args(argv)
+    args = parser.parse_args(raw_argv)
     if args.selftest:
         run_selftest()
         return 0

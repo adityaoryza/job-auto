@@ -5,9 +5,14 @@ import base64
 import datetime
 import io
 import json
+import os
 import re
+import subprocess
+import sys
 import threading
 import time
+import urllib.request
+import webbrowser
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -15,14 +20,16 @@ from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 from .browser import DEFAULT_CDP_URL, detect_active_browser, is_cdp_alive, launch_windows_browser, open_context, resolve_cdp_url
-from .config import DATA_DIR, DEFAULT_DB_PATH, DEFAULT_PROFILE_PATH, EVIDENCE_DIR, ROOT_DIR, load_config
+from .config import BUNDLE_DIR, DATA_DIR, DEFAULT_DB_PATH, DEFAULT_PROFILE_PATH, EVIDENCE_DIR, ROOT_DIR, ensure_default_profile, load_config
 from .platforms import ADAPTERS, get_adapter
 from .platforms.base import prefill_common_fields, scan_jd_highlights
 from .scoring import evaluate_job, extract_salary, extract_work_mode
 from .session import auth_path
 from .tracker import VALID_STATUSES, JobTracker
 
-UI_HTML_PATH = Path(__file__).resolve().parent / "studio_ui.html"
+UI_HTML_PATH = BUNDLE_DIR / "jobauto" / "studio_ui.html"
+if not UI_HTML_PATH.is_file():
+    UI_HTML_PATH = Path(__file__).resolve().parent / "studio_ui.html"
 
 
 class StudioState:
@@ -918,6 +925,8 @@ def run_studio(
     db_path: Path | str | None = None,
     cdp_url: str | None = None,
 ) -> None:
+    if Path(config_path).resolve() == DEFAULT_PROFILE_PATH.resolve():
+        ensure_default_profile(DEFAULT_PROFILE_PATH)
     state = StudioState(config_path=config_path, db_path=db_path, cdp_url=cdp_url)
     state.start_autowatch_daemon()
     state.log("info", f"Job-Auto Studio aktif di http://{host}:{port}")
@@ -930,3 +939,99 @@ def run_studio(
         print("\nStudio stopped.")
     finally:
         server.server_close()
+
+
+def _find_app_shell_exe() -> Path | None:
+    if sys.platform == "win32":
+        local_app = os.environ.get("LOCALAPPDATA", "")
+        candidates = [
+            Path(r"C:\Program Files\Google\Chrome\Application\chrome.exe"),
+            Path(r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe"),
+            Path(local_app) / r"Google\Chrome\Application\chrome.exe",
+            Path(r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"),
+            Path(r"C:\Program Files\Microsoft\Edge\Application\msedge.exe"),
+        ]
+    else:
+        candidates = [
+            Path("/mnt/c/Program Files/Google/Chrome/Application/chrome.exe"),
+            Path("/mnt/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"),
+        ]
+    for p in candidates:
+        if p.is_file():
+            return p
+    return None
+
+
+def _is_studio_already_running(url: str) -> bool:
+    try:
+        with urllib.request.urlopen(url + "/api/status", timeout=0.8) as resp:
+            return resp.status == 200
+    except Exception:
+        return False
+
+
+def run_desktop_app(
+    *,
+    host: str = "127.0.0.1",
+    port: int = 8765,
+    config_path: Path | str = DEFAULT_PROFILE_PATH,
+    db_path: Path | str | None = None,
+    cdp_url: str | None = None,
+) -> None:
+    """Launch Studio as a standalone frameless desktop app window (Chrome/Edge --app mode)."""
+    if Path(config_path).resolve() == DEFAULT_PROFILE_PATH.resolve():
+        ensure_default_profile(DEFAULT_PROFILE_PATH)
+
+    app_url = f"http://{host}:{port}"
+    server: ThreadingHTTPServer | None = None
+
+    if not _is_studio_already_running(app_url):
+        state = StudioState(config_path=config_path, db_path=db_path, cdp_url=cdp_url)
+        state.start_autowatch_daemon()
+        state.log("info", f"Job-Auto Desktop aktif di {app_url}")
+        server = ThreadingHTTPServer((host, port), make_handler(state))
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+
+    shell_exe = _find_app_shell_exe()
+    if shell_exe:
+        if sys.platform == "win32":
+            shell_dir = str(Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "JobAutoStudioWindow")
+        else:
+            win_user = "Public"
+            try:
+                out = subprocess.check_output(["cmd.exe", "/c", "echo", "%USERNAME%"], stderr=subprocess.DEVNULL, text=True, timeout=4).strip()
+                if out and "%" not in out:
+                    win_user = out
+            except Exception:
+                pass
+            shell_dir = f"C:\\Users\\{win_user}\\AppData\\Local\\JobAutoStudioWindow"
+
+        proc = subprocess.Popen(
+            [
+                str(shell_exe),
+                f"--app={app_url}",
+                f"--user-data-dir={shell_dir}",
+                "--window-size=1320,860",
+                "--no-first-run",
+                "--no-default-browser-check",
+            ],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        try:
+            proc.wait()
+        except KeyboardInterrupt:
+            pass
+        finally:
+            if server is not None:
+                server.shutdown()
+                server.server_close()
+    else:
+        webbrowser.open(app_url)
+        if server is not None:
+            try:
+                while True:
+                    time.sleep(1)
+            except KeyboardInterrupt:
+                server.shutdown()
+                server.server_close()
