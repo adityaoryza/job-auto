@@ -356,8 +356,14 @@ def _wait_for_dom_change(
     return False
 
 
+_DISABLED_CLASS_RE = re.compile(
+    r"(?:^|\s)(?:disabled|is-disabled|artdeco-button--disabled|btn-disabled|pagination-disabled)(?:\s|$)",
+    re.I,
+)
+
+
 def _is_locator_clickable(loc: Any) -> bool:
-    """Return True if locator is visible, enabled, and not aria-disabled."""
+    """Return True if locator is visible, enabled, and not disabled (safe with Tailwind `disabled:*` classes)."""
     try:
         if loc.count() <= 0 or not loc.is_visible():
             return False
@@ -366,28 +372,43 @@ def _is_locator_clickable(loc: Any) -> bool:
         aria_dis = (loc.get_attribute("aria-disabled") or "").strip().lower()
         if aria_dis == "true":
             return False
-        cls = (loc.get_attribute("class") or "").lower()
-        if "disabled" in cls and "not-disabled" not in cls:
+        cls = (loc.get_attribute("class") or "").strip()
+        if cls and _DISABLED_CLASS_RE.search(cls):
             return False
         return True
     except Exception:
         return False
 
 
-def _click_first_clickable(page: Any, selectors: tuple[str, ...]) -> bool:
-    """Click the first visible, enabled element matching any selector in order."""
+def _click_locator_reliable(cand: Any) -> bool:
+    """Click a locator reliably even in minimized background Chrome (falls back to DOM el.click())."""
+    try:
+        cand.scroll_into_view_if_needed(timeout=2000)
+    except Exception:
+        pass
+    try:
+        cand.click(timeout=3500)
+        return True
+    except Exception:
+        try:
+            cand.evaluate("el => el.click()")
+            return True
+        except Exception:
+            return False
+
+
+def _click_first_clickable(page: Any, selectors: tuple[str, ...], *, prefer_last: bool = False) -> bool:
+    """Click a visible, enabled element matching any selector in order."""
     for sel in selectors:
         try:
             loc = page.locator(sel)
-            cnt = min(loc.count(), 6)
-            for idx in range(cnt):
+            cnt = min(loc.count(), 8)
+            if cnt <= 0:
+                continue
+            indices = range(cnt - 1, -1, -1) if prefer_last else range(cnt)
+            for idx in indices:
                 cand = loc.nth(idx)
-                if _is_locator_clickable(cand):
-                    try:
-                        cand.scroll_into_view_if_needed(timeout=2000)
-                    except Exception:
-                        pass
-                    cand.click(timeout=3500)
+                if _is_locator_clickable(cand) and _click_locator_reliable(cand):
                     return True
         except Exception:
             continue
@@ -513,15 +534,13 @@ def _parse_linkedin_items(
 
 
 def _advance_linkedin_page(page: Any, next_page_num: int, prev_sig: tuple[Any, ...]) -> bool:
-    """Advance LinkedIn /jobs-tracker/ or /my-items/ via Load More, Next, or numbered page button."""
+    """Advance LinkedIn /jobs-tracker/ or /my-items/ via Next pagination, numbered page, or Load More."""
+    # Prefer pagination Next button (prefer_last=True avoids header/carousel Next buttons above the job list)
     clicked = _click_first_clickable(
         page,
         (
-            "button:has-text('Show more results')",
-            "button:has-text('Show more')",
-            "button:has-text('Load more')",
-            "button:has-text('Lihat lainnya')",
-            "button:has-text('Muat lebih banyak')",
+            "button.artdeco-pagination__button--next",
+            "button[aria-label*='View next page' i]",
             "button[aria-label*='Next' i]",
             "a[aria-label*='Next' i]",
             "button[aria-label*='Berikutnya' i]",
@@ -530,6 +549,7 @@ def _advance_linkedin_page(page: Any, next_page_num: int, prev_sig: tuple[Any, .
             "button:has-text('Berikutnya')",
             "a:has-text('Berikutnya')",
         ),
+        prefer_last=True,
     )
     if not clicked:
         try:
@@ -538,11 +558,21 @@ def _advance_linkedin_page(page: Any, next_page_num: int, prev_sig: tuple[Any, .
                 has_text=re.compile(rf"^{next_page_num}$"),
             ).first
             if _is_locator_clickable(num_btn):
-                num_btn.scroll_into_view_if_needed(timeout=2000)
-                num_btn.click(timeout=3500)
-                clicked = True
+                clicked = _click_locator_reliable(num_btn)
         except Exception:
             clicked = False
+    if not clicked:
+        clicked = _click_first_clickable(
+            page,
+            (
+                "main button:has-text('Show more results')",
+                "main button:has-text('Show more')",
+                "main button:has-text('Load more')",
+                "main button:has-text('Lihat lainnya')",
+                "main button:has-text('Muat lebih banyak')",
+            ),
+            prefer_last=True,
+        )
 
     if not clicked:
         return False
@@ -575,27 +605,34 @@ def _scrape_linkedin(
     )
     records: list[SyncedApplication] = []
     seen_ids: set[str] = set()
+    tab_stats: list[str] = []
 
     for tab_label, tab_regex, forced_st, default_lbl, max_pages in stages:
         if _is_stopped(stop_event):
             break
-        # Click the pill (<label>, <button>, <a>, or [role="tab"]) for this stage, skipping empty "· 0" pills
+        # Click the stage pill: prefer <label> (verified LinkedIn /jobs-tracker/ DOM), fallback to main tabs
         try:
-            pill = page.locator("label, button, a, [role='tab']", has_text=re.compile(tab_regex, re.I)).first
+            pill = page.locator("label", has_text=re.compile(tab_regex, re.I)).first
+            if pill.count() == 0 or not pill.is_visible():
+                pill = page.locator("main button, main a, [role='tab']", has_text=re.compile(tab_regex, re.I)).first
             if pill.count() == 0 or not pill.is_visible():
                 continue
             pill_txt = (pill.inner_text() or "").strip()
             if re.search(r"[·•\s]0$", pill_txt):
                 continue
-            pill.click(timeout=4000)
-            page.wait_for_timeout(2400)
+            if not _click_locator_reliable(pill):
+                continue
+            page.wait_for_timeout(2600)
         except Exception:
             continue
 
         stagnant_pages = 0
+        pages_visited = 0
+        tab_before = len(records)
         for p_idx in range(max_pages):
             if _is_stopped(stop_event):
                 break
+            pages_visited = p_idx + 1
             _scroll_all_containers_to_bottom(page)
             page.wait_for_timeout(700)
 
@@ -605,7 +642,7 @@ def _scrape_linkedin(
 
             added = _parse_linkedin_items(items, seen_ids=seen_ids, forced_st=forced_st, default_lbl=default_lbl)
             records.extend(added)
-            _report_progress(progress_cb, f"{tab_label} p.{p_idx + 1} · {len(records)} found")
+            _report_progress(progress_cb, f"{tab_label} p.{pages_visited} · {len(records)} found")
 
             if not added and p_idx > 0:
                 stagnant_pages += 1
@@ -617,6 +654,10 @@ def _scrape_linkedin(
             if p_idx + 1 < max_pages:
                 if not _advance_linkedin_page(page, p_idx + 2, page_sig):
                     break
+
+        tab_added = len(records) - tab_before
+        if pages_visited:
+            tab_stats.append(f"{tab_label}:{tab_added}/{pages_visited}p")
 
     # Fallback: if /jobs-tracker/ yielded 0 (e.g. account still on classic /my-items/ UI), try classic Applied Jobs
     if not records and not _is_stopped(stop_event):
@@ -647,7 +688,8 @@ def _scrape_linkedin(
         except Exception:
             pass
 
-    return records, f"linkedin: {len(records)} lamaran dicek"
+    detail_suffix = f" ({', '.join(tab_stats)})" if tab_stats else ""
+    return records, f"linkedin: {len(records)} lamaran dicek{detail_suffix}"
 
 
 def _scrape_jobstreet(
@@ -773,6 +815,7 @@ def _scrape_jobstreet(
                 "a:has-text('Selanjutnya')",
                 "button:has-text('Selanjutnya')",
             ),
+            prefer_last=True,
         )
         if not clicked:
             break
@@ -883,9 +926,7 @@ def _scrape_glints(
         try:
             btn = page.locator("button[class*='Paginate'], nav button, [class*='Pagination'] button", has_text=re.compile(rf"^{next_str}$")).first
             if _is_locator_clickable(btn):
-                btn.scroll_into_view_if_needed(timeout=2000)
-                btn.click(timeout=3000)
-                clicked = True
+                clicked = _click_locator_reliable(btn)
         except Exception:
             clicked = False
 
@@ -1339,7 +1380,10 @@ def scrape_gmail_hr_updates(
         "OR+undangan)+newer_than:120d"
     )
     page.goto(search_url, wait_until="domcontentloaded", timeout=25000)
-    page.wait_for_timeout(4200)
+    try:
+        page.wait_for_selector("tr.zA", timeout=9000)
+    except Exception:
+        page.wait_for_timeout(3500)
 
     cur_url = (page.url or "").lower()
     if "accounts.google.com" in cur_url or "mail.google.com" not in cur_url:

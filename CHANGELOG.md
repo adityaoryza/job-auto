@@ -4,6 +4,11 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.8.4] - 2026-12-01
+
+### Fixed
+- **Pagination Stopped at Page 1 on LinkedIn, JobStreet, and Glints**: Fixed `_is_locator_clickable()` falsely treating enabled buttons with Tailwind utility classes (e.g. `disabled:opacity-50`) as disabled, which stopped LinkedIn at 10, JobStreet at 25, and Glints at 25. Also prioritized bottom pagination `Next` buttons (`prefer_last=True`) over header/sidebar buttons, added JS `el.click()` fallback for minimized background Chrome, added per-tab page counts in LinkedIn sync logs, and added `wait_for_selector("tr.zA")` for Gmail HR Inbox.
+
 ## [1.8.3] - 2026-12-01
 
 ### Added

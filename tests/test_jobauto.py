@@ -637,15 +637,24 @@ class TestTrackerAndStudioApi(unittest.TestCase):
 
     def test_linkedin_full_pagination_over_200_and_progress(self) -> None:
         import threading
-        from jobauto.sync_status import _scrape_linkedin
+        from jobauto.sync_status import _is_locator_clickable, _scrape_linkedin
 
         class _FakeLocator:
-            def __init__(self, visible: bool, text: str = "", on_click=None, enabled: bool = True, aria_disabled: str = "") -> None:
+            def __init__(
+                self,
+                visible: bool,
+                text: str = "",
+                on_click=None,
+                enabled: bool = True,
+                aria_disabled: str = "",
+                cls: str = "btn px-3 disabled:opacity-50 disabled:pointer-events-none",
+            ) -> None:
                 self._visible = visible
                 self._text = text
                 self._on_click = on_click
                 self._enabled = enabled
                 self._aria_disabled = aria_disabled
+                self._cls = cls
 
             @property
             def first(self):
@@ -666,6 +675,8 @@ class TestTrackerAndStudioApi(unittest.TestCase):
             def get_attribute(self, name: str) -> str:
                 if name == "aria-disabled":
                     return self._aria_disabled
+                if name == "class":
+                    return self._cls
                 return ""
 
             def inner_text(self) -> str:
@@ -677,6 +688,11 @@ class TestTrackerAndStudioApi(unittest.TestCase):
             def click(self, timeout: int = 3500) -> None:
                 if self._on_click:
                     self._on_click()
+
+        # Tailwind `disabled:*` utility classes on an enabled button must still be clickable
+        self.assertTrue(_is_locator_clickable(_FakeLocator(True, "Next", cls="rounded disabled:opacity-40")))
+        self.assertFalse(_is_locator_clickable(_FakeLocator(True, "Next", cls="artdeco-button artdeco-button--disabled")))
+        self.assertFalse(_is_locator_clickable(_FakeLocator(True, "Next", aria_disabled="true")))
 
         class _FakeLinkedInPage:
             def __init__(self, total_pages: int = 25, per_page: int = 10) -> None:
