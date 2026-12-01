@@ -1,0 +1,106 @@
+{
+  "candidate": {
+    "full_name": "Your Full Name",
+    "first_name": "Your",
+    "last_name": "Name",
+    "email": "you@example.com",
+    "phone": "+6281234567890",
+    "city": "Jakarta",
+    "country": "Indonesia",
+    "linkedin_url": "https://www.linkedin.com/in/your-handle",
+    "portfolio_url": "https://github.com/your-handle",
+    "resume_path": "/path/to/job-auto/resumes/cv-backend.pdf",
+    "resume_by_keyword": {
+      "odoo": "/path/to/job-auto/resumes/cv-odoo.pdf",
+      "erp": "/path/to/job-auto/resumes/cv-odoo.pdf"
+    },
+    "years_of_experience": "3",
+    "expected_salary_idr": "15000000",
+    "notice_period_days": "30",
+    "work_authorization": "Yes",
+    "cover_note": "Hi team, I am a Backend Software Engineer with experience in Python, Node.js, and PostgreSQL. I have attached my resume for your review.",
+    "cover_note_by_keyword": {
+      "odoo": "Hi team, I am an Odoo ERP Developer with production experience across Odoo modules, OWL, and PostgreSQL. I have attached my Odoo resume for your review."
+    }
+  },
+  "search": {
+    "keywords": [
+      "Odoo Developer",
+      "Python Developer",
+      "Backend Engineer",
+      "Software Engineer"
+    ],
+    "locations": [
+      "Indonesia",
+      "Remote",
+      "Singapore"
+    ],
+    "remote_only": false,
+    "easy_apply_only": true,
+    "early_applicant_only": false,
+    "posted_within_minutes": 1440,
+    "max_results_per_query": 20,
+    "platforms": [
+      "linkedin",
+      "jobstreet",
+      "glints",
+      "kalibrr",
+      "indeed"
+    ]
+  },
+  "filters": {
+    "must_include_any": [
+      "odoo",
+      "erp",
+      "python",
+      "postgresql",
+      "backend",
+      "fullstack",
+      "node",
+      "docker",
+      "software engineer",
+      "developer"
+    ],
+    "keyword_weights": {
+      "odoo": 5,
+      "python": 3,
+      "erp": 3,
+      "postgresql": 2,
+      "backend": 2,
+      "fullstack": 2,
+      "node": 2,
+      "docker": 2,
+      "software engineer": 1,
+      "developer": 1
+    },
+    "exclude_title_keywords": [
+      "intern",
+      "internship",
+      "qa",
+      "director",
+      "vp",
+      "principal",
+      "manager"
+    ],
+    "exclude_companies": [],
+    "allowed_locations": [
+      "indonesia",
+      "jakarta",
+      "yogyakarta",
+      "bandung",
+      "surabaya",
+      "bali",
+      "remote",
+      "wfh",
+      "singapore"
+    ],
+    "min_score": 2
+  },
+  "screening_answers": {
+    "years of experience": "3",
+    "python": "3",
+    "notice period": "30",
+    "english": "Professional",
+    "relocate": "Yes"
+  }
+}

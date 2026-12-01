@@ -1,0 +1,297 @@
+"""SQLite job tracker with deduplication and CSV export."""
+from __future__ import annotations
+
+import csv
+import datetime
+import sqlite3
+from dataclasses import dataclass
+from pathlib import Path
+from urllib.parse import urlparse, urlunparse
+
+from .config import DEFAULT_DB_PATH
+
+VALID_STATUSES = ("new", "shortlisted", "applied", "interview", "offer", "rejected", "skipped", "failed")
+
+
+@dataclass
+class TrackedJob:
+    id: int
+    platform: str
+    external_id: str
+    title: str
+    company: str
+    location: str
+    url: str
+    easy_apply: bool
+    score: int
+    match_reason: str
+    status: str
+    notes: str
+    discovered_at: str
+    updated_at: str
+    cv_used: str = ""
+    applied_at: str = ""
+
+
+def normalize_url(url: str) -> str:
+    parsed = urlparse(url.strip())
+    clean = parsed._replace(fragment="")
+    return urlunparse(clean).rstrip("/")
+
+
+def _utc_now() -> str:
+    return datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).isoformat()
+
+
+class JobTracker:
+    def __init__(self, db_path: Path | str | None = None) -> None:
+        self.db_path = Path(db_path) if db_path else DEFAULT_DB_PATH
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self._init_schema()
+
+    def _connect(self) -> sqlite3.Connection:
+        conn = sqlite3.connect(self.db_path)
+        conn.row_factory = sqlite3.Row
+        return conn
+
+    def _init_schema(self) -> None:
+        with self._connect() as conn:
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS jobs (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    platform TEXT NOT NULL,
+                    external_id TEXT NOT NULL,
+                    title TEXT NOT NULL,
+                    company TEXT NOT NULL,
+                    location TEXT NOT NULL,
+                    url TEXT NOT NULL UNIQUE,
+                    easy_apply INTEGER NOT NULL DEFAULT 0,
+                    score INTEGER NOT NULL DEFAULT 0,
+                    match_reason TEXT NOT NULL DEFAULT '',
+                    status TEXT NOT NULL DEFAULT 'new',
+                    notes TEXT NOT NULL DEFAULT '',
+                    discovered_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    cv_used TEXT NOT NULL DEFAULT '',
+                    applied_at TEXT NOT NULL DEFAULT '',
+                    UNIQUE(platform, external_id)
+                )
+                """
+            )
+            # Safe additive migration for existing databases
+            existing_cols = {row["name"] for row in conn.execute("PRAGMA table_info(jobs)")}
+            if "cv_used" not in existing_cols:
+                conn.execute("ALTER TABLE jobs ADD COLUMN cv_used TEXT NOT NULL DEFAULT ''")
+            if "applied_at" not in existing_cols:
+                conn.execute("ALTER TABLE jobs ADD COLUMN applied_at TEXT NOT NULL DEFAULT ''")
+
+    def upsert_job(
+        self,
+        *,
+        platform: str,
+        external_id: str,
+        title: str,
+        company: str,
+        location: str,
+        url: str,
+        easy_apply: bool = False,
+        score: int = 0,
+        match_reason: str = "",
+    ) -> tuple[bool, int]:
+        """Insert a job if not seen before. Returns (is_new, job_id)."""
+        norm_url = normalize_url(url)
+        ext_id = external_id.strip() or norm_url
+        now = _utc_now()
+        with self._connect() as conn:
+            existing = conn.execute(
+                "SELECT id FROM jobs WHERE (platform = ? AND external_id = ?) OR url = ?",
+                (platform, ext_id, norm_url),
+            ).fetchone()
+            if existing:
+                return False, int(existing["id"])
+            cur = conn.execute(
+                """
+                INSERT INTO jobs (
+                    platform, external_id, title, company, location, url,
+                    easy_apply, score, match_reason, status, notes,
+                    discovered_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', '', ?, ?)
+                """,
+                (
+                    platform,
+                    ext_id,
+                    title.strip(),
+                    company.strip(),
+                    location.strip(),
+                    norm_url,
+                    1 if easy_apply else 0,
+                    int(score),
+                    match_reason,
+                    now,
+                    now,
+                ),
+            )
+            return True, int(cur.lastrowid)
+
+    def _row_to_job(self, row: sqlite3.Row) -> TrackedJob:
+        keys = row.keys()
+        return TrackedJob(
+            id=int(row["id"]),
+            platform=str(row["platform"]),
+            external_id=str(row["external_id"]),
+            title=str(row["title"]),
+            company=str(row["company"]),
+            location=str(row["location"]),
+            url=str(row["url"]),
+            easy_apply=bool(row["easy_apply"]),
+            score=int(row["score"]),
+            match_reason=str(row["match_reason"]),
+            status=str(row["status"]),
+            notes=str(row["notes"]),
+            discovered_at=str(row["discovered_at"]),
+            updated_at=str(row["updated_at"]),
+            cv_used=str(row["cv_used"]) if "cv_used" in keys else "",
+            applied_at=str(row["applied_at"]) if "applied_at" in keys else "",
+        )
+
+    def get_job(self, job_id: int) -> TrackedJob | None:
+        with self._connect() as conn:
+            row = conn.execute("SELECT * FROM jobs WHERE id = ?", (job_id,)).fetchone()
+            return self._row_to_job(row) if row else None
+
+    def list_jobs(
+        self,
+        *,
+        status: str | None = None,
+        platform: str | None = None,
+        limit: int = 50,
+    ) -> list[TrackedJob]:
+        clauses: list[str] = []
+        params: list[object] = []
+        if status:
+            clauses.append("status = ?")
+            params.append(status)
+        if platform:
+            clauses.append("platform = ?")
+            params.append(platform.lower())
+        where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        sql = f"SELECT * FROM jobs {where} ORDER BY score DESC, id DESC LIMIT ?"
+        params.append(int(limit))
+        with self._connect() as conn:
+            rows = conn.execute(sql, params).fetchall()
+            return [self._row_to_job(r) for r in rows]
+
+    def update_status(
+        self,
+        job_id: int,
+        status: str,
+        notes: str | None = None,
+        cv_used: str | None = None,
+    ) -> None:
+        if status not in VALID_STATUSES:
+            raise ValueError(f"Invalid status '{status}'. Valid: {', '.join(VALID_STATUSES)}")
+        now = _utc_now()
+        fields = ["status = ?", "updated_at = ?"]
+        params: list[object] = [status, now]
+        if notes is not None:
+            fields.append("notes = ?")
+            params.append(notes)
+        if cv_used is not None:
+            fields.append("cv_used = ?")
+            params.append(cv_used)
+        if status == "applied":
+            fields.append("applied_at = CASE WHEN applied_at = '' THEN ? ELSE applied_at END")
+            params.append(now)
+        params.append(job_id)
+        with self._connect() as conn:
+            conn.execute(f"UPDATE jobs SET {', '.join(fields)} WHERE id = ?", params)
+
+    def bulk_update_status(self, job_ids: list[int], status: str) -> int:
+        if status not in VALID_STATUSES:
+            raise ValueError(f"Invalid status '{status}'. Valid: {', '.join(VALID_STATUSES)}")
+        clean_ids = [int(i) for i in job_ids if int(i) > 0]
+        if not clean_ids:
+            return 0
+        now = _utc_now()
+        placeholders = ",".join("?" for _ in clean_ids)
+        with self._connect() as conn:
+            cur = conn.execute(
+                f"UPDATE jobs SET status = ?, updated_at = ? WHERE id IN ({placeholders})",
+                [status, now, *clean_ids],
+            )
+            return int(cur.rowcount)
+
+    def stats(self) -> dict[str, int]:
+        counts = {s: 0 for s in VALID_STATUSES}
+        today_prefix = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
+        with self._connect() as conn:
+            for row in conn.execute("SELECT status, COUNT(*) AS c FROM jobs GROUP BY status"):
+                counts[str(row["status"])] = int(row["c"])
+            today_row = conn.execute(
+                "SELECT COUNT(*) AS c FROM jobs WHERE applied_at LIKE ? OR (status = 'applied' AND updated_at LIKE ?)",
+                (today_prefix + "%", today_prefix + "%"),
+            ).fetchone()
+            applied_today = int(today_row["c"]) if today_row else 0
+        counts["total"] = sum(counts.values())
+        counts["applied_today"] = applied_today
+        return counts
+
+    def skip_company(self, company_name: str) -> int:
+        target = company_name.strip().lower()
+        if not target:
+            return 0
+        now = _utc_now()
+        with self._connect() as conn:
+            cur = conn.execute(
+                "UPDATE jobs SET status = 'skipped', notes = 'Company blocked', updated_at = ? "
+                "WHERE lower(company) = ? AND status IN ('new', 'shortlisted')",
+                (now, target),
+            )
+            return int(cur.rowcount)
+
+    def export_csv(self, output_path: Path | str) -> Path:
+        out = Path(output_path)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        jobs = self.list_jobs(limit=10000)
+        fieldnames = [
+            "id",
+            "platform",
+            "status",
+            "score",
+            "easy_apply",
+            "title",
+            "company",
+            "location",
+            "url",
+            "match_reason",
+            "cv_used",
+            "applied_at",
+            "notes",
+            "discovered_at",
+            "updated_at",
+        ]
+        with out.open("w", encoding="utf-8", newline="") as handle:
+            writer = csv.DictWriter(handle, fieldnames=fieldnames)
+            writer.writeheader()
+            for j in jobs:
+                writer.writerow(
+                    {
+                        "id": j.id,
+                        "platform": j.platform,
+                        "status": j.status,
+                        "score": j.score,
+                        "easy_apply": "yes" if j.easy_apply else "no",
+                        "title": j.title,
+                        "company": j.company,
+                        "location": j.location,
+                        "url": j.url,
+                        "match_reason": j.match_reason,
+                        "cv_used": j.cv_used,
+                        "applied_at": j.applied_at,
+                        "notes": j.notes,
+                        "discovered_at": j.discovered_at,
+                        "updated_at": j.updated_at,
+                    }
+                )
+        return out

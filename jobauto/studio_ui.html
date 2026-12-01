@@ -1,0 +1,1886 @@
+<!doctype html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Job-Auto Studio</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2309090b'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='%23ffffff' font-family='system-ui,sans-serif' font-weight='700' font-size='14'%3EJA%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #fafafa;
+      --surface: #ffffff;
+      --surface-2: #f4f4f5;
+      --surface-hover: #f4f4f5;
+      --border: #e4e4e7;
+      --border-strong: #d4d4d8;
+      --ink: #09090b;
+      --ink-2: #3f3f46;
+      --muted: #71717a;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --accent-soft: #eff6ff;
+      --accent-border: #bfdbfe;
+      --ok: #059669;
+      --ok-soft: #ecfdf5;
+      --ok-border: #a7f3d0;
+      --warn: #d97706;
+      --warn-soft: #fffbeb;
+      --warn-border: #fde68a;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --danger-border: #fecaca;
+      --ring: rgba(37, 99, 235, 0.28);
+      --r-sm: 6px;
+      --r-md: 8px;
+      --r-lg: 12px;
+      --shadow-xs: 0 1px 2px rgba(9, 9, 11, 0.04);
+      --shadow-sm: 0 1px 3px rgba(9, 9, 11, 0.06), 0 1px 2px rgba(9, 9, 11, 0.04);
+      --shadow-md: 0 8px 24px rgba(9, 9, 11, 0.08), 0 2px 6px rgba(9, 9, 11, 0.04);
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --sidebar-w: 248px;
+      --topbar-h: 56px;
+    }
+
+    [data-theme="dark"] {
+      --bg: #0c0c0e;
+      --surface: #141417;
+      --surface-2: #1c1c21;
+      --surface-hover: #222228;
+      --border: #27272d;
+      --border-strong: #383842;
+      --ink: #fafafa;
+      --ink-2: #d4d4d8;
+      --muted: #8b8b97;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --accent-soft: rgba(59, 130, 246, 0.14);
+      --accent-border: rgba(59, 130, 246, 0.34);
+      --ok: #34d399;
+      --ok-soft: rgba(52, 211, 153, 0.12);
+      --ok-border: rgba(52, 211, 153, 0.28);
+      --warn: #fbbf24;
+      --warn-soft: rgba(251, 191, 36, 0.12);
+      --warn-border: rgba(251, 191, 36, 0.28);
+      --danger: #f87171;
+      --danger-soft: rgba(248, 113, 113, 0.12);
+      --danger-border: rgba(248, 113, 113, 0.28);
+      --ring: rgba(59, 130, 246, 0.38);
+      --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
+      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.4);
+      --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.55);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      font-size: 13.5px;
+      line-height: 1.5;
+      color: var(--ink);
+      background: var(--bg);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+
+    * { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+    *::-webkit-scrollbar { width: 6px; height: 6px; }
+    *::-webkit-scrollbar-track { background: transparent; }
+    *::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 99px; }
+
+    svg.ico {
+      width: 15px;
+      height: 15px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.75;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex-shrink: 0;
+    }
+    svg.ico-sm { width: 13.5px; height: 13.5px; }
+    svg.ico-lg { width: 20px; height: 20px; }
+
+    /* LAYOUT SHELL */
+    .shell {
+      display: grid;
+      grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+      min-height: 100vh;
+    }
+
+    /* SIDEBAR */
+    .sidebar-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(9, 9, 11, 0.45);
+      backdrop-filter: blur(2px);
+      z-index: 30;
+    }
+    .sidebar-backdrop.open { display: block; }
+
+    aside.sidebar {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 16px 12px;
+      gap: 20px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      z-index: 35;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 8px;
+    }
+    .brand-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .brand-mark {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      background: var(--ink);
+      color: var(--surface);
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 11px;
+      letter-spacing: -0.03em;
+    }
+    .brand-name {
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+    .brand-ver {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--muted);
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: var(--surface-2);
+    }
+
+    .nav-group-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      padding: 0 8px;
+      margin-bottom: 6px;
+    }
+
+    .nav-list { display: flex; flex-direction: column; gap: 2px; }
+    .nav-btn {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: var(--r-md);
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--ink-2);
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+    }
+    .nav-btn:hover { background: var(--surface-hover); color: var(--ink); }
+    .nav-btn.active {
+      background: var(--surface-2);
+      border-color: var(--border);
+      color: var(--ink);
+    }
+    .nav-btn .nav-icon {
+      margin-top: 2px;
+      color: var(--muted);
+    }
+    .nav-btn.active .nav-icon { color: var(--accent); }
+    .nav-text { min-width: 0; flex: 1; }
+    .nav-title { font-size: 13px; font-weight: 500; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .nav-btn.active .nav-title { font-weight: 600; }
+    .nav-step-num { font-family: var(--font-mono); font-size: 10.5px; color: var(--muted); }
+    .nav-sub { font-size: 11.5px; color: var(--muted); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--border-strong);
+      display: inline-block;
+      margin-right: 5px;
+      vertical-align: middle;
+    }
+    .dot.ok { background: var(--ok); }
+    .dot.warn { background: var(--warn); }
+    .dot.busy { background: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+    .pipe-list { display: flex; flex-direction: column; gap: 1px; }
+    .pipe-btn {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      padding: 6px 10px;
+      border-radius: var(--r-sm);
+      border: none;
+      background: transparent;
+      color: var(--ink-2);
+      font-size: 12.5px;
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.1s ease, color 0.1s ease;
+    }
+    .pipe-btn:hover { background: var(--surface-hover); color: var(--ink); }
+    .pipe-btn.selected { background: var(--surface-2); color: var(--ink); font-weight: 600; }
+    .pipe-num {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    .sidebar-foot {
+      margin-top: auto;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .user-chip {
+      padding: 2px 8px;
+      min-width: 0;
+    }
+    .user-chip-name { font-size: 12.5px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .user-chip-email { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* MAIN AREA */
+    .main {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      height: var(--topbar-h);
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .menu-toggle { display: none; }
+    .page-title {
+      margin: 0;
+      font-size: 14.5px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      white-space: nowrap;
+    }
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      height: 24px;
+      padding: 0 9px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 11.5px;
+      color: var(--ink-2);
+      max-width: 300px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .topbar-right { display: flex; align-items: center; gap: 8px; }
+
+    .container {
+      width: 100%;
+      max-width: 1180px;
+      padding: 24px 24px 48px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* BUTTONS */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 32px;
+      padding: 0 12px;
+      border-radius: var(--r-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 500;
+      text-decoration: none;
+      cursor: pointer;
+      white-space: nowrap;
+      box-shadow: var(--shadow-xs);
+      transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease, transform 0.06s ease;
+    }
+    .btn:hover:not(:disabled) { background: var(--surface-hover); border-color: var(--muted); }
+    .btn:active:not(:disabled) { transform: translateY(0.5px); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    .btn.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+    .btn.ok {
+      background: var(--ok-soft);
+      border-color: var(--ok-border);
+      color: var(--ok);
+    }
+    .btn.danger {
+      background: var(--danger-soft);
+      border-color: var(--danger-border);
+      color: var(--danger);
+    }
+    .btn.ghost {
+      background: transparent;
+      border-color: transparent;
+      box-shadow: none;
+      color: var(--ink-2);
+    }
+    .btn.ghost:hover:not(:disabled) { background: var(--surface-2); color: var(--ink); }
+    .btn.xs { height: 26px; padding: 0 8px; font-size: 12px; }
+    .btn.icon-only { width: 32px; padding: 0; }
+    .btn.xs.icon-only { width: 26px; padding: 0; }
+
+    /* CARDS / PANELS */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r-lg);
+      box-shadow: var(--shadow-xs);
+    }
+    .card-head {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .card-title { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: -0.015em; }
+    .card-desc { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+    .card-body { padding: 18px 20px; }
+
+    /* REVIEW DOCK (STEP 4) */
+    .review-dock {
+      background: var(--surface);
+      border: 1px solid var(--accent-border);
+      border-left: 3px solid var(--accent);
+      border-radius: var(--r-lg);
+      padding: 16px 20px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .review-dock.hidden { display: none; }
+    .dock-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .dock-kicker {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--accent);
+    }
+    .dock-title { font-size: 15.5px; font-weight: 600; letter-spacing: -0.015em; margin: 2px 0; }
+    .dock-sub { font-size: 12.5px; color: var(--ink-2); }
+    .dock-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      padding: 10px 12px;
+      border-radius: var(--r-md);
+      background: var(--surface-2);
+      font-size: 12.5px;
+      color: var(--ink-2);
+    }
+    .dock-warn {
+      padding: 10px 12px;
+      border-radius: var(--r-md);
+      background: var(--warn-soft);
+      border: 1px solid var(--warn-border);
+      color: var(--warn);
+      font-size: 12.5px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .dock-warn.hidden { display: none; }
+    .copy-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .dock-footer { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+    /* SETUP GRID */
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .kv-stack { display: flex; flex-direction: column; gap: 8px; }
+    .kv-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      border-radius: var(--r-md);
+      border: 1px solid var(--border);
+      background: var(--bg);
+    }
+    .kv-main { min-width: 0; }
+    .kv-title { font-size: 13px; font-weight: 500; color: var(--ink); }
+    .kv-mono { font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* SEARCH CONTROLS */
+    .plat-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .plat-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      height: 34px;
+      padding: 0 12px;
+      border-radius: var(--r-md);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink-2);
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.12s ease;
+    }
+    .plat-chip:hover { border-color: var(--border-strong); color: var(--ink); }
+    .plat-chip:has(input:checked) {
+      border-color: var(--accent-border);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .plat-chip input { accent-color: var(--accent); margin: 0; }
+
+    .freshness-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      padding: 12px 14px;
+      border-radius: var(--r-md);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+    .progress-box {
+      padding: 10px 12px;
+      border-radius: var(--r-md);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      margin-bottom: 16px;
+    }
+    .progress-box.hidden { display: none; }
+    .progress-meta { display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; color: var(--accent); }
+    .progress-track { height: 5px; background: var(--surface); border-radius: 99px; overflow: hidden; margin-top: 7px; }
+    .progress-fill { height: 100%; background: var(--accent); transition: width 0.25s ease; }
+
+    /* QUEUE TOOLBAR & TABLE */
+    .preset-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .preset-group { display: flex; flex-wrap: wrap; gap: 6px; }
+    .preset-btn {
+      height: 26px;
+      padding: 0 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--ink-2);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+    .preset-btn:hover { background: var(--surface-2); color: var(--ink); }
+    .preset-btn.active {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: var(--surface);
+    }
+
+    .filter-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg);
+    }
+    .input, .select {
+      height: 32px;
+      padding: 0 10px;
+      border-radius: var(--r-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      outline: none;
+    }
+    .input:focus, .select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--ring); }
+    .search-wrap { position: relative; flex: 1; min-width: 200px; }
+    .search-wrap svg.ico { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+    .search-wrap .input { width: 100%; padding-left: 32px; }
+
+    .table-scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th {
+      text-align: left;
+      padding: 9px 14px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      white-space: nowrap;
+    }
+    td {
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:hover td { background: var(--surface-hover); }
+    tbody tr.kb-focus td { background: var(--accent-soft); }
+
+    .job-title {
+      font-weight: 600;
+      font-size: 13.5px;
+      color: var(--ink);
+      text-decoration: none;
+      letter-spacing: -0.01em;
+    }
+    .job-title:hover { color: var(--accent); text-decoration: underline; }
+    .job-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+    .tag {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--ink-2);
+    }
+    .tag.cv { background: var(--ok-soft); border-color: var(--ok-border); color: var(--ok); }
+
+    .score-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .score-bar { width: 32px; height: 4px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+    .score-fill { height: 100%; background: var(--accent); border-radius: 99px; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      height: 22px;
+      padding: 0 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--ink-2);
+      text-transform: capitalize;
+      white-space: nowrap;
+    }
+    .badge.ok, .badge.applied, .badge.offer { background: var(--ok-soft); border-color: var(--ok-border); color: var(--ok); }
+    .badge.new, .badge.interview { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent); }
+    .badge.shortlisted { background: var(--warn-soft); border-color: var(--warn-border); color: var(--warn); }
+    .badge.failed, .badge.rejected, .badge.miss { background: var(--danger-soft); border-color: var(--danger-border); color: var(--danger); }
+
+    .row-acts { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+
+    /* LOGS */
+    .log-head {
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .log-body {
+      border-top: 1px solid var(--border);
+      padding: 10px 16px;
+      max-height: 170px;
+      overflow-y: auto;
+      background: var(--bg);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 1.65;
+      border-radius: 0 0 var(--r-lg) var(--r-lg);
+    }
+    .log-line { display: flex; gap: 10px; }
+    .log-ts { color: var(--muted); flex-shrink: 0; }
+    .log-ok { color: var(--ok); }
+    .log-warn { color: var(--warn); }
+    .log-error { color: var(--danger); }
+    .log-info { color: var(--ink-2); }
+
+    /* EMPTY STATE */
+    .empty {
+      padding: 48px 20px;
+      text-align: center;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+    .empty-title { font-size: 14px; font-weight: 600; color: var(--ink); }
+
+    /* MODALS */
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      background: rgba(9, 9, 11, 0.5);
+      backdrop-filter: blur(2px);
+      display: none;
+      place-items: center;
+      z-index: 50;
+      padding: 20px;
+    }
+    .modal-bg.open { display: grid; }
+    .modal {
+      width: min(720px, 100%);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r-lg);
+      box-shadow: var(--shadow-md);
+      overflow: hidden;
+    }
+    .modal.sm { width: min(420px, 100%); }
+    .modal textarea {
+      width: 100%;
+      min-height: 400px;
+      border: none;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 20px;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.55;
+      outline: none;
+      resize: vertical;
+    }
+    .modal-foot {
+      padding: 12px 20px;
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      background: var(--surface);
+    }
+
+    /* TOASTS */
+    .toast-stack {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 60;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 340px;
+    }
+    .toast {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 14px;
+      border-radius: var(--r-md);
+      background: var(--ink);
+      color: var(--surface);
+      font-size: 12.5px;
+      font-weight: 500;
+      box-shadow: var(--shadow-md);
+      animation: toastIn 0.18s ease;
+    }
+    .toast.error { background: var(--danger); color: #ffffff; }
+    @keyframes toastIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+    .goal-card {
+      padding: 10px 10px;
+      border-radius: var(--r-md);
+      background: var(--bg);
+      border: 1px solid var(--border);
+    }
+    .goal-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 11.5px; }
+    .goal-nums { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-weight: 600; color: var(--ink); cursor: pointer; }
+    .goal-track { height: 4px; background: var(--surface-2); border-radius: 99px; overflow: hidden; margin-top: 6px; }
+    .goal-fill { height: 100%; background: var(--ok); border-radius: 99px; transition: width 0.25s ease; }
+
+    .form-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .form-field { display: flex; flex-direction: column; gap: 5px; }
+    .form-field.span-2 { grid-column: span 2; }
+    .form-field.span-3 { grid-column: span 3; }
+    .form-label { font-size: 11.5px; font-weight: 600; color: var(--ink-2); }
+    @media (max-width: 720px) {
+      .form-grid { grid-template-columns: 1fr; }
+      .form-field.span-2, .form-field.span-3 { grid-column: span 1; }
+    }
+
+    .view.hidden { display: none; }
+    .kbd-hint { font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+
+    /* RESPONSIVE */
+    @media (max-width: 960px) {
+      .shell { grid-template-columns: 1fr; }
+      aside.sidebar {
+        position: fixed;
+        left: 0;
+        top: 0;
+        width: 268px;
+        transform: translateX(-100%);
+        transition: transform 0.2s ease;
+        box-shadow: var(--shadow-md);
+      }
+      aside.sidebar.open { transform: translateX(0); }
+      .menu-toggle { display: inline-flex; }
+      .grid-2 { grid-template-columns: 1fr; }
+      .topbar { padding: 0 14px; }
+      .container { padding: 16px 14px 40px; }
+      .status-chip { display: none; }
+    }
+    @media (max-width: 640px) {
+      .hide-sm { display: none; }
+      .topbar-right .btn span.btn-lbl { display: none; }
+      .kbd-hint { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="closeSidebar()"></div>
+
+  <div class="shell">
+    <!-- SIDEBAR -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-left">
+          <div class="brand-mark">JA</div>
+          <span class="brand-name">Job-Auto</span>
+        </div>
+        <span class="brand-ver">studio</span>
+      </div>
+
+      <div>
+        <div class="nav-group-label">Workflow</div>
+        <div class="nav-list">
+          <button class="nav-btn" id="nav-setup" onclick="setView('setup')">
+            <span class="nav-icon">
+              <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 20h8M12 18v2"/></svg>
+            </span>
+            <div class="nav-text">
+              <div class="nav-title"><span>Browser &amp; Profile</span><span class="nav-step-num">01</span></div>
+              <div class="nav-sub" id="railBrowserMeta"><span class="dot"></span>Checking...</div>
+            </div>
+          </button>
+
+          <button class="nav-btn" id="nav-search" onclick="setView('search')">
+            <span class="nav-icon">
+              <svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            </span>
+            <div class="nav-text">
+              <div class="nav-title"><span>Search Jobs</span><span class="nav-step-num">02</span></div>
+              <div class="nav-sub" id="railSearchMeta">5 platforms</div>
+            </div>
+          </button>
+
+          <button class="nav-btn active" id="nav-queue" onclick="setView('queue')">
+            <span class="nav-icon">
+              <svg class="ico" viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+            </span>
+            <div class="nav-text">
+              <div class="nav-title"><span>Queue &amp; Apply</span><span class="nav-step-num">03</span></div>
+              <div class="nav-sub" id="railQueueMeta">0 queued</div>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      <div>
+        <div class="nav-group-label">Pipeline</div>
+        <div class="pipe-list" id="pipelineList"></div>
+      </div>
+
+      <div class="sidebar-foot">
+        <div class="goal-card">
+          <div class="goal-head">
+            <span style="color:var(--muted); font-weight:500;">Daily Goal</span>
+            <span class="goal-nums" id="dailyGoalText" onclick="changeDailyGoal()" title="Click to change daily target">0 / 15</span>
+          </div>
+          <div class="goal-track"><div class="goal-fill" id="dailyGoalFill" style="width:0%"></div></div>
+        </div>
+        <div class="user-chip">
+          <div class="user-chip-name" id="railUserName">Loading...</div>
+          <div class="user-chip-email" id="railUserEmail">—</div>
+        </div>
+        <div style="display:flex; gap:6px;">
+          <button class="btn xs" style="flex:1;" onclick="openProfileModal()">
+            <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>
+            Profile JSON
+          </button>
+          <button class="btn xs icon-only" onclick="toggleTheme()" title="Toggle theme" id="themeBtn">
+            <svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAIN -->
+    <div class="main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="btn icon-only ghost menu-toggle" onclick="openSidebar()" aria-label="Open menu">
+            <svg class="ico" viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+          </button>
+          <h1 class="page-title" id="viewTitle">Queue &amp; Apply</h1>
+          <span class="status-chip"><span class="dot ok" id="taskDot"></span><span id="taskLabel">Ready</span></span>
+        </div>
+
+        <div class="topbar-right">
+          <button class="btn" id="topLaunchBtn" onclick="launchBrowser('chrome')">
+            <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><path d="M21.17 8H12"/><path d="M3.95 6.06 8.54 14"/><path d="M10.88 21.94 15.46 14"/></svg>
+            <span class="btn-lbl">Launch Chrome</span>
+          </button>
+          <a class="btn" href="/api/export.csv">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span class="btn-lbl">Export CSV</span>
+          </a>
+          <button class="btn primary" id="topApplyBtn" onclick="prepareApply(null)">
+            <svg class="ico" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+            <span class="btn-lbl">Apply Next</span>
+          </button>
+        </div>
+      </header>
+
+      <div class="container">
+        <!-- ACTIVE APPLY REVIEW DOCK -->
+        <section class="review-dock hidden" id="applyDock">
+          <div class="dock-head">
+            <div>
+              <div class="dock-kicker">Step 04 · Review &amp; Submit in Browser</div>
+              <div class="dock-title" id="dockTitle">—</div>
+              <div class="dock-sub" id="dockMeta">—</div>
+            </div>
+            <span class="badge new" id="dockBadge">Ready</span>
+          </div>
+          <div class="dock-strip" id="dockStrip"></div>
+          <div class="dock-warn hidden" id="dockBlocker"></div>
+          <div class="copy-bar" id="dockCopyBar"></div>
+          <div class="dock-footer">
+            <input class="input" id="dockNote" type="text" placeholder="Optional note (e.g. asked 15M, follow up Friday)..." style="flex:1; min-width:200px;" />
+            <div style="display:flex; flex-wrap:wrap; gap:6px;" id="dockActions"></div>
+          </div>
+        </section>
+
+        <!-- VIEW 01: SETUP -->
+        <section class="view hidden" id="view-setup">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">Browser Connection (CDP)</h2>
+                  <div class="card-desc">Chrome (port 9222) atau Brave (port 9223) untuk login &amp; pre-fill.</div>
+                </div>
+                <span class="badge" id="setupBrowserBadge">Offline</span>
+              </div>
+              <div class="card-body">
+                <div class="kv-stack">
+                  <div class="kv-item">
+                    <div class="kv-main">
+                      <div class="kv-title">Active Endpoint</div>
+                      <div class="kv-mono" id="setupCdpUrl">http://localhost:9222</div>
+                    </div>
+                    <div style="display:flex; gap:6px;">
+                      <button class="btn primary xs" onclick="launchBrowser('chrome')">Chrome</button>
+                      <button class="btn xs" onclick="launchBrowser('brave')">Brave</button>
+                    </div>
+                  </div>
+                </div>
+                <p style="font-size:12px; color:var(--muted); margin:12px 0 0;">
+                  Login sekali ke LinkedIn, JobStreet, Glints, Kalibrr, dan Indeed di jendela browser tersebut. Session tersimpan permanen di folder profile terpisah.
+                </p>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">Dynamic CV Routing</h2>
+                  <div class="card-desc">Upload PDF dan atur CV otomatis berdasarkan keyword judul lowongan.</div>
+                </div>
+                <button class="btn xs" onclick="openProfileModal()">
+                  <svg class="ico ico-sm" viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+                  JSON
+                </button>
+              </div>
+              <div class="card-body">
+                <div class="kv-stack" id="setupCvList"></div>
+                <div style="margin-top:12px; padding-top:12px; border-top:1px solid var(--border); display:flex; gap:8px; flex-wrap:wrap;">
+                  <input class="input" id="newCvKeyword" type="text" placeholder="Keyword (e.g. odoo, python)..." style="flex:1; min-width:150px;" />
+                  <button class="btn xs" onclick="triggerAddCvRule()">
+                    <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                    Add CV Rule
+                  </button>
+                </div>
+                <input type="file" id="hiddenCvFile" accept=".pdf,.doc,.docx" style="display:none;" onchange="handleCvFileSelected(event)" />
+              </div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-top:16px;">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Search &amp; Screening Settings</h2>
+                <div class="card-desc">Edit target keyword, lokasi, gaji, notice period, dan perusahaan yang diblokir tanpa sentuh JSON.</div>
+              </div>
+              <button class="btn primary xs" onclick="saveQuickProfile()">Save Settings</button>
+            </div>
+            <div class="card-body">
+              <div class="form-grid">
+                <div class="form-field">
+                  <label class="form-label" for="qpSalary">Expected Salary (IDR)</label>
+                  <input class="input" id="qpSalary" type="text" placeholder="e.g. 15000000" />
+                </div>
+                <div class="form-field">
+                  <label class="form-label" for="qpNotice">Notice Period (days)</label>
+                  <input class="input" id="qpNotice" type="text" placeholder="e.g. 30" />
+                </div>
+                <div class="form-field">
+                  <label class="form-label" for="qpExp">Years of Experience</label>
+                  <input class="input" id="qpExp" type="text" placeholder="e.g. 2.5" />
+                </div>
+                <div class="form-field span-2">
+                  <label class="form-label" for="qpKeywords">Search Keywords (comma-separated)</label>
+                  <input class="input" id="qpKeywords" type="text" placeholder="Odoo Developer, Python Developer, Backend Engineer" />
+                </div>
+                <div class="form-field">
+                  <label class="form-label" for="qpLocations">Locations (comma-separated)</label>
+                  <input class="input" id="qpLocations" type="text" placeholder="Indonesia, Remote, Singapore" />
+                </div>
+                <div class="form-field span-3">
+                  <label class="form-label" for="qpBlocked">Blocked Companies (comma-separated)</label>
+                  <input class="input" id="qpBlocked" type="text" placeholder="doodex, ..." />
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 02: SEARCH -->
+        <section class="view hidden" id="view-search">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Scan Job Boards</h2>
+                <div class="card-desc" id="searchMetaDesc">Menggunakan keyword &amp; bobot CV dari profile.json</div>
+              </div>
+              <button class="btn ghost xs" onclick="toggleAllPlatforms()">Toggle all</button>
+            </div>
+            <div class="card-body">
+              <div class="plat-grid" id="platformChecks"></div>
+
+              <div class="freshness-bar">
+                <label style="display:inline-flex; align-items:center; gap:8px; font-size:12.5px; color:var(--ink-2);">
+                  <svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
+                  <span>Posted within</span>
+                  <select class="select" id="searchWithin">
+                    <option value="">Any time</option>
+                    <option value="30">Last 30 minutes</option>
+                    <option value="60">Last 1 hour</option>
+                    <option value="180">Last 3 hours</option>
+                    <option value="360">Last 6 hours</option>
+                    <option value="1440" selected>Last 24 hours</option>
+                    <option value="4320">Last 3 days</option>
+                    <option value="10080">Last 7 days</option>
+                  </select>
+                </label>
+
+                <label class="plat-chip" style="height:32px; font-size:12.5px;">
+                  <input type="checkbox" id="searchEarlyOnly" />
+                  Under 10 applicants (LinkedIn)
+                </label>
+              </div>
+
+              <div class="progress-box hidden" id="searchProgressWrap">
+                <div class="progress-meta">
+                  <span id="searchProgressLabel">Scanning...</span>
+                  <span id="searchProgressCount" style="font-family:var(--font-mono);">0 / 0</span>
+                </div>
+                <div class="progress-track"><div class="progress-fill" id="searchProgressFill" style="width:0%"></div></div>
+              </div>
+
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                  <button class="btn primary" id="btnSearch" onclick="runSearch()">
+                    <svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                    Run Search
+                  </button>
+                  <button class="btn danger hidden" id="btnStopSearch" onclick="stopSearch()">
+                    <svg class="ico" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+                    Stop Search
+                  </button>
+                  <button class="btn" onclick="setView('queue')">
+                    <svg class="ico" viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+                    Open Queue
+                  </button>
+                </div>
+                <button class="btn danger xs" onclick="openResetModal()">
+                  <svg class="ico ico-sm" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+                  Reset Database
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 03: QUEUE & APPLY -->
+        <section class="view" id="view-queue">
+          <div class="card">
+            <div class="preset-row">
+              <div class="preset-group" style="align-items:center;">
+                <button class="preset-btn active" onclick="applyPreset('all', this)">All</button>
+                <button class="preset-btn" onclick="applyPreset('odoo', this)">Odoo Only</button>
+                <button class="preset-btn" onclick="applyPreset('python', this)">Python / Backend</button>
+                <button class="preset-btn" onclick="applyPreset('remote_jogja', this)">Remote &amp; Jogja</button>
+                <span id="shownCount" style="font-family:var(--font-mono); font-size:11.5px; color:var(--muted); margin-left:4px;"></span>
+              </div>
+              <div style="display:flex; align-items:center; gap:6px;" id="bulkBar">
+                <span class="kbd-hint">j/k move · p prepare · s skip · / search</span>
+              </div>
+            </div>
+
+            <div class="filter-row">
+              <select class="select" id="filterStatus" onchange="loadJobs()">
+                <option value="">All statuses</option>
+                <option value="new" selected>New</option>
+                <option value="shortlisted">Shortlisted</option>
+                <option value="applied">Applied</option>
+                <option value="interview">Interview</option>
+                <option value="offer">Offer</option>
+                <option value="rejected">Rejected</option>
+                <option value="skipped">Skipped</option>
+                <option value="failed">Failed</option>
+              </select>
+              <select class="select" id="filterPlatform" onchange="loadJobs()">
+                <option value="">All platforms</option>
+                <option value="linkedin">LinkedIn</option>
+                <option value="jobstreet">JobStreet</option>
+                <option value="glints">Glints</option>
+                <option value="kalibrr">Kalibrr</option>
+                <option value="indeed">Indeed</option>
+              </select>
+              <div class="search-wrap">
+                <svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                <input class="input" type="text" id="filterQuery" placeholder="Filter by title, company, or location..." oninput="loadJobs()" />
+              </div>
+              <button class="btn icon-only" onclick="refreshAll()" title="Refresh">
+                <svg class="ico" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+              </button>
+            </div>
+
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th style="width:36px;"><input type="checkbox" id="selectAllJobs" onchange="toggleSelectAllJobs(this.checked)" aria-label="Select all" /></th>
+                    <th class="hide-sm" style="width:58px;">ID</th>
+                    <th class="hide-sm" style="width:96px;">Score</th>
+                    <th>Role &amp; Match</th>
+                    <th style="width:88px;">Source</th>
+                    <th style="width:98px;">Status</th>
+                    <th style="width:210px; text-align:right;">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="jobsBody">
+                  <tr><td colspan="7"><div class="empty">Loading jobs...</div></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ACTIVITY LOG -->
+        <section class="card">
+          <div class="log-head" onclick="toggleLogs()">
+            <div style="display:flex; align-items:center; gap:8px; min-width:0;">
+              <svg class="ico ico-sm" viewBox="0 0 24 24" style="color:var(--muted);"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+              <span style="font-size:12.5px; font-weight:600;">Activity Log</span>
+              <span id="lastLogPreview" style="font-family:var(--font-mono); font-size:11.5px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">—</span>
+            </div>
+            <span id="logChevron" style="font-size:12px; color:var(--muted);">Hide</span>
+          </div>
+          <div class="log-body" id="logBox"></div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- PROFILE MODAL -->
+  <div class="modal-bg" id="profileModal" onclick="if(event.target===this) closeProfileModal()">
+    <div class="modal">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">Edit profile.json</h2>
+          <div class="card-desc">Disimpan langsung ke disk dan dipakai di search / apply berikutnya.</div>
+        </div>
+        <button class="btn ghost xs icon-only" onclick="closeProfileModal()" aria-label="Close">
+          <svg class="ico" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <textarea id="profileEditor" spellcheck="false"></textarea>
+      <div class="modal-foot">
+        <button class="btn" onclick="closeProfileModal()">Cancel</button>
+        <button class="btn primary" onclick="saveProfile()">Save changes</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- RESET CONFIRM MODAL -->
+  <div class="modal-bg" id="resetModal" onclick="if(event.target===this) closeResetModal()">
+    <div class="modal sm">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">Reset Job Database?</h2>
+          <div class="card-desc">Semua data lowongan di <code>data/jobs.db</code> akan dihapus permanen.</div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn" onclick="closeResetModal()">Cancel</button>
+        <button class="btn danger" onclick="confirmResetDb()">Yes, Reset Database</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST STACK -->
+  <div class="toast-stack" id="toastStack"></div>
+
+  <script>
+    let currentView = 'queue';
+    let lastBusy = false;
+    let platformsRendered = false;
+    let logsOpen = true;
+    let pendingCvSlot = 'default';
+    let currentPreset = 'all';
+    let renderedJobs = [];
+    let selectedJobIds = new Set();
+    let kbIndex = -1;
+    let quickFormLoaded = false;
+    let dailyGoal = Number(localStorage.getItem('jobauto-daily-goal') || '15') || 15;
+    const defaultChecked = new Set(['linkedin', 'jobstreet', 'glints']);
+
+    const VIEW_TITLES = {
+      setup: 'Browser & Profile',
+      search: 'Search Jobs',
+      queue: 'Queue & Apply',
+    };
+
+    function toast(msg, kind = 'info') {
+      const stack = document.getElementById('toastStack');
+      const el = document.createElement('div');
+      el.className = 'toast' + (kind === 'error' ? ' error' : '');
+      el.textContent = msg;
+      stack.appendChild(el);
+      setTimeout(() => el.remove(), 2800);
+    }
+
+    function openSidebar() {
+      document.getElementById('sidebar').classList.add('open');
+      document.getElementById('sidebarBackdrop').classList.add('open');
+    }
+    function closeSidebar() {
+      document.getElementById('sidebar').classList.remove('open');
+      document.getElementById('sidebarBackdrop').classList.remove('open');
+    }
+
+    function setView(name) {
+      currentView = name;
+      document.getElementById('viewTitle').textContent = VIEW_TITLES[name] || name;
+      for (const k of ['setup', 'search', 'queue']) {
+        document.getElementById('view-' + k).classList.toggle('hidden', k !== name);
+        document.getElementById('nav-' + k).classList.toggle('active', k === name);
+      }
+      closeSidebar();
+    }
+
+    function toggleTheme() {
+      const root = document.documentElement;
+      const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      root.setAttribute('data-theme', next);
+      localStorage.setItem('jobauto-theme', next);
+    }
+    (function initTheme() {
+      const saved = localStorage.getItem('jobauto-theme');
+      if (saved === 'dark' || saved === 'light') {
+        document.documentElement.setAttribute('data-theme', saved);
+      }
+    })();
+
+    function toggleLogs() {
+      logsOpen = !logsOpen;
+      document.getElementById('logBox').style.display = logsOpen ? 'block' : 'none';
+      document.getElementById('logChevron').textContent = logsOpen ? 'Hide' : 'Show';
+    }
+
+    async function api(url, opts) {
+      const res = await fetch(url, opts);
+      return await res.json();
+    }
+
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    function selectPipelineStatus(st) {
+      document.getElementById('filterStatus').value = st;
+      setView('queue');
+      loadJobs();
+      loadStatus();
+    }
+
+    async function loadStatus() {
+      const st = await api('/api/status');
+      const p = st.profile || {};
+      const s = st.stats || {};
+
+      document.getElementById('railUserName').textContent = p.full_name || 'No profile';
+      document.getElementById('railUserEmail').textContent = p.email || 'Edit profile.json';
+
+      // Daily Goal progress
+      const appliedToday = s.applied_today || 0;
+      const goalPct = Math.min(100, Math.round((appliedToday / Math.max(1, dailyGoal)) * 100));
+      document.getElementById('dailyGoalText').textContent = `${appliedToday} / ${dailyGoal}`;
+      document.getElementById('dailyGoalFill').style.width = goalPct + '%';
+
+      // Populate Quick Profile Form once
+      if (!quickFormLoaded && p.full_name) {
+        quickFormLoaded = true;
+        document.getElementById('qpSalary').value = p.expected_salary_idr || '';
+        document.getElementById('qpNotice').value = p.notice_period_days || '';
+        document.getElementById('qpExp').value = p.years_of_experience || '';
+        document.getElementById('qpKeywords').value = (p.keywords || []).join(', ');
+        document.getElementById('qpLocations').value = (p.locations || []).join(', ');
+        document.getElementById('qpBlocked').value = (p.exclude_companies || []).join(', ');
+      }
+
+      const bClass = st.cdp_alive ? 'ok' : 'warn';
+      const bName = st.active_browser ? (st.active_browser[0].toUpperCase() + st.active_browser.slice(1)) : 'Browser';
+      const bPort = (st.cdp_url || '').split(':').pop() || '9222';
+      document.getElementById('railBrowserMeta').innerHTML =
+        `<span class="dot ${bClass}"></span>${st.cdp_alive ? `${bName} (${bPort})` : 'Offline'}`;
+      const setupBadge = document.getElementById('setupBrowserBadge');
+      setupBadge.className = 'badge ' + (st.cdp_alive ? 'ok' : 'miss');
+      setupBadge.textContent = st.cdp_alive ? `${bName} Connected` : 'Offline';
+      document.getElementById('setupCdpUrl').textContent = st.cdp_url || 'http://localhost:9222';
+
+      const queuedCount = (s.new || 0) + (s.shortlisted || 0);
+      document.getElementById('railQueueMeta').textContent = `${queuedCount} queued · ${s.applied || 0} applied`;
+      if (p.keywords && p.keywords.length) {
+        document.getElementById('searchMetaDesc').textContent =
+          `Keywords: ${p.keywords.join(', ')} · Locations: ${(p.locations || []).join(', ')}`;
+      }
+
+      const tDot = document.getElementById('taskDot');
+      tDot.className = 'dot ' + (st.busy ? 'busy' : 'ok');
+      document.getElementById('taskLabel').textContent = st.busy ? st.current_task : 'Ready';
+      document.getElementById('btnSearch').disabled = st.busy;
+      document.getElementById('topApplyBtn').disabled = st.busy;
+
+      const stopBtn = document.getElementById('btnStopSearch');
+      stopBtn.classList.toggle('hidden', !st.busy);
+      const progWrap = document.getElementById('searchProgressWrap');
+      const prog = st.progress;
+      if (st.busy && prog && prog.total > 0) {
+        progWrap.classList.remove('hidden');
+        const pct = Math.min(100, Math.round((prog.done / prog.total) * 100));
+        document.getElementById('searchProgressLabel').textContent = st.current_task || 'Scanning...';
+        document.getElementById('searchProgressCount').textContent = `${prog.done} / ${prog.total} (${pct}%)`;
+        document.getElementById('searchProgressFill').style.width = pct + '%';
+        document.title = `(${prog.done}/${prog.total}) Job-Auto Studio`;
+      } else {
+        progWrap.classList.add('hidden');
+        document.title = st.busy ? 'Working... · Job-Auto Studio' : 'Job-Auto Studio';
+      }
+
+      // CV list
+      const resumes = st.resumes || [];
+      document.getElementById('setupCvList').innerHTML = resumes.length
+        ? resumes.map(r => `
+            <div class="kv-item">
+              <div class="kv-main">
+                <div class="kv-title">${esc(r.label)}</div>
+                <div class="kv-mono">${esc(r.name)}</div>
+              </div>
+              <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+                <span class="badge ${r.exists ? 'ok' : 'miss'}">${r.exists ? 'Found' : 'Missing'}</span>
+                <button class="btn xs" onclick="triggerCvUpload(${esc(JSON.stringify(r.slot))})">
+                  <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                  Upload
+                </button>
+                ${r.slot !== 'default' ? `<button class="btn ghost xs icon-only" onclick="deleteCvRule(${esc(JSON.stringify(r.slot))})" title="Remove rule"><svg class="ico ico-sm" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>` : ''}
+              </div>
+            </div>
+          `).join('')
+        : '<div class="kv-mono">No resume rules configured.</div>';
+
+      // Platform checkboxes
+      if (!platformsRendered && st.platforms) {
+        platformsRendered = true;
+        document.getElementById('platformChecks').innerHTML = st.platforms.map(pl =>
+          `<label class="plat-chip"><input type="checkbox" name="plat" value="${pl}" ${defaultChecked.has(pl) ? 'checked' : ''} />${pl}</label>`
+        ).join('');
+      }
+
+      // Pipeline sidebar
+      const activeFilter = document.getElementById('filterStatus').value;
+      const pipeItems = [
+        ['', 'All jobs', s.total || 0],
+        ['new', 'New', s.new || 0],
+        ['shortlisted', 'Shortlisted', s.shortlisted || 0],
+        ['applied', 'Applied', s.applied || 0],
+        ['interview', 'Interview', s.interview || 0],
+        ['offer', 'Offer', s.offer || 0],
+        ['rejected', 'Rejected', s.rejected || 0],
+        ['skipped', 'Skipped', s.skipped || 0],
+        ['failed', 'Failed', s.failed || 0],
+      ];
+      document.getElementById('pipelineList').innerHTML = pipeItems.map(([val, lbl, cnt]) =>
+        `<button class="pipe-btn ${activeFilter === val ? 'selected' : ''}" onclick="selectPipelineStatus('${val}')"><span>${lbl}</span><span class="pipe-num">${cnt}</span></button>`
+      ).join('');
+
+      // Active Apply Dock
+      const dock = document.getElementById('applyDock');
+      const act = st.active_apply;
+      if (act) {
+        dock.classList.remove('hidden');
+        document.getElementById('dockTitle').textContent = `#${act.job_id} ${act.title}`;
+        document.getElementById('dockMeta').innerHTML =
+          `${esc(act.company)} · ${esc(act.location)} · ${esc(act.platform)} · <a class="job-title" style="font-size:12.5px;" href="${esc(act.url)}" target="_blank">Open URL</a>`;
+        document.getElementById('dockBadge').textContent = act.state || 'ready';
+
+        const filled = (act.filled_fields || []).length
+          ? act.filled_fields.map(f => `<span class="tag">${esc(f)}</span>`).join(' ')
+          : '<span style="color:var(--muted);">None</span>';
+        const cvPill = act.cv_used ? `<div><strong>CV:</strong> <span class="tag cv">${esc(act.cv_used)}</span></div>` : '';
+        const jdPills = (act.jd_highlights || []).length
+          ? `<div><strong>JD:</strong> ${act.jd_highlights.map(h => `<span class="tag">${esc(h)}</span>`).join(' ')}</div>`
+          : '';
+        document.getElementById('dockStrip').innerHTML =
+          `${cvPill}${jdPills}<div><strong>Pre-filled:</strong> ${filled}</div>`;
+
+        const blk = document.getElementById('dockBlocker');
+        if (act.blocker) {
+          blk.classList.remove('hidden');
+          blk.innerHTML = `<svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span>${esc(act.blocker)}</span>`;
+        } else {
+          blk.classList.add('hidden');
+        }
+
+        const copyItems = [
+          ['Email', p.email],
+          ['Phone', p.phone],
+          ['LinkedIn', p.linkedin_url],
+          ['GitHub', p.portfolio_url],
+          ['Cover Note', act.cover_note || p.cover_note],
+          ['Exp (yrs)', p.years_of_experience],
+          ['Notice', p.notice_period_days],
+          ['Salary', p.expected_salary_idr],
+        ].filter(([, v]) => Boolean(v));
+        document.getElementById('dockCopyBar').innerHTML =
+          '<span style="font-size:11.5px; color:var(--muted); margin-right:2px;">Copy:</span>' +
+          copyItems.map(([lbl, val]) =>
+            `<button class="btn xs" onclick="copySnippet(${esc(JSON.stringify(lbl))}, ${esc(JSON.stringify(val))})">${esc(lbl)}</button>`
+          ).join('');
+
+        document.getElementById('dockActions').innerHTML = `
+          <button class="btn xs" onclick="reprefillActive()">
+            <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+            Re-Prefill
+          </button>
+          <button class="btn ok xs" onclick="markJobFromDock(${act.job_id}, 'applied', true)">
+            <svg class="ico ico-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+            Applied &amp; Next
+          </button>
+          <button class="btn xs" onclick="markJobFromDock(${act.job_id}, 'applied', false)">Applied</button>
+          <button class="btn xs" onclick="markJobFromDock(${act.job_id}, 'skipped', true)">Skip &amp; Next</button>
+          <button class="btn danger xs" onclick="markJobFromDock(${act.job_id}, 'failed', false)">Failed</button>
+        `;
+      } else {
+        dock.classList.add('hidden');
+      }
+
+      // Logs
+      const logs = st.logs || [];
+      if (logs.length) {
+        const last = logs[logs.length - 1];
+        document.getElementById('lastLogPreview').textContent = `[${last.ts}] ${last.message}`;
+      }
+      const logBox = document.getElementById('logBox');
+      logBox.innerHTML = logs.map(l =>
+        `<div class="log-line"><span class="log-ts">${esc(l.ts)}</span><span class="log-${esc(l.level)}">${esc(l.message)}</span></div>`
+      ).join('');
+      logBox.scrollTop = logBox.scrollHeight;
+
+      if (lastBusy && !st.busy) {
+        loadJobs();
+      }
+      lastBusy = st.busy;
+    }
+
+    function renderMatchTags(reason) {
+      if (!reason || !reason.startsWith('matched:')) return '';
+      return reason.replace(/^matched:\s*/, '').split(',').map(t => t.trim()).filter(Boolean)
+        .map(t => `<span class="tag">${esc(t)}</span>`).join('');
+    }
+
+    function applyPreset(preset, btn) {
+      currentPreset = preset;
+      document.querySelectorAll('.preset-btn').forEach(el => el.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      loadJobs();
+    }
+
+    function matchesPreset(j) {
+      const hay = `${j.title} ${j.company} ${j.location} ${j.match_reason}`.toLowerCase();
+      if (currentPreset === 'odoo') return hay.includes('odoo') || hay.includes('erp');
+      if (currentPreset === 'python') return hay.includes('python') || hay.includes('backend') || hay.includes('back-end');
+      if (currentPreset === 'remote_jogja') return /remote|wfh|yogyakarta|jogja|sleman/.test(hay);
+      return true;
+    }
+
+    function updateBulkBar() {
+      const bar = document.getElementById('bulkBar');
+      if (!selectedJobIds.size) {
+        bar.innerHTML = '<span class="kbd-hint">j/k move · p prepare · s skip · / search</span>';
+      } else {
+        bar.innerHTML = `
+          <span style="font-size:12px; font-weight:600;">${selectedJobIds.size} selected</span>
+          <button class="btn xs" onclick="bulkMark('shortlisted')">Shortlist</button>
+          <button class="btn xs" onclick="bulkMark('skipped')">Skip</button>
+          <button class="btn ghost xs" onclick="clearSelection()">Clear</button>
+        `;
+      }
+    }
+
+    function toggleJobSelect(id, checked) {
+      if (checked) selectedJobIds.add(id); else selectedJobIds.delete(id);
+      updateBulkBar();
+    }
+    function toggleSelectAllJobs(checked) {
+      selectedJobIds.clear();
+      if (checked) renderedJobs.forEach(j => selectedJobIds.add(j.id));
+      document.querySelectorAll('.job-chk').forEach(el => el.checked = checked);
+      updateBulkBar();
+    }
+    function clearSelection() {
+      selectedJobIds.clear();
+      const sa = document.getElementById('selectAllJobs');
+      if (sa) sa.checked = false;
+      document.querySelectorAll('.job-chk').forEach(el => el.checked = false);
+      updateBulkBar();
+    }
+    async function bulkMark(status) {
+      if (!selectedJobIds.size) return;
+      const res = await api('/api/jobs/bulk-mark', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ job_ids: [...selectedJobIds], status }),
+      });
+      toast(`Updated ${res.updated || 0} jobs to ${status}`);
+      clearSelection();
+      await refreshAll();
+    }
+
+    async function loadJobs() {
+      const status = document.getElementById('filterStatus').value;
+      const platform = document.getElementById('filterPlatform').value;
+      const q = document.getElementById('filterQuery').value;
+      const params = new URLSearchParams();
+      if (status) params.set('status', status);
+      if (platform) params.set('platform', platform);
+      if (q) params.set('q', q);
+
+      const data = await api('/api/jobs?' + params.toString());
+      const body = document.getElementById('jobsBody');
+      const jobs = (data.jobs || []).filter(matchesPreset);
+      renderedJobs = jobs;
+      const sc = document.getElementById('shownCount');
+      if (sc) sc.textContent = `${jobs.length} shown`;
+      if (kbIndex >= jobs.length) kbIndex = jobs.length - 1;
+
+      if (!jobs.length) {
+        body.innerHTML = `
+          <tr><td colspan="7">
+            <div class="empty">
+              <svg class="ico ico-lg" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+              <div class="empty-title">No matching jobs</div>
+              <div>Adjust your filters or run a fresh scan in Search Jobs.</div>
+              <button class="btn xs" style="margin-top:6px;" onclick="setView('search')">Go to Search Jobs</button>
+            </div>
+          </td></tr>`;
+        return;
+      }
+
+      const maxScore = Math.max(10, ...jobs.map(j => j.score || 0));
+      body.innerHTML = jobs.map((j, idx) => {
+        const pct = Math.min(100, Math.round(((j.score || 0) / maxScore) * 100));
+        const cvMeta = j.cv_used ? `<span class="tag cv">${esc(j.cv_used)}</span>` : '';
+        const noteMeta = j.notes ? `<div class="job-meta" style="color:var(--ink-2);">${esc(j.notes)}</div>` : '';
+        return `
+          <tr class="${idx === kbIndex ? 'kb-focus' : ''}">
+            <td><input type="checkbox" class="job-chk" ${selectedJobIds.has(j.id) ? 'checked' : ''} onchange="toggleJobSelect(${j.id}, this.checked)" /></td>
+            <td class="hide-sm" style="font-family:var(--font-mono); color:var(--muted); font-size:11.5px;">#${j.id}</td>
+            <td class="hide-sm">
+              <div class="score-box">
+                <span>${j.score}</span>
+                <div class="score-bar"><div class="score-fill" style="width:${pct}%"></div></div>
+              </div>
+            </td>
+            <td>
+              <a class="job-title" href="${esc(j.url)}" target="_blank">${esc(j.title)}</a>
+              <div class="job-meta">${esc(j.company)} · ${esc(j.location)}</div>
+              ${noteMeta}
+              <div class="tags">${renderMatchTags(j.match_reason)}${cvMeta}</div>
+            </td>
+            <td><span class="tag">${esc(j.platform)}</span></td>
+            <td><span class="badge ${esc(j.status)}">${esc(j.status)}</span></td>
+            <td>
+              <div class="row-acts">
+                <button class="btn primary xs" onclick="prepareApply(${j.id})">Prepare</button>
+                <button class="btn ghost xs icon-only" onclick="markJob(${j.id}, 'shortlisted', false)" title="Shortlist">
+                  <svg class="ico ico-sm" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                </button>
+                <button class="btn ghost xs icon-only" onclick="markJob(${j.id}, 'applied', false)" title="Mark Applied">
+                  <svg class="ico ico-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+                </button>
+                <button class="btn ghost xs icon-only" onclick="markJob(${j.id}, 'interview', false)" title="Mark Interview">
+                  <svg class="ico ico-sm" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                </button>
+                <button class="btn ghost xs icon-only" onclick="markJob(${j.id}, 'skipped', false)" title="Skip">
+                  <svg class="ico ico-sm" viewBox="0 0 24 24"><polyline points="15 10 20 15 15 20"/><path d="M4 4v7a4 4 0 0 0 4 4h12"/></svg>
+                </button>
+                <button class="btn ghost xs icon-only" onclick="blockCompany(${esc(JSON.stringify(j.company))})" title="Block company">
+                  <svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="5.6" y1="5.6" x2="18.4" y2="18.4"/></svg>
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function triggerCvUpload(slot) {
+      pendingCvSlot = slot;
+      const inp = document.getElementById('hiddenCvFile');
+      inp.value = '';
+      inp.click();
+    }
+    function triggerAddCvRule() {
+      const kw = document.getElementById('newCvKeyword').value.trim().toLowerCase();
+      if (!kw) { toast('Enter a keyword first (e.g. odoo, python)', 'error'); return; }
+      triggerCvUpload(kw);
+    }
+    async function handleCvFileSelected(ev) {
+      const file = ev.target.files && ev.target.files[0];
+      if (!file) return;
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      let bin = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) {
+        bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+      }
+      const res = await api('/api/resumes/upload', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ filename: file.name, content_base64: btoa(bin), slot: pendingCvSlot }),
+      });
+      if (!res.ok) { toast(res.error || 'Upload failed', 'error'); return; }
+      document.getElementById('newCvKeyword').value = '';
+      toast(`Uploaded ${res.name}`);
+      await loadStatus();
+    }
+    async function deleteCvRule(slot) {
+      await api('/api/resumes/delete-rule', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ slot }),
+      });
+      toast(`Removed CV rule: ${slot}`);
+      await loadStatus();
+    }
+
+    async function launchBrowser(browserName = 'chrome') {
+      const btn = document.getElementById('topLaunchBtn');
+      btn.disabled = true;
+      const res = await api('/api/browser', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ browser: browserName }),
+      });
+      btn.disabled = false;
+      if (res.ok) toast(`${browserName[0].toUpperCase() + browserName.slice(1)} ready`);
+      else toast(res.error || 'Failed to launch browser', 'error');
+      await loadStatus();
+    }
+
+    function toggleAllPlatforms() {
+      const boxes = [...document.querySelectorAll('input[name="plat"]')];
+      const all = boxes.every(b => b.checked);
+      boxes.forEach(b => b.checked = !all);
+    }
+
+    async function runSearch() {
+      const platforms = [...document.querySelectorAll('input[name="plat"]:checked')].map(b => b.value);
+      if (!platforms.length) { toast('Select at least one platform', 'error'); return; }
+      const withinVal = document.getElementById('searchWithin').value;
+      const earlyOnly = document.getElementById('searchEarlyOnly').checked;
+      const res = await api('/api/search', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({
+          platforms,
+          posted_within_minutes: withinVal ? Number(withinVal) : null,
+          early_applicant_only: earlyOnly,
+        }),
+      });
+      if (res.ok) toast(`Scanning ${platforms.join(', ')}`);
+      else toast(res.error || res.message, 'error');
+      await loadStatus();
+    }
+
+    async function stopSearch() {
+      await api('/api/search/stop', { method: 'POST', headers: {'Content-Type':'application/json'}, body: '{}' });
+      toast('Stopping after current query...');
+      await loadStatus();
+    }
+
+    async function prepareApply(jobId) {
+      setView('queue');
+      const res = await api('/api/apply/prepare', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ job_id: jobId }),
+      });
+      if (res.ok) toast(`Preparing Job #${res.job_id}`);
+      else toast(res.error || res.message, 'error');
+      await loadStatus();
+    }
+
+    async function reprefillActive() {
+      const res = await api('/api/apply/reprefill', { method: 'POST', headers: {'Content-Type':'application/json'}, body: '{}' });
+      if (res.ok) toast('Re-prefilling active tab...');
+      else toast(res.error || res.message, 'error');
+      await loadStatus();
+    }
+
+    async function copySnippet(label, text) {
+      try {
+        await navigator.clipboard.writeText(text);
+        toast(`Copied ${label}`);
+      } catch {
+        toast('Clipboard unavailable', 'error');
+      }
+    }
+
+    async function markJobFromDock(jobId, status, thenNext) {
+      const noteEl = document.getElementById('dockNote');
+      const notes = noteEl ? noteEl.value.trim() : '';
+      if (noteEl) noteEl.value = '';
+      await markJob(jobId, status, thenNext, notes || null);
+    }
+
+    async function markJob(jobId, status, thenNext, notes = null) {
+      await api('/api/jobs/mark', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ job_id: jobId, status, notes }),
+      });
+      toast(`Job #${jobId} marked ${status}`);
+      await refreshAll();
+      if (thenNext) await prepareApply(null);
+    }
+
+    function changeDailyGoal() {
+      const val = prompt('Daily apply goal:', String(dailyGoal));
+      const num = Number(val);
+      if (num && num > 0 && num <= 200) {
+        dailyGoal = Math.round(num);
+        localStorage.setItem('jobauto-daily-goal', String(dailyGoal));
+        loadStatus();
+      }
+    }
+
+    async function blockCompany(company) {
+      if (!company) return;
+      const res = await api('/api/company/block', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ company }),
+      });
+      if (res.ok) {
+        toast(`Blocked "${company}" (${res.skipped || 0} skipped)`);
+        quickFormLoaded = false;
+        await refreshAll();
+      } else {
+        toast(res.error || 'Block failed', 'error');
+      }
+    }
+
+    async function saveQuickProfile() {
+      const splitList = (id) => document.getElementById(id).value.split(',').map(s => s.trim()).filter(Boolean);
+      const res = await api('/api/profile/quick', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({
+          expected_salary_idr: document.getElementById('qpSalary').value.trim(),
+          notice_period_days: document.getElementById('qpNotice').value.trim(),
+          years_of_experience: document.getElementById('qpExp').value.trim(),
+          keywords: splitList('qpKeywords'),
+          locations: splitList('qpLocations'),
+          exclude_companies: splitList('qpBlocked'),
+        }),
+      });
+      if (res.ok) {
+        toast('Settings saved');
+        await loadStatus();
+      } else {
+        toast(res.error || 'Save failed', 'error');
+      }
+    }
+
+    function openResetModal() { document.getElementById('resetModal').classList.add('open'); }
+    function closeResetModal() { document.getElementById('resetModal').classList.remove('open'); }
+    async function confirmResetDb() {
+      closeResetModal();
+      await api('/api/reset-db', { method: 'POST', headers: {'Content-Type':'application/json'}, body: '{}' });
+      toast('Database reset');
+      await refreshAll();
+    }
+
+    async function openProfileModal() {
+      const data = await api('/api/profile');
+      document.getElementById('profileEditor').value = JSON.stringify(data, null, 2);
+      document.getElementById('profileModal').classList.add('open');
+    }
+    function closeProfileModal() { document.getElementById('profileModal').classList.remove('open'); }
+    async function saveProfile() {
+      try {
+        const parsed = JSON.parse(document.getElementById('profileEditor').value);
+        const res = await api('/api/profile', {
+          method: 'POST',
+          headers: {'Content-Type':'application/json'},
+          body: JSON.stringify(parsed),
+        });
+        if (!res.ok) { toast(res.error || 'Save failed', 'error'); return; }
+        closeProfileModal();
+        toast('profile.json saved');
+        await refreshAll();
+      } catch (e) {
+        toast('Invalid JSON: ' + e.message, 'error');
+      }
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeProfileModal();
+        closeResetModal();
+        closeSidebar();
+        return;
+      }
+      const tag = (e.target && e.target.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+      if (currentView !== 'queue' || !renderedJobs.length) return;
+      if (e.key === '/') {
+        e.preventDefault();
+        document.getElementById('filterQuery').focus();
+      } else if (e.key === 'j') {
+        kbIndex = Math.min(renderedJobs.length - 1, kbIndex + 1);
+        highlightKbRow();
+      } else if (e.key === 'k') {
+        kbIndex = Math.max(0, kbIndex - 1);
+        highlightKbRow();
+      } else if (e.key === 'p' && kbIndex >= 0) {
+        prepareApply(renderedJobs[kbIndex].id);
+      } else if (e.key === 's' && kbIndex >= 0) {
+        markJob(renderedJobs[kbIndex].id, 'skipped', false);
+      }
+    });
+
+    function highlightKbRow() {
+      document.querySelectorAll('#jobsBody tr').forEach((tr, i) => {
+        tr.classList.toggle('kb-focus', i === kbIndex);
+        if (i === kbIndex) tr.scrollIntoView({ block: 'nearest' });
+      });
+    }
+
+    async function refreshAll() {
+      await Promise.all([loadStatus(), loadJobs()]);
+    }
+
+    refreshAll();
+    setInterval(loadStatus, 2500);
+  </script>
+</body>
+</html>

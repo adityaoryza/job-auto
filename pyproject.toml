@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "job-auto"
+version = "1.0.0"
+description = "Semi-automated job search, weighted CV matching, and human-in-the-loop application studio built with Python and Playwright."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Aditya Oryza Mahendra" }]
+dependencies = [
+  "playwright>=1.40.0",
+]
+
+[project.scripts]
+job-auto = "job_auto:main"
+
+[tool.setuptools]
+py-modules = ["job_auto"]
+packages = ["jobauto", "jobauto.platforms"]
+
+[tool.setuptools.package-data]
+jobauto = ["studio_ui.html"]

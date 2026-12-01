@@ -1,0 +1,204 @@
+"""Offline unit tests for job-auto (no browser or network required)."""
+from __future__ import annotations
+
+import base64
+import json
+import shutil
+import tempfile
+import threading
+import unittest
+import urllib.request
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+
+from jobauto.config import AppConfig, FilterConfig, load_config
+from jobauto.platforms import ADAPTERS, get_adapter
+from jobauto.scoring import evaluate_job
+from jobauto.studio import StudioState, make_handler
+from jobauto.tracker import JobTracker
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+EXAMPLE_CONFIG = REPO_ROOT / "profile.example.json"
+
+
+class TestConfigAndScoring(unittest.TestCase):
+    def test_example_config_loads(self) -> None:
+        cfg = load_config(EXAMPLE_CONFIG)
+        self.assertIsInstance(cfg, AppConfig)
+        self.assertTrue(cfg.search.keywords)
+        self.assertIn("Odoo", cfg.candidate.resolved_cover_note("Odoo Developer"))
+        self.assertIn("Backend", cfg.candidate.resolved_cover_note("Python Engineer"))
+
+    def test_weighted_word_boundary_scoring(self) -> None:
+        flt = FilterConfig(
+            must_include_any=["odoo", "erp", "python", "backend"],
+            keyword_weights={"odoo": 5, "python": 3, "erp": 3, "backend": 2},
+            exclude_title_keywords=["intern", "qa", "java"],
+            exclude_companies=["badcorp"],
+            allowed_locations=["indonesia", "remote", "singapore"],
+            min_score=2,
+        )
+        res = evaluate_job("Odoo Developer", "GoodCo", "Remote", "Python PostgreSQL", flt, remote_only=True)
+        self.assertTrue(res.accepted)
+        self.assertEqual(res.score, 8)
+
+        # Word boundary prevents 'erp' matching company 'eRpay' and 'java' blocking 'JavaScript'
+        res_erpay = evaluate_job("JavaScript Backend Developer", "eRpay", "Jakarta, Indonesia", "Node.js", flt)
+        self.assertTrue(res_erpay.accepted)
+        self.assertEqual(res_erpay.score, 2)
+
+        # Exclusions
+        self.assertFalse(evaluate_job("QA Intern", "GoodCo", "Remote", "Python", flt).accepted)
+        self.assertFalse(evaluate_job("Python Developer", "BadCorp", "Remote", "Python", flt).accepted)
+        self.assertFalse(evaluate_job("Python Developer", "GoodCo", "Riyadh, Saudi Arabia", "Onsite", flt).accepted)
+
+
+class TestPlatformUrls(unittest.TestCase):
+    def test_all_adapters_build_valid_urls(self) -> None:
+        for name in sorted(ADAPTERS):
+            adapter = get_adapter(name)
+            url = adapter.build_search_url(
+                "Odoo Developer",
+                "Jakarta",
+                remote_only=True,
+                easy_apply_only=True,
+                posted_within_minutes=60,
+                early_applicant_only=True,
+            )
+            self.assertTrue(url.startswith("https://"), f"{name}: {url}")
+            if name == "linkedin":
+                self.assertIn("f_TPR=r3600", url)
+                self.assertIn("f_EA=true", url)
+                self.assertIn("sortBy=DD", url)
+            elif name == "jobstreet":
+                self.assertIn("daterange=1", url)
+            elif name == "indeed":
+                self.assertIn("fromage=1", url)
+            elif name == "glints":
+                self.assertIn("sortBy=LATEST", url)
+
+
+class TestTrackerAndStudioApi(unittest.TestCase):
+    def test_tracker_dedupe_lifecycle_and_block(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            db = Path(tmp) / "jobs.db"
+            csv_out = Path(tmp) / "jobs.csv"
+            tr = JobTracker(db)
+
+            new1, id1 = tr.upsert_job(
+                platform="linkedin",
+                external_id="1001",
+                title="Odoo Developer",
+                company="Acme",
+                location="Remote",
+                url="https://www.linkedin.com/jobs/view/1001/#top",
+                score=8,
+            )
+            new2, id2 = tr.upsert_job(
+                platform="linkedin",
+                external_id="1001",
+                title="Odoo Developer",
+                company="Acme",
+                location="Remote",
+                url="https://www.linkedin.com/jobs/view/1001/",
+                score=8,
+            )
+            self.assertTrue(new1)
+            self.assertFalse(new2)
+            self.assertEqual(id1, id2)
+
+            tr.update_status(id1, "applied", notes="sent via studio", cv_used="cv-odoo.pdf")
+            job = tr.get_job(id1)
+            self.assertIsNotNone(job)
+            assert job is not None
+            self.assertEqual(job.status, "applied")
+            self.assertEqual(job.cv_used, "cv-odoo.pdf")
+            self.assertTrue(bool(job.applied_at))
+            self.assertEqual(tr.stats()["applied_today"], 1)
+
+            _, id3 = tr.upsert_job(
+                platform="glints",
+                external_id="2002",
+                title="Backend Engineer",
+                company="SpamAgency",
+                location="Jakarta",
+                url="https://glints.com/id/opportunities/jobs/2002",
+                score=5,
+            )
+            self.assertEqual(tr.skip_company("SpamAgency"), 1)
+            self.assertEqual(tr.get_job(id3).status, "skipped")
+
+            tr.export_csv(csv_out)
+            csv_text = csv_out.read_text(encoding="utf-8")
+            self.assertIn("cv-odoo.pdf", csv_text)
+            self.assertIn("Acme", csv_text)
+
+    def test_studio_http_endpoints(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = Path(tmp) / "profile.json"
+            shutil.copy(EXAMPLE_CONFIG, cfg)
+            db = Path(tmp) / "jobs.db"
+            tr = JobTracker(db)
+            _, jid = tr.upsert_job(
+                platform="glints",
+                external_id="3003",
+                title="Python Developer",
+                company="BlockMe",
+                location="Remote",
+                url="https://example.com/3003",
+                score=6,
+            )
+
+            st = StudioState(cfg, db, None)
+            srv = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(st))
+            port = srv.server_address[1]
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+            try:
+                html = urllib.request.urlopen(f"http://127.0.0.1:{port}/").read().decode("utf-8")
+                self.assertIn("Job-Auto Studio", html)
+
+                status = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{port}/api/status").read().decode())
+                self.assertEqual(status["stats"]["total"], 1)
+
+                # Block company
+                req = urllib.request.Request(
+                    f"http://127.0.0.1:{port}/api/company/block",
+                    data=json.dumps({"company": "BlockMe"}).encode(),
+                    headers={"Content-Type": "application/json"},
+                )
+                res = json.loads(urllib.request.urlopen(req).read().decode())
+                self.assertTrue(res["ok"])
+                self.assertEqual(tr.get_job(jid).status, "skipped")
+
+                # Quick profile update
+                req2 = urllib.request.Request(
+                    f"http://127.0.0.1:{port}/api/profile/quick",
+                    data=json.dumps({"expected_salary_idr": "18000000", "notice_period_days": "14"}).encode(),
+                    headers={"Content-Type": "application/json"},
+                )
+                res2 = json.loads(urllib.request.urlopen(req2).read().decode())
+                self.assertTrue(res2["ok"])
+                self.assertEqual(json.loads(cfg.read_text(encoding="utf-8"))["candidate"]["expected_salary_idr"], "18000000")
+
+                # Dynamic CV upload (cleaned up after check)
+                req3 = urllib.request.Request(
+                    f"http://127.0.0.1:{port}/api/resumes/upload",
+                    data=json.dumps(
+                        {
+                            "filename": "unittest-dummy.pdf",
+                            "content_base64": base64.b64encode(b"%PDF-1.4 dummy").decode(),
+                            "slot": "default",
+                        }
+                    ).encode(),
+                    headers={"Content-Type": "application/json"},
+                )
+                res3 = json.loads(urllib.request.urlopen(req3).read().decode())
+                self.assertTrue(res3["ok"])
+                Path(res3["path"]).unlink(missing_ok=True)
+            finally:
+                srv.shutdown()
+                srv.server_close()
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,306 @@
+"""Base classes and shared Playwright helpers for job platform adapters."""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+import re
+from typing import TYPE_CHECKING
+
+from ..config import AppConfig
+
+if TYPE_CHECKING:
+    from playwright.sync_api import Locator, Page
+
+
+@dataclass
+class JobListing:
+    platform: str
+    external_id: str
+    title: str
+    company: str
+    location: str
+    url: str
+    easy_apply: bool = False
+    snippet: str = ""
+
+
+@dataclass
+class PrefillReport:
+    opened_form: bool
+    filled_fields: list[str] = field(default_factory=list)
+    uploaded_resume: bool = False
+    cv_used: str = ""
+    jd_highlights: list[str] = field(default_factory=list)
+    blocker: str | None = None
+    notes: list[str] = field(default_factory=list)
+
+
+def scan_jd_highlights(page: Page) -> list[str]:
+    """Extract quick JD signals (experience years, work mode, salary mention) for review."""
+    highlights: list[str] = []
+    try:
+        text = (page.locator("body").inner_text(timeout=2500) or "")[:8000]
+    except Exception:
+        return highlights
+    low = text.lower()
+
+    exp_match = re.search(r"(\d+\s*[-–+]\s*\d*\s*(?:years?|yrs?|tahun))", low)
+    if exp_match:
+        highlights.append("Exp: " + " ".join(exp_match.group(1).split()))
+
+    for mode, label in (
+        (r"\b(remote|wfh|work from home)\b", "Remote/WFH"),
+        (r"\b(hybrid)\b", "Hybrid"),
+        (r"\b(on-?site|onsite|wfo)\b", "Onsite/WFO"),
+    ):
+        if re.search(mode, low):
+            highlights.append(label)
+            break
+
+    sal_match = re.search(r"((?:idr|rp\.?|sgd|\$)\s?[\d.,]+(?:\s*(?:jt|juta|m|k))?(?:\s*[-–]\s*(?:idr|rp\.?|sgd|\$)?\s?[\d.,]+(?:\s*(?:jt|juta|m|k))?)?)", text, re.I)
+    if sal_match:
+        highlights.append("Salary: " + " ".join(sal_match.group(1).split())[:32])
+
+    return highlights[:4]
+
+
+BLOCKER_PATTERNS = (
+    ("captcha", ("captcha", "hcaptcha", "recaptcha", "verify you are human", "cloudflare", "turnstile")),
+    ("login_required", ("sign in to continue", "log in to apply", "authwall", "join now to apply")),
+)
+
+
+def detect_blocker(page: Page) -> str | None:
+    """Detect login walls or anti-bot/CAPTCHA gates without attempting to bypass them."""
+    url_l = page.url.lower()
+    if any(tok in url_l for tok in ("/login", "/authwall", "/checkpoint", "/challenge", "captcha")):
+        return f"Verification or login required at {page.url}"
+    try:
+        body_text = (page.locator("body").inner_text(timeout=3000) or "").lower()[:4000]
+    except Exception:
+        return None
+    for label, markers in BLOCKER_PATTERNS:
+        if any(m in body_text for m in markers):
+            return f"{label} detected on page"
+    return None
+
+
+def extract_text_first(root: Locator, selectors: tuple[str, ...]) -> str:
+    for sel in selectors:
+        try:
+            loc = root.locator(sel).first
+            if loc.count() > 0:
+                text = loc.inner_text(timeout=1500).strip()
+                if text:
+                    return " ".join(text.split())
+        except Exception:
+            continue
+    return ""
+
+
+def click_first_visible(page: Page, selectors: tuple[str, ...], timeout_ms: int = 3500) -> str | None:
+    for sel in selectors:
+        try:
+            loc = page.locator(sel).first
+            if loc.count() > 0 and loc.is_visible(timeout=timeout_ms):
+                loc.click(timeout=timeout_ms)
+                return sel
+        except Exception:
+            continue
+    return None
+
+
+def _try_fill_input(locator: Locator, value: str) -> bool:
+    if not value:
+        return False
+    try:
+        if not locator.is_visible(timeout=1000) or not locator.is_editable(timeout=1000):
+            return False
+        current = locator.input_value(timeout=1000).strip()
+        if current:
+            return False
+        locator.fill(value, timeout=2000)
+        return True
+    except Exception:
+        return False
+
+
+def _get_field_context(page: Page, locator: Locator) -> str:
+    """Collect label, aria-label, placeholder, and name text for an input/select/textarea."""
+    parts: list[str] = []
+    for attr in ("aria-label", "placeholder", "name", "id"):
+        try:
+            val = locator.get_attribute(attr, timeout=300)
+            if val:
+                parts.append(val)
+        except Exception:
+            pass
+    try:
+        el_id = locator.get_attribute("id", timeout=300)
+        if el_id:
+            lbl = page.locator(f"label[for='{el_id}']").first
+            if lbl.count() > 0:
+                txt = lbl.inner_text(timeout=400).strip()
+                if txt:
+                    parts.append(txt)
+    except Exception:
+        pass
+    try:
+        parent_lbl = locator.locator("xpath=ancestor::label[1]").first
+        if parent_lbl.count() > 0:
+            txt = parent_lbl.inner_text(timeout=400).strip()
+            if txt:
+                parts.append(txt)
+    except Exception:
+        pass
+    return " ".join(parts).lower()
+
+
+def prefill_common_fields(page: Page, config: AppConfig, job_title: str = "") -> tuple[list[str], bool]:
+    """Best-effort pre-fill of standard empty inputs, selects, cover notes, and resume upload.
+
+    Never clicks the final Submit button.
+    """
+    filled: list[str] = []
+    uploaded_resume = False
+    cand = config.candidate
+
+    field_rules: list[tuple[str, tuple[str, ...], str]] = [
+        ("email", ("input[type='email']", "input[name*='email' i]", "input[id*='email' i]"), cand.email),
+        ("phone", ("input[type='tel']", "input[name*='phone' i]", "input[id*='phone' i]", "input[name*='mobile' i]"), cand.phone),
+        ("first_name", ("input[name*='first' i]", "input[id*='first' i]"), cand.first_name),
+        ("last_name", ("input[name*='last' i]", "input[id*='last' i]"), cand.last_name),
+        ("full_name", ("input[name='name' i]", "input[name*='fullname' i]", "input[id*='fullname' i]"), cand.full_name),
+        ("linkedin", ("input[name*='linkedin' i]", "input[id*='linkedin' i]"), cand.linkedin_url),
+        ("portfolio", ("input[name*='portfolio' i]", "input[name*='website' i]", "input[name*='github' i]"), cand.portfolio_url),
+        ("city", ("input[name*='city' i]", "input[id*='city' i]"), cand.city),
+    ]
+
+    for label, selectors, value in field_rules:
+        if not value:
+            continue
+        for sel in selectors:
+            try:
+                loc = page.locator(sel).first
+                if loc.count() > 0 and _try_fill_input(loc, value):
+                    filled.append(label)
+                    break
+            except Exception:
+                continue
+
+    # Combine screening answers with standard candidate fields
+    qa_map: dict[str, str] = dict(config.screening_answers)
+    if cand.expected_salary_idr and "salary" not in qa_map:
+        qa_map["salary"] = cand.expected_salary_idr
+    if cand.notice_period_days and "notice" not in qa_map:
+        qa_map["notice"] = cand.notice_period_days
+    if cand.years_of_experience and "experience" not in qa_map:
+        qa_map["experience"] = cand.years_of_experience
+    if cand.linkedin_url and "linkedin" not in qa_map:
+        qa_map["linkedin"] = cand.linkedin_url
+    if cand.portfolio_url and "github" not in qa_map:
+        qa_map["github"] = cand.portfolio_url
+
+    # Fill text/number inputs and cover-note textareas using <label> + attributes
+    try:
+        inputs = page.locator("input[type='text'], input[type='number'], textarea")
+        count = min(inputs.count(), 30)
+        for i in range(count):
+            inp = inputs.nth(i)
+            try:
+                if not inp.is_visible(timeout=400) or not inp.is_editable(timeout=400):
+                    continue
+                if inp.input_value(timeout=400).strip():
+                    continue
+                meta = _get_field_context(page, inp)
+                if not meta:
+                    continue
+                tag = inp.evaluate("el => el.tagName.toLowerCase()")
+                cover = cand.resolved_cover_note(job_title or page.title())
+                if tag == "textarea" and cover and any(
+                    k in meta for k in ("cover", "message", "note", "introduce", "summary", "why", "tentang")
+                ):
+                    inp.fill(cover, timeout=1500)
+                    filled.append("cover_note")
+                    continue
+                for key, answer in qa_map.items():
+                    if key in meta and answer:
+                        inp.fill(answer, timeout=1500)
+                        filled.append(f"qa:{key}")
+                        break
+            except Exception:
+                continue
+    except Exception:
+        pass
+
+    # Fill <select> dropdowns matching screening_answers
+    if qa_map:
+        try:
+            selects = page.locator("select")
+            count = min(selects.count(), 15)
+            for i in range(count):
+                sel_el = selects.nth(i)
+                try:
+                    if not sel_el.is_visible(timeout=400):
+                        continue
+                    meta = _get_field_context(page, sel_el)
+                    if not meta:
+                        continue
+                    for key, answer in qa_map.items():
+                        if key in meta and answer:
+                            options = sel_el.locator("option").all_inner_texts()
+                            match_opt = next((o for o in options if answer.lower() in o.lower()), None)
+                            if match_opt:
+                                sel_el.select_option(label=match_opt, timeout=1500)
+                                filled.append(f"select:{key}")
+                            break
+                except Exception:
+                    continue
+        except Exception:
+            pass
+
+    # Resume file input (if configured and file exists)
+    resume = cand.resolved_resume_path(job_title or page.title())
+    if resume:
+        try:
+            file_inputs = page.locator("input[type='file']")
+            if file_inputs.count() > 0:
+                file_inputs.first.set_input_files(str(resume), timeout=5000)
+                uploaded_resume = True
+                filled.append(f"resume:{resume.name}")
+        except Exception:
+            pass
+
+    return filled, uploaded_resume
+
+
+class BaseAdapter:
+    name: str = ""
+
+    def build_search_url(
+        self,
+        keyword: str,
+        location: str,
+        *,
+        remote_only: bool = False,
+        easy_apply_only: bool = True,
+        posted_within_minutes: int | None = None,
+        early_applicant_only: bool = False,
+    ) -> str:
+        raise NotImplementedError
+
+    def search(
+        self,
+        page: Page,
+        keyword: str,
+        location: str,
+        *,
+        max_results: int = 20,
+        remote_only: bool = False,
+        easy_apply_only: bool = True,
+        posted_within_minutes: int | None = None,
+        early_applicant_only: bool = False,
+    ) -> list[JobListing]:
+        raise NotImplementedError
+
+    def prepare_application(self, page: Page, job_url: str, config: AppConfig) -> PrefillReport:
+        raise NotImplementedError

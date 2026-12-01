@@ -1,0 +1,25 @@
+# Credentials and browser sessions (never commit)
+.auth/
+.env
+.env.*
+
+# Personal profile, resumes, tracker DB, and evidence
+profile.json
+resumes/
+*.pdf
+*.docx
+data/
+evidence/
+
+# Python / build / IDE artifacts
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.DS_Store
+Thumbs.db
