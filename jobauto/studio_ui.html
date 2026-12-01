@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="id" data-theme="light">
+<html lang="id">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -8,1167 +8,326 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
   <style>
-    :root {
-      --bg: #fafafa;
-      --surface: #ffffff;
-      --surface-2: #f4f4f5;
-      --surface-hover: #f4f4f5;
-      --border: #e4e4e7;
-      --border-strong: #d4d4d8;
-      --ink: #09090b;
-      --ink-2: #3f3f46;
-      --muted: #71717a;
-      --accent: #2563eb;
-      --accent-hover: #1d4ed8;
-      --accent-soft: #eff6ff;
-      --accent-border: #bfdbfe;
-      --ok: #059669;
-      --ok-soft: #ecfdf5;
-      --ok-border: #a7f3d0;
-      --warn: #d97706;
-      --warn-soft: #fffbeb;
-      --warn-border: #fde68a;
-      --danger: #dc2626;
-      --danger-soft: #fef2f2;
-      --danger-border: #fecaca;
-      --ring: rgba(37, 99, 235, 0.28);
-      --r-sm: 6px;
-      --r-md: 8px;
-      --r-lg: 12px;
-      --shadow-xs: 0 1px 2px rgba(9, 9, 11, 0.04);
-      --shadow-sm: 0 1px 3px rgba(9, 9, 11, 0.06), 0 1px 2px rgba(9, 9, 11, 0.04);
-      --shadow-md: 0 8px 24px rgba(9, 9, 11, 0.08), 0 2px 6px rgba(9, 9, 11, 0.04);
-      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      --sidebar-w: 248px;
-      --topbar-h: 56px;
-    }
-
-    [data-theme="dark"] {
-      --bg: #0c0c0e;
-      --surface: #141417;
-      --surface-2: #1c1c21;
-      --surface-hover: #222228;
-      --border: #27272d;
-      --border-strong: #383842;
-      --ink: #fafafa;
-      --ink-2: #d4d4d8;
-      --muted: #8b8b97;
-      --accent: #3b82f6;
-      --accent-hover: #2563eb;
-      --accent-soft: rgba(59, 130, 246, 0.14);
-      --accent-border: rgba(59, 130, 246, 0.34);
-      --ok: #34d399;
-      --ok-soft: rgba(52, 211, 153, 0.12);
-      --ok-border: rgba(52, 211, 153, 0.28);
-      --warn: #fbbf24;
-      --warn-soft: rgba(251, 191, 36, 0.12);
-      --warn-border: rgba(251, 191, 36, 0.28);
-      --danger: #f87171;
-      --danger-soft: rgba(248, 113, 113, 0.12);
-      --danger-border: rgba(248, 113, 113, 0.28);
-      --ring: rgba(59, 130, 246, 0.38);
-      --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
-      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.4);
-      --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.55);
-    }
-
-    *, *::before, *::after { box-sizing: border-box; }
-    html, body { height: 100%; }
-    body {
-      margin: 0;
-      font-family: var(--font-sans);
-      font-size: 13.5px;
-      line-height: 1.5;
-      color: var(--ink);
-      background: var(--bg);
-      overflow-x: hidden;
-      -webkit-font-smoothing: antialiased;
-      -moz-osx-font-smoothing: grayscale;
-    }
-
+    * { scrollbar-width: thin; scrollbar-color: #d4d4d8 transparent; }
+    .dark * { scrollbar-color: #3f3f46 transparent; }
     input[type="checkbox"] {
       appearance: none;
       -webkit-appearance: none;
       width: 15px;
       height: 15px;
       border-radius: 4px;
-      border: 1.5px solid var(--border-strong);
-      background: var(--surface);
+      border: 1.5px solid #d4d4d8;
+      background: #ffffff;
       display: inline-grid;
       place-content: center;
       cursor: pointer;
       flex-shrink: 0;
-      margin: 0;
-      transition: background 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+      transition: all 0.12s ease;
     }
-    input[type="checkbox"]:hover { border-color: var(--accent); }
+    .dark input[type="checkbox"] { border-color: #52525b; background: #18181b; }
+    input[type="checkbox"]:hover { border-color: #2563eb; }
     input[type="checkbox"]:checked {
-      background-color: var(--accent);
-      border-color: var(--accent);
+      background-color: #2563eb;
+      border-color: #2563eb;
       background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='3.5 8.5 6.5 11.5 12.5 4.5'/%3E%3C/svg%3E");
-      background-size: 12px 12px;
+      background-size: 11px 11px;
       background-position: center;
       background-repeat: no-repeat;
     }
-
-    :focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 1px;
-    }
-
-    * { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
-    *::-webkit-scrollbar { width: 6px; height: 6px; }
-    *::-webkit-scrollbar-track { background: transparent; }
-    *::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 99px; }
-
-    svg.ico {
-      width: 15px;
-      height: 15px;
-      stroke: currentColor;
-      fill: none;
-      stroke-width: 1.75;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-      flex-shrink: 0;
-    }
-    svg.ico-sm { width: 13.5px; height: 13.5px; }
-    svg.ico-lg { width: 20px; height: 20px; }
-
-    /* LAYOUT SHELL */
-    .shell {
-      display: grid;
-      grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
-      min-height: 100vh;
-    }
-
-    /* SIDEBAR */
-    .sidebar-backdrop {
-      display: none;
-      position: fixed;
-      inset: 0;
-      background: rgba(9, 9, 11, 0.45);
-      backdrop-filter: blur(2px);
-      z-index: 30;
-    }
-    .sidebar-backdrop.open { display: block; }
-
-    aside.sidebar {
-      background: var(--surface);
-      border-right: 1px solid var(--border);
-      display: flex;
-      flex-direction: column;
-      padding: 14px 12px;
-      gap: 14px;
-      position: sticky;
-      top: 0;
-      height: 100vh;
-      overflow-y: auto;
-      z-index: 35;
-    }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 4px 8px;
-    }
-    .brand-left {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .brand-mark {
-      width: 24px;
-      height: 24px;
-      border-radius: 6px;
-      background: var(--ink);
-      color: var(--surface);
-      display: grid;
-      place-items: center;
-      font-weight: 700;
-      font-size: 11px;
-      letter-spacing: -0.03em;
-    }
-    .brand-name {
-      font-size: 14px;
-      font-weight: 600;
-      letter-spacing: -0.02em;
-      color: var(--ink);
-    }
-    .brand-ver {
-      font-family: var(--font-mono);
-      font-size: 10.5px;
-      color: var(--muted);
-      padding: 1px 5px;
-      border-radius: 4px;
-      background: var(--surface-2);
-    }
-
-    .nav-group-label {
-      font-size: 11px;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--muted);
-      padding: 0 8px;
-      margin-bottom: 6px;
-    }
-
-    .nav-list { display: flex; flex-direction: column; gap: 2px; }
-    .nav-btn {
-      display: flex;
-      align-items: flex-start;
-      gap: 10px;
-      width: 100%;
-      padding: 8px 10px;
-      border-radius: var(--r-md);
-      border: 1px solid transparent;
-      background: transparent;
-      color: var(--ink-2);
-      cursor: pointer;
-      text-align: left;
-      transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
-    }
-    .nav-btn:hover { background: var(--surface-hover); color: var(--ink); }
-    .nav-btn.active {
-      background: var(--surface-2);
-      border-color: var(--border);
-      color: var(--ink);
-    }
-    .nav-btn .nav-icon {
-      margin-top: 2px;
-      color: var(--muted);
-    }
-    .nav-btn.active .nav-icon { color: var(--accent); }
-    .nav-text { min-width: 0; flex: 1; }
-    .nav-title { font-size: 13px; font-weight: 500; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-    .nav-btn.active .nav-title { font-weight: 600; }
-    .nav-step-num { font-family: var(--font-mono); font-size: 10.5px; color: var(--muted); }
-    .nav-sub { font-size: 11.5px; color: var(--muted); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-    .dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: var(--border-strong);
-      display: inline-block;
-      margin-right: 5px;
-      vertical-align: middle;
-    }
-    .dot.ok { background: var(--ok); }
-    .dot.warn { background: var(--warn); }
-    .dot.busy { background: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
-    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
-
-    .pipe-list { display: flex; flex-direction: column; gap: 1px; }
-    .pipe-btn {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      width: 100%;
-      padding: 6px 10px;
-      border-radius: var(--r-sm);
-      border: none;
-      background: transparent;
-      color: var(--ink-2);
-      font-size: 12.5px;
-      cursor: pointer;
-      text-align: left;
-      transition: background 0.1s ease, color 0.1s ease;
-    }
-    .pipe-btn:hover { background: var(--surface-hover); color: var(--ink); }
-    .pipe-btn.selected { background: var(--surface-2); color: var(--ink); font-weight: 600; }
-    .pipe-num {
-      font-family: var(--font-mono);
-      font-variant-numeric: tabular-nums;
-      font-size: 11.5px;
-      color: var(--muted);
-    }
-
-    .sidebar-foot {
-      margin-top: auto;
-      padding-top: 12px;
-      border-top: 1px solid var(--border);
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      position: relative;
-    }
-    .account-wrap { position: relative; }
-    .account-btn {
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      width: 100%;
-      padding: 7px 8px;
-      border-radius: var(--r-md);
-      border: 1px solid var(--border);
-      background: var(--bg);
-      color: var(--ink);
-      cursor: pointer;
-      text-align: left;
-      transition: background 0.12s ease, border-color 0.12s ease;
-    }
-    .account-btn:hover { background: var(--surface-hover); border-color: var(--border-strong); }
-    .avatar {
-      width: 28px;
-      height: 28px;
-      border-radius: 7px;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      color: var(--ink);
-      font-size: 11px;
-      font-weight: 700;
-      display: grid;
-      place-items: center;
-      flex-shrink: 0;
-      letter-spacing: -0.02em;
-    }
-    .account-info { min-width: 0; flex: 1; }
-    .account-name { font-size: 12.5px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.3; }
-    .account-email { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.3; }
-    .account-menu {
-      display: none;
-      position: absolute;
-      left: 0;
-      right: 0;
-      bottom: calc(100% + 6px);
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--r-md);
-      box-shadow: var(--shadow-md);
-      padding: 4px;
-      z-index: 45;
-    }
-    .account-menu.open { display: flex; flex-direction: column; gap: 2px; }
-    .account-opt {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      width: 100%;
-      padding: 7px 8px;
-      border: none;
-      border-radius: var(--r-sm);
-      background: transparent;
-      color: var(--ink);
-      font-family: var(--font-sans);
-      font-size: 12.5px;
-      font-weight: 500;
-      cursor: pointer;
-      text-align: left;
-    }
-    .account-opt:hover { background: var(--surface-hover); }
-    .account-opt.active { background: var(--surface-2); font-weight: 600; }
-
-    /* MAIN AREA */
-    .main {
-      display: flex;
-      flex-direction: column;
-      min-width: 0;
-    }
-
-    .topbar {
-      position: sticky;
-      top: 0;
-      z-index: 20;
-      height: var(--topbar-h);
-      background: var(--bg);
-      border-bottom: 1px solid var(--border);
-      padding: 0 24px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
-    .topbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
-    .menu-toggle { display: none; }
-    .page-title {
-      margin: 0;
-      font-size: 14.5px;
-      font-weight: 600;
-      letter-spacing: -0.015em;
-      white-space: nowrap;
-    }
-    .status-chip {
-      display: inline-flex;
-      align-items: center;
-      height: 24px;
-      padding: 0 9px;
-      border-radius: 999px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      font-size: 11.5px;
-      color: var(--ink-2);
-      max-width: 300px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .topbar-right { display: flex; align-items: center; gap: 8px; }
-
-    .container {
-      width: 100%;
-      max-width: 1680px;
-      margin: 0 auto;
-      padding: 20px 24px 40px;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
-
-    /* BUTTONS */
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      height: 32px;
-      padding: 0 12px;
-      border-radius: var(--r-sm);
-      border: 1px solid var(--border-strong);
-      background: var(--surface);
-      color: var(--ink);
-      font-family: var(--font-sans);
-      font-size: 12.5px;
-      font-weight: 500;
-      text-decoration: none;
-      cursor: pointer;
-      white-space: nowrap;
-      box-shadow: var(--shadow-xs);
-      transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease, transform 0.06s ease;
-    }
-    .btn:hover:not(:disabled) { background: var(--surface-hover); border-color: var(--muted); }
-    .btn:active:not(:disabled) { transform: translateY(0.5px); }
-    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
-    .btn.primary {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #ffffff;
-    }
-    .btn.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
-    .btn.ok {
-      background: var(--ok-soft);
-      border-color: var(--ok-border);
-      color: var(--ok);
-    }
-    .btn.danger {
-      background: var(--danger-soft);
-      border-color: var(--danger-border);
-      color: var(--danger);
-    }
-    .btn.ghost {
-      background: transparent;
-      border-color: transparent;
-      box-shadow: none;
-      color: var(--ink-2);
-    }
-    .btn.ghost:hover:not(:disabled) { background: var(--surface-2); color: var(--ink); }
-    .btn.xs { height: 26px; padding: 0 8px; font-size: 12px; }
-    .btn.icon-only { width: 32px; padding: 0; }
-    .btn.xs.icon-only { width: 26px; padding: 0; }
-    .btn.menu-toggle { display: none; }
-
-    /* CARDS / PANELS */
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--r-lg);
-      box-shadow: var(--shadow-xs);
-    }
-    .card-head {
-      padding: 16px 20px;
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-    .card-title { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: -0.015em; }
-    .card-desc { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
-    .card-body { padding: 18px 20px; }
-
-    /* REVIEW DOCK (STEP 4) */
-    .review-dock {
-      background: var(--surface);
-      border: 1px solid var(--accent-border);
-      border-left: 3px solid var(--accent);
-      border-radius: var(--r-lg);
-      padding: 16px 20px;
-      box-shadow: var(--shadow-sm);
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-    .review-dock.hidden { display: none; }
-    .dock-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-    .dock-kicker {
-      font-family: var(--font-mono);
-      font-size: 10.5px;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: var(--accent);
-    }
-    .dock-title { font-size: 15.5px; font-weight: 600; letter-spacing: -0.015em; margin: 2px 0; }
-    .dock-sub { font-size: 12.5px; color: var(--ink-2); }
-    .dock-strip {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 14px;
-      padding: 10px 12px;
-      border-radius: var(--r-md);
-      background: var(--surface-2);
-      font-size: 12.5px;
-      color: var(--ink-2);
-    }
-    .dock-warn {
-      padding: 10px 12px;
-      border-radius: var(--r-md);
-      background: var(--warn-soft);
-      border: 1px solid var(--warn-border);
-      color: var(--warn);
-      font-size: 12.5px;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .dock-warn.hidden { display: none; }
-    .copy-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-    .dock-footer { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-
-    /* SETUP GRID */
-    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-    .kv-stack { display: flex; flex-direction: column; gap: 8px; }
-    .kv-item {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 10px 12px;
-      border-radius: var(--r-md);
-      border: 1px solid var(--border);
-      background: var(--bg);
-    }
-    .kv-main { min-width: 0; }
-    .kv-title { font-size: 13px; font-weight: 500; color: var(--ink); }
-    .kv-mono { font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-    /* SEARCH CONTROLS */
-    .plat-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
-    .plat-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      height: 34px;
-      padding: 0 12px;
-      border-radius: var(--r-md);
-      border: 1px solid var(--border);
-      background: var(--surface);
-      font-size: 13px;
-      font-weight: 500;
-      color: var(--ink-2);
-      cursor: pointer;
-      user-select: none;
-      transition: all 0.12s ease;
-    }
-    .plat-chip:hover { border-color: var(--border-strong); color: var(--ink); }
-    .plat-chip:has(input:checked) {
-      border-color: var(--accent-border);
-      background: var(--accent-soft);
-      color: var(--accent);
-    }
-    .plat-chip input { accent-color: var(--accent); margin: 0; }
-
-    .freshness-bar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
-      align-items: center;
-      padding: 12px 14px;
-      border-radius: var(--r-md);
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      margin-bottom: 16px;
-    }
-    .progress-box {
-      padding: 10px 12px;
-      border-radius: var(--r-md);
-      background: var(--accent-soft);
-      border: 1px solid var(--accent-border);
-      margin-bottom: 16px;
-    }
-    .progress-box.hidden { display: none; }
-    .progress-meta { display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; color: var(--accent); }
-    .progress-track { height: 5px; background: var(--surface); border-radius: 99px; overflow: hidden; margin-top: 7px; }
-    .progress-fill { height: 100%; background: var(--accent); transition: width 0.25s ease; }
-
-    /* QUEUE TOOLBAR & TABLE */
-    .preset-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      flex-wrap: wrap;
-      padding: 10px 16px;
-      border-bottom: 1px solid var(--border);
-    }
-    .preset-group { display: flex; flex-wrap: wrap; gap: 6px; }
-    .preset-btn {
-      height: 26px;
-      padding: 0 10px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: transparent;
-      color: var(--ink-2);
-      font-family: var(--font-sans);
-      font-size: 12px;
-      font-weight: 500;
-      cursor: pointer;
-      transition: all 0.12s ease;
-    }
-    .preset-btn:hover { background: var(--surface-2); color: var(--ink); }
-    .preset-btn.active {
-      background: var(--ink);
-      border-color: var(--ink);
-      color: var(--surface);
-    }
-
-    .filter-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-      padding: 10px 16px;
-      border-bottom: 1px solid var(--border);
-      background: var(--bg);
-    }
-    .input, .select {
-      height: 32px;
-      padding: 0 10px;
-      border-radius: var(--r-sm);
-      border: 1px solid var(--border-strong);
-      background: var(--surface);
-      color: var(--ink);
-      font-family: var(--font-sans);
-      font-size: 12.5px;
-      outline: none;
-      transition: border-color 0.12s ease, box-shadow 0.12s ease;
-    }
-    .select {
+    select.ui-select {
       appearance: none;
       -webkit-appearance: none;
-      padding-right: 26px;
-      max-width: 168px;
-      text-overflow: ellipsis;
-      cursor: pointer;
+      padding-right: 28px;
       background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2371717a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 8 4 4 4-4'/%3E%3C/svg%3E");
       background-repeat: no-repeat;
       background-position: right 8px center;
       background-size: 14px 14px;
     }
-    .input:hover, .select:hover { border-color: var(--muted); }
-    .input:focus, .select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--ring); }
-    .search-wrap { position: relative; flex: 1; min-width: 170px; }
-    .search-wrap svg.ico { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
-    .search-wrap .input { width: 100%; padding-left: 32px; }
-
-    .table-scroll { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; }
-    th {
-      text-align: left;
-      padding: 9px 12px;
-      font-size: 11px;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--muted);
-      border-bottom: 1px solid var(--border);
-      background: var(--surface);
-      white-space: nowrap;
-    }
-    th.sortable { cursor: pointer; user-select: none; }
-    th.sortable:hover { color: var(--ink); }
-    th.sortable .sort-ind { margin-left: 4px; font-size: 10px; color: var(--accent); }
-    td {
-      padding: 10px 12px;
-      border-bottom: 1px solid var(--border);
-      vertical-align: middle;
-    }
-    tbody tr:last-child td { border-bottom: none; }
-    tbody tr:hover td { background: var(--surface-hover); }
-    tbody tr.kb-focus td { background: var(--accent-soft); }
-
-    .job-title {
-      font-weight: 600;
-      font-size: 13.5px;
-      color: var(--ink);
-      text-decoration: none;
-      letter-spacing: -0.01em;
-    }
-    .job-title:hover { color: var(--accent); text-decoration: underline; }
-    .job-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
-    .tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
-    .tag {
-      font-family: var(--font-mono);
-      font-size: 10.5px;
-      padding: 1px 6px;
-      border-radius: 4px;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      color: var(--ink-2);
-    }
-    .tag.cv { background: var(--ok-soft); border-color: var(--ok-border); color: var(--ok); }
-
-    .score-box {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-family: var(--font-mono);
-      font-variant-numeric: tabular-nums;
-      font-size: 12px;
-      font-weight: 600;
-    }
-    .score-bar { width: 32px; height: 4px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
-    .score-fill { height: 100%; background: var(--accent); border-radius: 99px; }
-
-    .badge {
-      display: inline-flex;
-      align-items: center;
-      height: 22px;
-      padding: 0 8px;
-      border-radius: 999px;
-      font-size: 11px;
-      font-weight: 600;
-      border: 1px solid var(--border);
-      background: var(--surface-2);
-      color: var(--ink-2);
-      text-transform: capitalize;
-      white-space: nowrap;
-    }
-    .badge.ok, .badge.applied, .badge.offer { background: var(--ok-soft); border-color: var(--ok-border); color: var(--ok); }
-    .badge.new, .badge.interview { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent); }
-    .badge.shortlisted { background: var(--warn-soft); border-color: var(--warn-border); color: var(--warn); }
-    .badge.failed, .badge.rejected, .badge.miss { background: var(--danger-soft); border-color: var(--danger-border); color: var(--danger); }
-
-    .row-acts { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
-
-    /* LOGS */
-    .log-head {
-      padding: 10px 16px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      cursor: pointer;
-      user-select: none;
-    }
-    .log-body {
-      border-top: 1px solid var(--border);
-      padding: 10px 16px;
-      max-height: 170px;
-      overflow-y: auto;
-      background: var(--bg);
-      font-family: var(--font-mono);
-      font-size: 11.5px;
-      line-height: 1.65;
-      border-radius: 0 0 var(--r-lg) var(--r-lg);
-    }
-    .log-line { display: flex; gap: 10px; }
-    .log-ts { color: var(--muted); flex-shrink: 0; }
-    .log-ok { color: var(--ok); }
-    .log-warn { color: var(--warn); }
-    .log-error { color: var(--danger); }
-    .log-info { color: var(--ink-2); }
-
-    /* EMPTY STATE */
-    .empty {
-      padding: 48px 20px;
-      text-align: center;
-      color: var(--muted);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 8px;
-    }
-    .empty-title { font-size: 14px; font-weight: 600; color: var(--ink); }
-
-    /* MODALS */
-    .modal-bg {
-      position: fixed;
-      inset: 0;
-      background: rgba(9, 9, 11, 0.5);
-      backdrop-filter: blur(2px);
-      display: none;
-      place-items: center;
-      z-index: 50;
-      padding: 20px;
-    }
-    .modal-bg.open { display: grid; }
-    .modal {
-      width: min(720px, 100%);
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--r-lg);
-      box-shadow: var(--shadow-md);
-      overflow: hidden;
-    }
-    .modal.sm { width: min(420px, 100%); }
-    .modal textarea {
-      width: 100%;
-      min-height: 400px;
-      border: none;
-      border-top: 1px solid var(--border);
-      border-bottom: 1px solid var(--border);
-      padding: 16px 20px;
-      background: var(--bg);
-      color: var(--ink);
-      font-family: var(--font-mono);
-      font-size: 12px;
-      line-height: 1.55;
-      outline: none;
-      resize: vertical;
-    }
-    .modal-foot {
-      padding: 12px 20px;
-      display: flex;
-      justify-content: flex-end;
-      gap: 8px;
-      background: var(--surface);
-    }
-
-    /* TOASTS */
-    .toast-stack {
-      position: fixed;
-      right: 20px;
-      bottom: 20px;
-      z-index: 60;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      max-width: 340px;
-    }
-    .toast {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 10px 14px;
-      border-radius: var(--r-md);
-      background: var(--ink);
-      color: var(--surface);
-      font-size: 12.5px;
-      font-weight: 500;
-      box-shadow: var(--shadow-md);
-      animation: toastIn 0.18s ease;
-    }
-    .toast.error { background: var(--danger); color: #ffffff; }
-    @keyframes toastIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
-
-    .goal-card {
-      padding: 10px 10px;
-      border-radius: var(--r-md);
-      background: var(--bg);
-      border: 1px solid var(--border);
-    }
-    .goal-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 11.5px; }
-    .goal-nums { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-weight: 600; color: var(--ink); cursor: pointer; }
-    .goal-track { height: 4px; background: var(--surface-2); border-radius: 99px; overflow: hidden; margin-top: 6px; }
-    .goal-fill { height: 100%; background: var(--ok); border-radius: 99px; transition: width 0.25s ease; }
-
-    .form-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-    .form-field { display: flex; flex-direction: column; gap: 5px; }
-    .form-field.span-2 { grid-column: span 2; }
-    .form-field.span-3 { grid-column: span 3; }
-    .form-label { font-size: 11.5px; font-weight: 600; color: var(--ink-2); }
-    @media (max-width: 720px) {
-      .form-grid { grid-template-columns: 1fr; }
-      .form-field.span-2, .form-field.span-3 { grid-column: span 1; }
-    }
-
-    .view.hidden { display: none; }
-    .kbd-hint { font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
-
-    /* RESPONSIVE */
-    @media (max-width: 960px) {
-      .shell { grid-template-columns: 1fr; }
-      aside.sidebar {
-        position: fixed;
-        left: 0;
-        top: 0;
-        width: 268px;
-        transform: translateX(-100%);
-        transition: transform 0.2s ease;
-        box-shadow: var(--shadow-md);
-      }
-      aside.sidebar.open { transform: translateX(0); }
-      .btn.menu-toggle { display: inline-flex; }
-      .grid-2 { grid-template-columns: 1fr; }
-      .topbar { padding: 0 14px; }
-      .container { padding: 16px 14px 40px; }
-      .status-chip { display: none; }
-    }
-    @media (max-width: 640px) {
-      .hide-sm { display: none; }
-      .topbar-right .btn span.btn-lbl { display: none; }
-      .kbd-hint { display: none; }
-    }
+    svg.ico { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+    svg.ico-sm { width: 13.5px; height: 13.5px; }
   </style>
 </head>
-<body>
-  <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="closeSidebar()"></div>
+<body class="bg-zinc-50 text-zinc-950 dark:bg-zinc-950 dark:text-zinc-100 font-sans text-[13.5px] antialiased overflow-x-hidden">
+  <!-- Mobile / Half-Screen Drawer Backdrop -->
+  <div id="sidebarBackdrop" onclick="closeSidebar()" class="fixed inset-0 z-30 hidden bg-zinc-950/40 backdrop-blur-[2px] xl:hidden"></div>
 
-  <div class="shell">
-    <!-- SIDEBAR -->
-    <aside class="sidebar" id="sidebar">
-      <div class="brand">
-        <div class="brand-left">
-          <div class="brand-mark">JA</div>
-          <span class="brand-name">Job-Auto</span>
+  <div class="min-h-screen xl:grid xl:grid-cols-[252px_minmax(0,1fr)]">
+    <!-- SIDEBAR (Fixed on >=1280px, Slide-over drawer on <1280px half-screen/mobile) -->
+    <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 flex w-[252px] -translate-x-full flex-col gap-4 overflow-y-auto border-r border-zinc-200 bg-white px-3 py-3.5 transition-transform duration-200 dark:border-zinc-800 dark:bg-zinc-900 xl:sticky xl:top-0 xl:h-screen xl:translate-x-0">
+      <!-- Brand -->
+      <div class="flex items-center justify-between px-2 py-0.5">
+        <div class="flex items-center gap-2">
+          <div class="grid h-6 w-6 place-items-center rounded-md bg-zinc-950 text-[11px] font-bold tracking-tight text-white dark:bg-white dark:text-zinc-950">JA</div>
+          <span class="text-sm font-semibold tracking-tight">Job-Auto</span>
         </div>
-        <span class="brand-ver">studio</span>
+        <span class="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">studio</span>
       </div>
 
+      <!-- Workflow Nav -->
       <div>
-        <div class="nav-group-label">Workflow</div>
-        <div class="nav-list">
-          <button class="nav-btn" id="nav-setup" onclick="setView('setup')">
-            <span class="nav-icon">
-              <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 20h8M12 18v2"/></svg>
-            </span>
-            <div class="nav-text">
-              <div class="nav-title"><span>Browser &amp; Profile</span><span class="nav-step-num">01</span></div>
-              <div class="nav-sub" id="railBrowserMeta"><span class="dot"></span>Checking...</div>
+        <div class="mb-1.5 px-2 text-[10.5px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">Workflow</div>
+        <div class="flex flex-col gap-0.5">
+          <button id="nav-setup" onclick="setView('setup')" class="nav-btn group flex w-full items-start gap-2.5 rounded-lg border border-transparent px-2.5 py-2 text-left transition hover:bg-zinc-100 dark:hover:bg-zinc-800/70">
+            <svg class="ico mt-0.5 text-zinc-400 group-hover:text-zinc-700 dark:group-hover:text-zinc-200" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 20h8M12 18v2"/></svg>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center justify-between gap-1 text-[13px] font-medium">
+                <span>Browser &amp; Profile</span>
+                <span class="font-mono text-[10.5px] text-zinc-400">01</span>
+              </div>
+              <div id="railBrowserMeta" class="truncate text-[11.5px] text-zinc-500">Checking...</div>
             </div>
           </button>
 
-          <button class="nav-btn" id="nav-search" onclick="setView('search')">
-            <span class="nav-icon">
-              <svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-            </span>
-            <div class="nav-text">
-              <div class="nav-title"><span>Search Jobs</span><span class="nav-step-num">02</span></div>
-              <div class="nav-sub" id="railSearchMeta">5 platforms</div>
+          <button id="nav-search" onclick="setView('search')" class="nav-btn group flex w-full items-start gap-2.5 rounded-lg border border-transparent px-2.5 py-2 text-left transition hover:bg-zinc-100 dark:hover:bg-zinc-800/70">
+            <svg class="ico mt-0.5 text-zinc-400 group-hover:text-zinc-700 dark:group-hover:text-zinc-200" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center justify-between gap-1 text-[13px] font-medium">
+                <span>Search Jobs</span>
+                <span class="font-mono text-[10.5px] text-zinc-400">02</span>
+              </div>
+              <div id="railSearchMeta" class="truncate text-[11.5px] text-zinc-500">5 platforms</div>
             </div>
           </button>
 
-          <button class="nav-btn active" id="nav-queue" onclick="setView('queue')">
-            <span class="nav-icon">
-              <svg class="ico" viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-            </span>
-            <div class="nav-text">
-              <div class="nav-title"><span>Queue &amp; Apply</span><span class="nav-step-num">03</span></div>
-              <div class="nav-sub" id="railQueueMeta">0 queued</div>
+          <button id="nav-queue" onclick="setView('queue')" class="nav-btn group flex w-full items-start gap-2.5 rounded-lg border border-transparent px-2.5 py-2 text-left transition hover:bg-zinc-100 dark:hover:bg-zinc-800/70">
+            <svg class="ico mt-0.5 text-zinc-400 group-hover:text-zinc-700 dark:group-hover:text-zinc-200" viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center justify-between gap-1 text-[13px] font-medium">
+                <span>Queue &amp; Apply</span>
+                <span class="font-mono text-[10.5px] text-zinc-400">03</span>
+              </div>
+              <div id="railQueueMeta" class="truncate text-[11.5px] text-zinc-500">0 queued</div>
             </div>
           </button>
         </div>
       </div>
 
+      <!-- Pipeline -->
       <div>
-        <div class="nav-group-label">Pipeline</div>
-        <div class="pipe-list" id="pipelineList"></div>
+        <div class="mb-1.5 px-2 text-[10.5px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">Pipeline</div>
+        <div id="pipelineList" class="flex flex-col gap-0.5"></div>
       </div>
 
-      <div class="sidebar-foot">
-        <div class="goal-card">
-          <div class="goal-head">
-            <span style="color:var(--muted); font-weight:500;">Daily Goal</span>
-            <span class="goal-nums" id="dailyGoalText" onclick="changeDailyGoal()" title="Click to change daily target">0 / 15</span>
+      <!-- Sidebar Footer -->
+      <div class="mt-auto flex flex-col gap-2 border-t border-zinc-200 pt-3 dark:border-zinc-800">
+        <!-- Daily Goal -->
+        <button onclick="changeDailyGoal()" class="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-2 text-left transition hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-950/60 dark:hover:border-zinc-700" title="Click to change daily target">
+          <div class="flex items-center justify-between text-[11.5px]">
+            <span class="font-medium text-zinc-500">Daily Goal</span>
+            <span id="dailyGoalText" class="font-mono font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">0 / 15</span>
           </div>
-          <div class="goal-track"><div class="goal-fill" id="dailyGoalFill" style="width:0%"></div></div>
-        </div>
-        <div class="account-wrap" id="accountWrap">
-          <div class="account-menu" id="accountMenu"></div>
-          <button class="account-btn" id="accountBtn" onclick="toggleAccountMenu()" title="Switch profile">
-            <span class="avatar" id="railUserAvatar">--</span>
-            <div class="account-info">
-              <div class="account-name" id="railUserName">Loading...</div>
-              <div class="account-email" id="railUserEmail">—</div>
+          <div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
+            <div id="dailyGoalFill" class="h-full rounded-full bg-emerald-600 transition-all duration-300" style="width:0%"></div>
+          </div>
+        </button>
+
+        <!-- Account Switcher (Drop-Up Popover) -->
+        <div class="relative" id="accountWrap">
+          <div id="accountMenu" class="absolute inset-x-0 bottom-[calc(100%+6px)] z-50 hidden flex-col gap-0.5 rounded-lg border border-zinc-200 bg-white p-1 shadow-lg dark:border-zinc-700 dark:bg-zinc-900"></div>
+          <button id="accountBtn" onclick="toggleAccountMenu()" class="flex w-full items-center gap-2.5 rounded-lg border border-zinc-200 bg-zinc-50 px-2 py-1.5 text-left transition hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-950/60 dark:hover:border-zinc-700">
+            <span id="railUserAvatar" class="grid h-7 w-7 shrink-0 place-items-center rounded-md border border-zinc-200 bg-white text-[11px] font-bold text-zinc-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100">--</span>
+            <div class="min-w-0 flex-1">
+              <div id="railUserName" class="truncate text-[12.5px] font-semibold leading-tight">Loading...</div>
+              <div id="railUserEmail" class="truncate text-[11px] leading-tight text-zinc-500">—</div>
             </div>
-            <svg class="ico ico-sm hidden" id="railSwitchIcon" viewBox="0 0 24 24" style="color:var(--muted);"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg>
+            <svg id="railSwitchIcon" class="ico ico-sm hidden text-zinc-400" viewBox="0 0 24 24"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg>
           </button>
         </div>
-        <div style="display:flex; gap:6px;">
-          <button class="btn xs" style="flex:1;" onclick="openProfileModal()">
+
+        <!-- JSON + Theme -->
+        <div class="flex gap-1.5">
+          <button onclick="openProfileModal()" class="inline-flex h-7 flex-1 items-center justify-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2 text-xs font-medium text-zinc-700 transition hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700">
             <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>
             Profile JSON
           </button>
-          <button class="btn xs icon-only" onclick="toggleTheme()" title="Toggle theme" id="themeBtn">
+          <button onclick="toggleTheme()" title="Toggle theme" class="inline-flex h-7 w-7 items-center justify-center rounded-md border border-zinc-200 bg-white text-zinc-700 transition hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700">
             <svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
           </button>
         </div>
       </div>
     </aside>
 
-    <!-- MAIN -->
-    <div class="main">
-      <header class="topbar">
-        <div class="topbar-left">
-          <button class="btn icon-only ghost menu-toggle" onclick="openSidebar()" aria-label="Open menu">
+    <!-- MAIN CONTENT -->
+    <div class="flex min-w-0 flex-col">
+      <!-- Topbar -->
+      <header class="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-zinc-200 bg-zinc-50/90 px-4 backdrop-blur-md dark:border-zinc-800 dark:bg-zinc-950/90 sm:px-6">
+        <div class="flex min-w-0 items-center gap-2.5">
+          <button onclick="openSidebar()" aria-label="Open menu" class="inline-flex h-8 w-8 items-center justify-center rounded-md border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 xl:hidden">
             <svg class="ico" viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
           </button>
-          <h1 class="page-title" id="viewTitle">Queue &amp; Apply</h1>
-          <span class="status-chip"><span class="dot ok" id="taskDot"></span><span id="taskLabel">Ready</span></span>
+          <h1 id="viewTitle" class="truncate text-sm font-semibold tracking-tight sm:text-[15px]">Queue &amp; Apply</h1>
+          <span class="hidden items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-2.5 py-0.5 text-[11.5px] font-medium text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 sm:inline-flex">
+            <span id="taskDot" class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+            <span id="taskLabel" class="max-w-[220px] truncate">Ready</span>
+          </span>
         </div>
 
-        <div class="topbar-right">
-          <button class="btn" id="topLaunchBtn" onclick="launchBrowser('chrome')">
+        <div class="flex shrink-0 items-center gap-2">
+          <button id="topLaunchBtn" onclick="launchBrowser('chrome')" class="inline-flex h-8 items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-800 shadow-xs transition hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800">
             <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><path d="M21.17 8H12"/><path d="M3.95 6.06 8.54 14"/><path d="M10.88 21.94 15.46 14"/></svg>
-            <span class="btn-lbl">Launch Chrome</span>
+            <span class="hidden sm:inline">Launch Chrome</span>
           </button>
-          <a class="btn" href="/api/export.csv">
+          <a href="/api/export.csv" class="inline-flex h-8 items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-800 shadow-xs transition hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800">
             <svg class="ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-            <span class="btn-lbl">Export CSV</span>
+            <span class="hidden md:inline">Export CSV</span>
           </a>
-          <button class="btn primary" id="topApplyBtn" onclick="prepareApply(null)">
+          <button id="topApplyBtn" onclick="prepareApply(null)" class="inline-flex h-8 items-center gap-1.5 rounded-md bg-blue-600 px-3 text-xs font-medium text-white shadow-xs transition hover:bg-blue-700 disabled:opacity-50">
             <svg class="ico" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></svg>
-            <span class="btn-lbl">Apply Next</span>
+            <span>Apply Next</span>
           </button>
         </div>
       </header>
 
-      <div class="container">
-        <!-- ACTIVE APPLY REVIEW DOCK -->
-        <section class="review-dock hidden" id="applyDock">
-          <div class="dock-head">
-            <div>
-              <div class="dock-kicker">Step 04 · Review &amp; Submit in Browser</div>
-              <div class="dock-title" id="dockTitle">—</div>
-              <div class="dock-sub" id="dockMeta">—</div>
+      <!-- Workspace Container -->
+      <main class="mx-auto flex w-full max-w-[1440px] flex-col gap-4 p-4 pb-12 sm:p-6">
+        <!-- STEP 4: ACTIVE REVIEW DOCK -->
+        <section id="applyDock" class="hidden flex-col gap-3 rounded-xl border border-blue-200 border-l-4 border-l-blue-600 bg-white p-4 shadow-sm dark:border-blue-900/60 dark:border-l-blue-500 dark:bg-zinc-900 sm:p-5">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400">Step 04 · Review &amp; Submit in Browser</div>
+              <div id="dockTitle" class="mt-0.5 text-[15px] font-semibold tracking-tight">—</div>
+              <div id="dockMeta" class="text-xs text-zinc-500 dark:text-zinc-400">—</div>
             </div>
-            <span class="badge new" id="dockBadge">Ready</span>
+            <span id="dockBadge" class="inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold capitalize text-blue-700 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300">Ready</span>
           </div>
-          <div class="dock-strip" id="dockStrip"></div>
-          <div class="dock-warn hidden" id="dockBlocker"></div>
-          <div class="copy-bar" id="dockCopyBar"></div>
-          <div class="dock-footer">
-            <input class="input" id="dockNote" type="text" placeholder="Optional note (e.g. asked 15M, follow up Friday)..." style="flex:1; min-width:200px;" />
-            <div style="display:flex; flex-wrap:wrap; gap:6px;" id="dockActions"></div>
+          <div id="dockStrip" class="flex flex-wrap gap-3 rounded-lg bg-zinc-100 px-3 py-2 text-xs text-zinc-700 dark:bg-zinc-800/80 dark:text-zinc-200"></div>
+          <div id="dockBlocker" class="hidden items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-300"></div>
+          <div id="dockCopyBar" class="flex flex-wrap items-center gap-1.5"></div>
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <input id="dockNote" type="text" placeholder="Optional note (e.g. asked 15M, follow up Friday)..." class="h-8 flex-1 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 dark:border-zinc-700 dark:bg-zinc-950" />
+            <div id="dockActions" class="flex flex-wrap gap-1.5"></div>
           </div>
         </section>
 
-        <!-- VIEW 01: SETUP -->
-        <section class="view hidden" id="view-setup">
-          <div class="grid-2">
-            <div class="card">
-              <div class="card-head">
+        <!-- VIEW 01: SETUP & PROFILE -->
+        <section id="view-setup" class="view hidden flex-col gap-4">
+          <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <!-- Browser Card -->
+            <div class="rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-5 py-3.5 dark:border-zinc-800">
                 <div>
-                  <h2 class="card-title">Browser Connection (CDP)</h2>
-                  <div class="card-desc">Chrome (port 9222) atau Brave (port 9223) untuk login &amp; pre-fill.</div>
+                  <h2 class="text-sm font-semibold">Browser Connection (CDP)</h2>
+                  <p class="text-xs text-zinc-500">Chrome (port 9222) atau Brave (port 9223) untuk login &amp; pre-fill.</p>
                 </div>
-                <span class="badge" id="setupBrowserBadge">Offline</span>
+                <span id="setupBrowserBadge" class="inline-flex items-center rounded-full border border-zinc-200 bg-zinc-100 px-2.5 py-0.5 text-[11px] font-semibold text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">Offline</span>
               </div>
-              <div class="card-body">
-                <div class="kv-stack">
-                  <div class="kv-item">
-                    <div class="kv-main">
-                      <div class="kv-title">Active Endpoint</div>
-                      <div class="kv-mono" id="setupCdpUrl">http://localhost:9222</div>
-                    </div>
-                    <div style="display:flex; gap:6px;">
-                      <button class="btn primary xs" onclick="launchBrowser('chrome')">Chrome</button>
-                      <button class="btn xs" onclick="launchBrowser('brave')">Brave</button>
-                    </div>
+              <div class="p-5">
+                <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 dark:border-zinc-800 dark:bg-zinc-950/60">
+                  <div class="min-w-0">
+                    <div class="text-[13px] font-medium">Active Endpoint</div>
+                    <div id="setupCdpUrl" class="truncate font-mono text-xs text-zinc-500">http://localhost:9222</div>
+                  </div>
+                  <div class="flex gap-1.5">
+                    <button onclick="launchBrowser('chrome')" class="h-7 rounded-md bg-blue-600 px-3 text-xs font-medium text-white hover:bg-blue-700">Chrome</button>
+                    <button onclick="launchBrowser('brave')" class="h-7 rounded-md border border-zinc-300 bg-white px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">Brave</button>
                   </div>
                 </div>
-                <p style="font-size:12px; color:var(--muted); margin:12px 0 0;">
-                  Login sekali ke LinkedIn, JobStreet, Glints, Kalibrr, dan Indeed di jendela browser tersebut. Session tersimpan permanen di folder profile terpisah.
-                </p>
+                <p class="mt-3 text-xs text-zinc-500">Login sekali ke LinkedIn, JobStreet, Glints, Kalibrr, dan Indeed di browser tersebut. Session tersimpan permanen.</p>
               </div>
             </div>
 
-            <div class="card">
-              <div class="card-head">
+            <!-- CV Routing Card -->
+            <div class="rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-5 py-3.5 dark:border-zinc-800">
                 <div>
-                  <h2 class="card-title">Dynamic CV Routing</h2>
-                  <div class="card-desc">Upload PDF dan atur CV otomatis berdasarkan keyword judul lowongan.</div>
+                  <h2 class="text-sm font-semibold">Dynamic CV Routing</h2>
+                  <p class="text-xs text-zinc-500">Upload PDF &amp; atur CV otomatis berdasarkan keyword judul lowongan.</p>
                 </div>
-                <button class="btn xs" onclick="openProfileModal()">
-                  <svg class="ico ico-sm" viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
-                  JSON
-                </button>
+                <button onclick="openProfileModal()" class="inline-flex h-7 items-center gap-1 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">JSON</button>
               </div>
-              <div class="card-body">
-                <div class="kv-stack" id="setupCvList"></div>
-                <div style="margin-top:12px; padding-top:12px; border-top:1px solid var(--border); display:flex; gap:8px; flex-wrap:wrap;">
-                  <input class="input" id="newCvKeyword" type="text" placeholder="Keyword (e.g. role or skill)..." style="flex:1; min-width:150px;" />
-                  <button class="btn xs" onclick="triggerAddCvRule()">
+              <div class="p-5">
+                <div id="setupCvList" class="flex flex-col gap-2"></div>
+                <div class="mt-3 flex flex-wrap gap-2 border-t border-zinc-200 pt-3 dark:border-zinc-800">
+                  <input id="newCvKeyword" type="text" placeholder="Keyword (e.g. role or skill)..." class="h-8 min-w-[140px] flex-1 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+                  <button onclick="triggerAddCvRule()" class="inline-flex h-8 items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-3 text-xs font-medium text-zinc-800 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
                     <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
                     Add CV Rule
                   </button>
                 </div>
-                <input type="file" id="hiddenCvFile" accept=".pdf,.doc,.docx" style="display:none;" onchange="handleCvFileSelected(event)" />
+                <input type="file" id="hiddenCvFile" accept=".pdf,.doc,.docx" class="hidden" onchange="handleCvFileSelected(event)" />
               </div>
             </div>
           </div>
 
-          <div class="card" style="margin-top:16px;">
-            <div class="card-head">
+          <!-- Search & Screening Settings Card -->
+          <div class="rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-5 py-3.5 dark:border-zinc-800">
               <div>
-                <h2 class="card-title">Search &amp; Screening Settings</h2>
-                <div class="card-desc">Edit target keyword, lokasi, gaji, notice period, dan perusahaan yang diblokir tanpa sentuh JSON.</div>
+                <h2 class="text-sm font-semibold">Search &amp; Screening Settings</h2>
+                <p class="text-xs text-zinc-500">Edit gaji, notice period, keyword, lokasi, dan perusahaan yang diblokir.</p>
               </div>
-              <button class="btn primary xs" onclick="saveQuickProfile()">Save Settings</button>
+              <button onclick="saveQuickProfile()" class="h-8 rounded-md bg-blue-600 px-3.5 text-xs font-medium text-white hover:bg-blue-700">Save Settings</button>
             </div>
-            <div class="card-body">
-              <div class="form-grid">
-                <div class="form-field">
-                  <label class="form-label" for="qpCurrentSalary">Current Salary (IDR)</label>
-                  <input class="input" id="qpCurrentSalary" type="text" inputmode="numeric" placeholder="e.g. 6.500.000" oninput="formatSalaryInput(this)" />
+            <div class="grid grid-cols-1 gap-3.5 p-5 sm:grid-cols-2 lg:grid-cols-3">
+              <div class="flex flex-col gap-1">
+                <label for="qpCurrentSalary" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Current Salary (IDR)</label>
+                <input id="qpCurrentSalary" type="text" inputmode="numeric" placeholder="e.g. 6.500.000" oninput="formatSalaryInput(this)" class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+              </div>
+              <div class="flex flex-col gap-1 sm:col-span-2">
+                <label for="qpSalaryMin" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Expected Salary Range (IDR)</label>
+                <div class="flex items-center gap-2">
+                  <input id="qpSalaryMin" type="text" inputmode="numeric" placeholder="Min (e.g. 8.000.000)" oninput="formatSalaryInput(this)" class="h-8 min-w-0 flex-1 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+                  <span class="text-xs text-zinc-400">–</span>
+                  <input id="qpSalaryMax" type="text" inputmode="numeric" placeholder="Max (e.g. 12.000.000)" oninput="formatSalaryInput(this)" class="h-8 min-w-0 flex-1 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
                 </div>
-                <div class="form-field span-2">
-                  <label class="form-label" for="qpSalaryMin">Expected Salary Range (IDR)</label>
-                  <div style="display:flex; align-items:center; gap:8px;">
-                    <input class="input" id="qpSalaryMin" type="text" inputmode="numeric" placeholder="Min (e.g. 8.000.000)" style="flex:1;" oninput="formatSalaryInput(this)" />
-                    <span style="color:var(--muted); font-size:12px;">–</span>
-                    <input class="input" id="qpSalaryMax" type="text" inputmode="numeric" placeholder="Max (e.g. 12.000.000)" style="flex:1;" oninput="formatSalaryInput(this)" />
-                  </div>
-                </div>
-                <div class="form-field">
-                  <label class="form-label" for="qpNotice">Notice Period (days)</label>
-                  <input class="input" id="qpNotice" type="text" placeholder="e.g. 30" />
-                </div>
-                <div class="form-field">
-                  <label class="form-label" for="qpExp">Years of Experience</label>
-                  <input class="input" id="qpExp" type="text" placeholder="e.g. 2.5" />
-                </div>
-                <div class="form-field">
-                  <label class="form-label" for="qpLocations">Locations (comma-separated)</label>
-                  <input class="input" id="qpLocations" type="text" placeholder="Indonesia, Remote, Yogyakarta" />
-                </div>
-                <div class="form-field span-2">
-                  <label class="form-label" for="qpKeywords">Search Keywords (comma-separated)</label>
-                  <input class="input" id="qpKeywords" type="text" placeholder="e.g. Customer Service, Translator, Content Creator" />
-                </div>
-                <div class="form-field">
-                  <label class="form-label" for="qpBlocked">Blocked Companies (comma-separated)</label>
-                  <input class="input" id="qpBlocked" type="text" placeholder="company-a, company-b" />
-                </div>
+              </div>
+              <div class="flex flex-col gap-1">
+                <label for="qpNotice" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Notice Period (days)</label>
+                <input id="qpNotice" type="text" placeholder="e.g. 30" class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+              </div>
+              <div class="flex flex-col gap-1">
+                <label for="qpExp" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Years of Experience</label>
+                <input id="qpExp" type="text" placeholder="e.g. 2.5" class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+              </div>
+              <div class="flex flex-col gap-1">
+                <label for="qpLocations" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Locations (comma-separated)</label>
+                <input id="qpLocations" type="text" placeholder="Indonesia, Remote, Yogyakarta" class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+              </div>
+              <div class="flex flex-col gap-1 sm:col-span-2">
+                <label for="qpKeywords" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Search Keywords (comma-separated)</label>
+                <input id="qpKeywords" type="text" placeholder="e.g. Odoo Developer, Python Developer, Backend Engineer" class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+              </div>
+              <div class="flex flex-col gap-1">
+                <label for="qpBlocked" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Blocked Companies</label>
+                <input id="qpBlocked" type="text" placeholder="company-a, company-b" class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
               </div>
             </div>
           </div>
         </section>
 
-        <!-- VIEW 02: SEARCH -->
-        <section class="view hidden" id="view-search">
-          <div class="card">
-            <div class="card-head">
+        <!-- VIEW 02: SEARCH JOBS -->
+        <section id="view-search" class="view hidden flex-col gap-4">
+          <div class="rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-5 py-3.5 dark:border-zinc-800">
               <div>
-                <h2 class="card-title">Scan Job Boards</h2>
-                <div class="card-desc" id="searchMetaDesc">Menggunakan keyword &amp; bobot CV dari profile.json</div>
+                <h2 class="text-sm font-semibold">Scan Job Boards</h2>
+                <p id="searchMetaDesc" class="text-xs text-zinc-500">Menggunakan keyword &amp; bobot CV dari profile.json</p>
               </div>
-              <button class="btn ghost xs" onclick="toggleAllPlatforms()">Toggle all</button>
+              <button onclick="toggleAllPlatforms()" class="h-7 rounded-md px-2.5 text-xs font-medium text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800">Toggle all</button>
             </div>
-            <div class="card-body">
-              <div class="plat-grid" id="platformChecks"></div>
+            <div class="flex flex-col gap-4 p-5">
+              <div id="platformChecks" class="flex flex-wrap gap-2"></div>
 
-              <div class="freshness-bar">
-                <label style="display:inline-flex; align-items:center; gap:8px; font-size:12.5px; color:var(--ink-2);">
-                  <svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
+              <div class="flex flex-wrap items-center gap-3 rounded-lg border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-950/60">
+                <label class="inline-flex items-center gap-2 text-xs text-zinc-700 dark:text-zinc-300">
+                  <svg class="ico ico-sm text-zinc-400" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
                   <span>Posted within</span>
-                  <select class="select" id="searchWithin">
+                  <select id="searchWithin" class="ui-select h-8 rounded-md border border-zinc-300 bg-white pl-2.5 text-xs text-zinc-800 outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
                     <option value="">Any time</option>
                     <option value="30">Last 30 minutes</option>
                     <option value="60">Last 1 hour</option>
@@ -1179,214 +338,201 @@
                     <option value="10080">Last 7 days</option>
                   </select>
                 </label>
-
-                <label class="plat-chip" style="height:32px; font-size:12.5px;">
+                <label class="inline-flex cursor-pointer items-center gap-2 rounded-md border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
                   <input type="checkbox" id="searchEarlyOnly" />
-                  Under 10 applicants (LinkedIn)
+                  <span>Under 10 applicants (LinkedIn)</span>
                 </label>
               </div>
 
-              <div class="progress-box hidden" id="searchProgressWrap">
-                <div class="progress-meta">
+              <div id="searchProgressWrap" class="hidden rounded-lg border border-blue-200 bg-blue-50 p-3 dark:border-blue-900/60 dark:bg-blue-950/40">
+                <div class="flex items-center justify-between text-xs font-semibold text-blue-700 dark:text-blue-300">
                   <span id="searchProgressLabel">Scanning...</span>
-                  <span id="searchProgressCount" style="font-family:var(--font-mono);">0 / 0</span>
+                  <span id="searchProgressCount" class="font-mono">0 / 0</span>
                 </div>
-                <div class="progress-track"><div class="progress-fill" id="searchProgressFill" style="width:0%"></div></div>
+                <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white dark:bg-zinc-800">
+                  <div id="searchProgressFill" class="h-full rounded-full bg-blue-600 transition-all duration-300" style="width:0%"></div>
+                </div>
               </div>
 
-              <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
-                <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                  <button class="btn primary" id="btnSearch" onclick="runSearch()">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap gap-2">
+                  <button id="btnSearch" onclick="runSearch()" class="inline-flex h-8 items-center gap-1.5 rounded-md bg-blue-600 px-3.5 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50">
                     <svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
                     Run Search
                   </button>
-                  <button class="btn danger hidden" id="btnStopSearch" onclick="stopSearch()">
+                  <button id="btnStopSearch" onclick="stopSearch()" class="hidden h-8 items-center gap-1.5 rounded-md border border-red-200 bg-red-50 px-3 text-xs font-medium text-red-700 hover:bg-red-100 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300">
                     <svg class="ico" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
                     Stop Search
                   </button>
-                  <button class="btn" onclick="setView('queue')">
-                    <svg class="ico" viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
-                    Open Queue
-                  </button>
+                  <button onclick="setView('queue')" class="inline-flex h-8 items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">Open Queue</button>
                 </div>
-                <button class="btn danger xs" onclick="openResetModal()">
-                  <svg class="ico ico-sm" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
-                  Reset Database
-                </button>
+                <button onclick="openResetModal()" class="inline-flex h-7 items-center gap-1.5 rounded-md border border-red-200 bg-red-50 px-2.5 text-xs font-medium text-red-700 hover:bg-red-100 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">Reset Database</button>
               </div>
             </div>
           </div>
         </section>
 
-        <!-- VIEW 03: QUEUE & APPLY -->
-        <section class="view" id="view-queue">
-          <div class="card">
-            <div class="preset-row">
-              <div class="preset-group" id="presetGroup" style="align-items:center;">
-                <button class="preset-btn active" onclick="applyPreset('all', this)">All</button>
-                <span id="shownCount" style="font-family:var(--font-mono); font-size:11.5px; color:var(--muted); margin-left:4px;"></span>
+        <!-- VIEW 03: QUEUE & APPLY (Zero-overflow Responsive Card-List) -->
+        <section id="view-queue" class="view flex flex-col gap-4">
+          <div class="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
+            <!-- Dynamic Presets + Bulk Bar -->
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-4 py-2.5 dark:border-zinc-800">
+              <div id="presetGroup" class="flex flex-wrap items-center gap-1.5">
+                <button class="preset-btn rounded-full bg-zinc-900 px-2.5 py-1 text-xs font-medium text-white dark:bg-white dark:text-zinc-900" onclick="applyPreset('all', this)">All</button>
+                <span id="shownCount" class="ml-1 font-mono text-[11.5px] text-zinc-400"></span>
               </div>
-              <div style="display:flex; align-items:center; gap:6px;" id="bulkBar">
-                <span class="kbd-hint">j/k move · p prepare · s skip · / search</span>
+              <div id="bulkBar" class="flex items-center gap-1.5">
+                <span class="hidden font-mono text-[11px] text-zinc-400 md:inline">j/k move · p prepare · s skip · / search</span>
               </div>
             </div>
 
-            <div class="filter-row">
-              <select class="select" id="filterStatus" onchange="loadJobs()">
-                <option value="">All statuses</option>
-                <option value="new" selected>New</option>
-                <option value="shortlisted">Shortlisted</option>
-                <option value="applied">Applied</option>
-                <option value="interview">Interview</option>
-                <option value="offer">Offer</option>
-                <option value="rejected">Rejected</option>
-                <option value="skipped">Skipped</option>
-                <option value="failed">Failed</option>
-              </select>
-              <select class="select" id="filterPlatform" onchange="loadJobs()">
-                <option value="">All platforms</option>
-                <option value="linkedin">LinkedIn</option>
-                <option value="jobstreet">JobStreet</option>
-                <option value="glints">Glints</option>
-                <option value="kalibrr">Kalibrr</option>
-                <option value="indeed">Indeed</option>
-              </select>
-              <select class="select" id="filterWorkMode" onchange="loadJobs()">
-                <option value="">All work modes</option>
-                <option value="remote">Remote / WFH</option>
-                <option value="hybrid">Hybrid</option>
-                <option value="onsite">Onsite / WFO</option>
-              </select>
-              <select class="select" id="filterLocation" onchange="loadJobs()">
-                <option value="">All locations</option>
-              </select>
-              <select class="select" id="sortJobs" onchange="onSortSelectChange()">
-                <option value="score:desc">Sort: Best match</option>
-                <option value="salary:desc">Sort: Highest salary</option>
-                <option value="salary:asc">Sort: Lowest salary</option>
-                <option value="id:desc">Sort: Newest</option>
-                <option value="title:asc">Sort: Title A–Z</option>
-                <option value="company:asc">Sort: Company A–Z</option>
-              </select>
-              <label class="plat-chip" style="height:32px; font-size:12px; padding:0 10px;">
-                <input type="checkbox" id="filterHasSalary" onchange="loadJobs()" />
-                Has salary
-              </label>
-              <div class="search-wrap">
-                <svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-                <input class="input" type="text" id="filterQuery" placeholder="Filter by title, company, or location..." oninput="loadJobs()" />
+            <!-- Responsive Filter Grid (never overflows!) -->
+            <div class="flex flex-col gap-2 border-b border-zinc-200 bg-zinc-50/80 px-4 py-2.5 dark:border-zinc-800 dark:bg-zinc-950/40">
+              <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+                <select id="filterStatus" onchange="loadJobs()" class="ui-select h-8 w-full rounded-md border border-zinc-300 bg-white pl-2.5 text-xs text-zinc-800 outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
+                  <option value="">All statuses</option>
+                  <option value="new" selected>New</option>
+                  <option value="shortlisted">Shortlisted</option>
+                  <option value="applied">Applied</option>
+                  <option value="interview">Interview</option>
+                  <option value="offer">Offer</option>
+                  <option value="rejected">Rejected</option>
+                  <option value="skipped">Skipped</option>
+                  <option value="failed">Failed</option>
+                </select>
+                <select id="filterPlatform" onchange="loadJobs()" class="ui-select h-8 w-full rounded-md border border-zinc-300 bg-white pl-2.5 text-xs text-zinc-800 outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
+                  <option value="">All platforms</option>
+                  <option value="linkedin">LinkedIn</option>
+                  <option value="jobstreet">JobStreet</option>
+                  <option value="glints">Glints</option>
+                  <option value="kalibrr">Kalibrr</option>
+                  <option value="indeed">Indeed</option>
+                </select>
+                <select id="filterWorkMode" onchange="loadJobs()" class="ui-select h-8 w-full rounded-md border border-zinc-300 bg-white pl-2.5 text-xs text-zinc-800 outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
+                  <option value="">All work modes</option>
+                  <option value="remote">Remote / WFH</option>
+                  <option value="hybrid">Hybrid</option>
+                  <option value="onsite">Onsite / WFO</option>
+                </select>
+                <select id="filterLocation" onchange="loadJobs()" class="ui-select h-8 w-full rounded-md border border-zinc-300 bg-white pl-2.5 text-xs text-zinc-800 outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
+                  <option value="">All locations</option>
+                </select>
+                <select id="sortJobs" onchange="onSortSelectChange()" class="ui-select h-8 w-full rounded-md border border-zinc-300 bg-white pl-2.5 text-xs text-zinc-800 outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
+                  <option value="score:desc">Sort: Best match</option>
+                  <option value="salary:desc">Sort: Highest salary</option>
+                  <option value="salary:asc">Sort: Lowest salary</option>
+                  <option value="id:desc">Sort: Newest</option>
+                  <option value="title:asc">Sort: Title A–Z</option>
+                  <option value="company:asc">Sort: Company A–Z</option>
+                </select>
+                <label class="inline-flex h-8 w-full cursor-pointer items-center justify-center gap-2 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
+                  <input type="checkbox" id="filterHasSalary" onchange="loadJobs()" />
+                  <span>Has salary</span>
+                </label>
               </div>
-              <button class="btn ghost xs" onclick="resetQueueFilters()" title="Reset filters">Clear</button>
-              <button class="btn icon-only" onclick="refreshAll()" title="Refresh">
-                <svg class="ico" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
-              </button>
+              <div class="flex items-center gap-2">
+                <label class="inline-flex items-center gap-2 pl-0.5 text-xs text-zinc-500">
+                  <input type="checkbox" id="selectAllJobs" onchange="toggleSelectAllJobs(this.checked)" aria-label="Select all" />
+                </label>
+                <div class="relative flex-1">
+                  <svg class="ico ico-sm pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-400" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                  <input id="filterQuery" type="text" placeholder="Filter by title, company, or location..." oninput="loadJobs()" class="h-8 w-full rounded-md border border-zinc-300 bg-white pl-8 pr-3 text-xs outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 dark:border-zinc-700 dark:bg-zinc-900" />
+                </div>
+                <button onclick="resetQueueFilters()" class="h-8 rounded-md px-2.5 text-xs font-medium text-zinc-600 hover:bg-zinc-200/70 dark:text-zinc-300 dark:hover:bg-zinc-800">Clear</button>
+                <button onclick="refreshAll()" title="Refresh" class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
+                  <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+                </button>
+              </div>
             </div>
 
-            <div class="table-scroll">
-              <table>
-                <thead>
-                  <tr>
-                    <th style="width:32px;"><input type="checkbox" id="selectAllJobs" onchange="toggleSelectAllJobs(this.checked)" aria-label="Select all" /></th>
-                    <th class="hide-sm sortable" style="width:52px;" onclick="toggleColSort('id')">ID<span class="sort-ind" id="sort-id"></span></th>
-                    <th class="hide-sm sortable" style="width:84px;" onclick="toggleColSort('score')">Score<span class="sort-ind" id="sort-score"></span></th>
-                    <th class="sortable" onclick="toggleColSort('title')">Role &amp; Match<span class="sort-ind" id="sort-title"></span></th>
-                    <th class="sortable" style="width:140px;" onclick="toggleColSort('salary')">Salary<span class="sort-ind" id="sort-salary"></span></th>
-                    <th class="sortable" style="width:82px;" onclick="toggleColSort('platform')">Source<span class="sort-ind" id="sort-platform"></span></th>
-                    <th class="sortable" style="width:88px;" onclick="toggleColSort('status')">Status<span class="sort-ind" id="sort-status"></span></th>
-                    <th style="width:206px; text-align:right;">Actions</th>
-                  </tr>
-                </thead>
-                <tbody id="jobsBody">
-                  <tr><td colspan="8"><div class="empty">Loading jobs...</div></td></tr>
-                </tbody>
-              </table>
+            <!-- Adaptive Job List (Zero horizontal clipping on any screen!) -->
+            <div id="jobsList" class="divide-y divide-zinc-200 dark:divide-zinc-800">
+              <div class="py-12 text-center text-xs text-zinc-400">Loading jobs...</div>
             </div>
           </div>
         </section>
 
         <!-- ACTIVITY LOG -->
-        <section class="card">
-          <div class="log-head" onclick="toggleLogs()">
-            <div style="display:flex; align-items:center; gap:8px; min-width:0;">
-              <svg class="ico ico-sm" viewBox="0 0 24 24" style="color:var(--muted);"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
-              <span style="font-size:12.5px; font-weight:600;">Activity Log</span>
-              <span id="lastLogPreview" style="font-family:var(--font-mono); font-size:11.5px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">—</span>
+        <section class="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
+          <div onclick="toggleLogs()" class="flex cursor-pointer select-none items-center justify-between gap-2 px-4 py-2.5">
+            <div class="flex min-w-0 items-center gap-2">
+              <svg class="ico ico-sm text-zinc-400" viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+              <span class="text-xs font-semibold">Activity Log</span>
+              <span id="lastLogPreview" class="truncate font-mono text-[11px] text-zinc-400">—</span>
             </div>
-            <span id="logChevron" style="font-size:12px; color:var(--muted);">Hide</span>
+            <span id="logChevron" class="text-xs text-zinc-400">Hide</span>
           </div>
-          <div class="log-body" id="logBox"></div>
+          <div id="logBox" class="max-h-44 overflow-y-auto border-t border-zinc-200 bg-zinc-50 px-4 py-2.5 font-mono text-[11.5px] leading-relaxed dark:border-zinc-800 dark:bg-zinc-950/60"></div>
         </section>
-      </div>
+      </main>
     </div>
   </div>
 
-  <!-- PROFILE MODAL -->
-  <div class="modal-bg" id="profileModal" onclick="if(event.target===this) closeProfileModal()">
-    <div class="modal">
-      <div class="card-head">
+  <!-- PROFILE JSON MODAL -->
+  <div id="profileModal" onclick="if(event.target===this) closeProfileModal()" class="fixed inset-0 z-50 hidden place-items-center bg-zinc-950/50 p-4 backdrop-blur-[2px]">
+    <div class="w-full max-w-2xl overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xl dark:border-zinc-800 dark:bg-zinc-900">
+      <div class="flex items-center justify-between border-b border-zinc-200 px-5 py-3.5 dark:border-zinc-800">
         <div>
-          <h2 class="card-title">Edit profile.json</h2>
-          <div class="card-desc">Disimpan langsung ke disk dan dipakai di search / apply berikutnya.</div>
+          <h2 class="text-sm font-semibold">Edit profile.json</h2>
+          <p class="text-xs text-zinc-500">Disimpan langsung ke disk untuk search &amp; apply berikutnya.</p>
         </div>
-        <button class="btn ghost xs icon-only" onclick="closeProfileModal()" aria-label="Close">
+        <button onclick="closeProfileModal()" class="inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800">
           <svg class="ico" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
-      <textarea id="profileEditor" spellcheck="false"></textarea>
-      <div class="modal-foot">
-        <button class="btn" onclick="closeProfileModal()">Cancel</button>
-        <button class="btn primary" onclick="saveProfile()">Save changes</button>
+      <textarea id="profileEditor" spellcheck="false" class="h-96 w-full resize-y border-b border-zinc-200 bg-zinc-50 p-4 font-mono text-xs outline-none dark:border-zinc-800 dark:bg-zinc-950"></textarea>
+      <div class="flex justify-end gap-2 px-5 py-3">
+        <button onclick="closeProfileModal()" class="h-8 rounded-md border border-zinc-300 bg-white px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">Cancel</button>
+        <button onclick="saveProfile()" class="h-8 rounded-md bg-blue-600 px-3.5 text-xs font-medium text-white hover:bg-blue-700">Save changes</button>
       </div>
     </div>
   </div>
 
   <!-- RESET CONFIRM MODAL -->
-  <div class="modal-bg" id="resetModal" onclick="if(event.target===this) closeResetModal()">
-    <div class="modal sm">
-      <div class="card-head">
-        <div>
-          <h2 class="card-title">Reset Job Database?</h2>
-          <div class="card-desc">Semua data lowongan di <code>data/jobs.db</code> akan dihapus permanen.</div>
-        </div>
+  <div id="resetModal" onclick="if(event.target===this) closeResetModal()" class="fixed inset-0 z-50 hidden place-items-center bg-zinc-950/50 p-4 backdrop-blur-[2px]">
+    <div class="w-full max-w-sm overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xl dark:border-zinc-800 dark:bg-zinc-900">
+      <div class="border-b border-zinc-200 px-5 py-4 dark:border-zinc-800">
+        <h2 class="text-sm font-semibold">Reset Job Database?</h2>
+        <p class="mt-1 text-xs text-zinc-500">Semua data lowongan di <code>data/jobs.db</code> akan dihapus permanen.</p>
       </div>
-      <div class="modal-foot">
-        <button class="btn" onclick="closeResetModal()">Cancel</button>
-        <button class="btn danger" onclick="confirmResetDb()">Yes, Reset Database</button>
+      <div class="flex justify-end gap-2 px-5 py-3">
+        <button onclick="closeResetModal()" class="h-8 rounded-md border border-zinc-300 bg-white px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">Cancel</button>
+        <button onclick="confirmResetDb()" class="h-8 rounded-md bg-red-600 px-3.5 text-xs font-medium text-white hover:bg-red-700">Yes, Reset</button>
       </div>
     </div>
   </div>
 
   <!-- DAILY GOAL MODAL -->
-  <div class="modal-bg" id="goalModal" onclick="if(event.target===this) closeGoalModal()">
-    <div class="modal sm">
-      <div class="card-head">
+  <div id="goalModal" onclick="if(event.target===this) closeGoalModal()" class="fixed inset-0 z-50 hidden place-items-center bg-zinc-950/50 p-4 backdrop-blur-[2px]">
+    <div class="w-full max-w-sm overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xl dark:border-zinc-800 dark:bg-zinc-900">
+      <div class="flex items-center justify-between border-b border-zinc-200 px-5 py-3.5 dark:border-zinc-800">
         <div>
-          <h2 class="card-title">Daily Apply Goal</h2>
-          <div class="card-desc">Atur target jumlah lamaran per hari untuk progress bar sidebar.</div>
+          <h2 class="text-sm font-semibold">Daily Apply Goal</h2>
+          <p class="text-xs text-zinc-500">Atur target jumlah lamaran per hari.</p>
         </div>
-        <button class="btn ghost xs icon-only" onclick="closeGoalModal()" aria-label="Close">
+        <button onclick="closeGoalModal()" class="inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800">
           <svg class="ico" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
-      <div class="card-body" style="display:flex; flex-direction:column; gap:12px;">
-        <div class="preset-group">
-          <button class="preset-btn" onclick="setGoalInput(5)">5 / day</button>
-          <button class="preset-btn" onclick="setGoalInput(10)">10 / day</button>
-          <button class="preset-btn" onclick="setGoalInput(15)">15 / day</button>
-          <button class="preset-btn" onclick="setGoalInput(20)">20 / day</button>
-          <button class="preset-btn" onclick="setGoalInput(30)">30 / day</button>
+      <div class="flex flex-col gap-3 p-5">
+        <div class="flex flex-wrap gap-1.5">
+          <button onclick="setGoalInput(5)" class="rounded-full border border-zinc-200 px-2.5 py-1 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800">5 / day</button>
+          <button onclick="setGoalInput(10)" class="rounded-full border border-zinc-200 px-2.5 py-1 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800">10 / day</button>
+          <button onclick="setGoalInput(15)" class="rounded-full border border-zinc-200 px-2.5 py-1 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800">15 / day</button>
+          <button onclick="setGoalInput(20)" class="rounded-full border border-zinc-200 px-2.5 py-1 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800">20 / day</button>
+          <button onclick="setGoalInput(30)" class="rounded-full border border-zinc-200 px-2.5 py-1 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800">30 / day</button>
         </div>
-        <input class="input" id="goalInput" type="number" min="1" max="200" onkeydown="if(event.key==='Enter') saveDailyGoal()" />
+        <input id="goalInput" type="number" min="1" max="200" onkeydown="if(event.key==='Enter') saveDailyGoal()" class="h-9 rounded-md border border-zinc-300 bg-white px-3 text-sm outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
       </div>
-      <div class="modal-foot">
-        <button class="btn" onclick="closeGoalModal()">Cancel</button>
-        <button class="btn primary" onclick="saveDailyGoal()">Save Goal</button>
+      <div class="flex justify-end gap-2 border-t border-zinc-200 px-5 py-3 dark:border-zinc-800">
+        <button onclick="closeGoalModal()" class="h-8 rounded-md border border-zinc-300 bg-white px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">Cancel</button>
+        <button onclick="saveDailyGoal()" class="h-8 rounded-md bg-blue-600 px-3.5 text-xs font-medium text-white hover:bg-blue-700">Save Goal</button>
       </div>
     </div>
   </div>
 
   <!-- TOAST STACK -->
-  <div class="toast-stack" id="toastStack"></div>
+  <div id="toastStack" class="fixed right-5 bottom-5 z-60 flex max-w-xs flex-col gap-2"></div>
 
   <script>
     let currentView = 'queue';
@@ -1404,56 +550,68 @@
     let sortDir = 'desc';
     const defaultChecked = new Set(['linkedin', 'jobstreet', 'glints']);
 
-    const VIEW_TITLES = {
-      setup: 'Browser & Profile',
-      search: 'Search Jobs',
-      queue: 'Queue & Apply',
+    const VIEW_TITLES = { setup: 'Browser & Profile', search: 'Search Jobs', queue: 'Queue & Apply' };
+
+    const STATUS_BADGE_CLS = {
+      new: 'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300',
+      shortlisted: 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300',
+      applied: 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300',
+      interview: 'border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300',
+      offer: 'border-emerald-300 bg-emerald-100 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-200',
+      rejected: 'border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950/60 dark:text-red-300',
+      failed: 'border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950/60 dark:text-red-300',
+      skipped: 'border-zinc-200 bg-zinc-100 text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400',
     };
 
     function toast(msg, kind = 'info') {
       const stack = document.getElementById('toastStack');
       const el = document.createElement('div');
-      el.className = 'toast' + (kind === 'error' ? ' error' : '');
+      el.className = 'rounded-lg px-3.5 py-2.5 text-xs font-medium shadow-lg ' +
+        (kind === 'error' ? 'bg-red-600 text-white' : 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950');
       el.textContent = msg;
       stack.appendChild(el);
-      setTimeout(() => el.remove(), 2800);
+      setTimeout(() => el.remove(), 2600);
     }
 
     function openSidebar() {
-      document.getElementById('sidebar').classList.add('open');
-      document.getElementById('sidebarBackdrop').classList.add('open');
+      document.getElementById('sidebar').classList.remove('-translate-x-full');
+      document.getElementById('sidebarBackdrop').classList.remove('hidden');
     }
     function closeSidebar() {
-      document.getElementById('sidebar').classList.remove('open');
-      document.getElementById('sidebarBackdrop').classList.remove('open');
+      document.getElementById('sidebar').classList.add('-translate-x-full');
+      document.getElementById('sidebarBackdrop').classList.add('hidden');
     }
 
     function setView(name) {
       currentView = name;
       document.getElementById('viewTitle').textContent = VIEW_TITLES[name] || name;
       for (const k of ['setup', 'search', 'queue']) {
-        document.getElementById('view-' + k).classList.toggle('hidden', k !== name);
-        document.getElementById('nav-' + k).classList.toggle('active', k === name);
+        const sec = document.getElementById('view-' + k);
+        sec.classList.toggle('hidden', k !== name);
+        sec.classList.toggle('flex', k === name);
+        const nav = document.getElementById('nav-' + k);
+        nav.classList.toggle('bg-zinc-100', k === name);
+        nav.classList.toggle('dark:bg-zinc-800', k === name);
+        nav.classList.toggle('border-zinc-200', k === name);
+        nav.classList.toggle('dark:border-zinc-700', k === name);
+        nav.classList.toggle('border-transparent', k !== name);
       }
       closeSidebar();
     }
 
     function toggleTheme() {
-      const root = document.documentElement;
-      const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-      root.setAttribute('data-theme', next);
-      localStorage.setItem('jobauto-theme', next);
+      const isDark = document.documentElement.classList.toggle('dark');
+      localStorage.setItem('jobauto-theme', isDark ? 'dark' : 'light');
     }
     (function initTheme() {
-      const saved = localStorage.getItem('jobauto-theme');
-      if (saved === 'dark' || saved === 'light') {
-        document.documentElement.setAttribute('data-theme', saved);
+      if (localStorage.getItem('jobauto-theme') === 'dark') {
+        document.documentElement.classList.add('dark');
       }
     })();
 
     function toggleLogs() {
       logsOpen = !logsOpen;
-      document.getElementById('logBox').style.display = logsOpen ? 'block' : 'none';
+      document.getElementById('logBox').classList.toggle('hidden', !logsOpen);
       document.getElementById('logChevron').textContent = logsOpen ? 'Hide' : 'Show';
     }
 
@@ -1473,6 +631,39 @@
       loadStatus();
     }
 
+    function formatIdrDigits(val) {
+      const digits = String(val ?? '').replace(/\D/g, '');
+      return digits ? digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '';
+    }
+    function formatSalaryInput(el) {
+      el.value = formatIdrDigits(el.value);
+    }
+
+    function parseSalaryIdr(raw) {
+      if (!raw) return 0;
+      const s = String(raw).toLowerCase();
+      let fx = 1;
+      if (/\bsgd\b/.test(s)) fx = 12000;
+      else if (/\busd\b/.test(s) || s.includes('$')) fx = 16000;
+      else if (/\beur\b/.test(s) || s.includes('€')) fx = 17000;
+      const isMillion = /\b(jt|juta|m|mio)\b|(jt|juta)\b/.test(s);
+      const isThousand = /\b(rb|ribu|k)\b|k\b/.test(s);
+      const isYearly = /\b(year|yr|tahun|annum)\b/.test(s);
+      const nums = [...s.matchAll(/(\d+(?:[.,]\d+)*)/g)].map(m => {
+        const tok = m[1];
+        if (/^\d{1,3}(\.\d{3})+$/.test(tok)) return Number(tok.replace(/\./g, ''));
+        if (/^\d{1,3}(,\d{3})+$/.test(tok)) return Number(tok.replace(/,/g, ''));
+        return Number(tok.replace(',', '.'));
+      }).filter(n => Number.isFinite(n) && n > 0);
+      if (!nums.length) return 0;
+      let val = Math.max(...nums);
+      if (isMillion && val < 1000) val *= 1000000;
+      else if (isThousand && val < 100000) val *= 1000;
+      val *= fx;
+      if (isYearly) val /= 12;
+      return val;
+    }
+
     async function loadStatus() {
       const st = await api('/api/status');
       const p = st.profile || {};
@@ -1484,33 +675,32 @@
       document.getElementById('railUserName').textContent = fullName;
       document.getElementById('railUserEmail').textContent = p.email || 'Edit profile.json';
 
-      // Account popover switcher (shown when 2+ profiles exist)
+      // Account switcher popover
       const avail = st.available_profiles || [];
-      const switchIcon = document.getElementById('railSwitchIcon');
-      const menu = document.getElementById('accountMenu');
       const hasMulti = avail.length > 1;
-      if (switchIcon) switchIcon.classList.toggle('hidden', !hasMulti);
-      if (menu && hasMulti) {
+      document.getElementById('railSwitchIcon').classList.toggle('hidden', !hasMulti);
+      const menu = document.getElementById('accountMenu');
+      if (hasMulti) {
         menu.innerHTML = avail.map(pr => {
           const isAct = pr.id === st.active_profile_id;
           const ini = (pr.label || pr.id).split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
-          return `<button class="account-opt ${isAct ? 'active' : ''}" onclick="switchProfile(${esc(JSON.stringify(pr.id))})">
-            <span style="display:flex; align-items:center; gap:8px; min-width:0;">
-              <span class="avatar" style="width:22px; height:22px; font-size:10px;">${esc(ini)}</span>
-              <span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(pr.label)}</span>
+          return `<button onclick="switchProfile(${esc(JSON.stringify(pr.id))})" class="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-xs ${isAct ? 'bg-zinc-100 font-semibold dark:bg-zinc-800' : 'hover:bg-zinc-100 dark:hover:bg-zinc-800'}">
+            <span class="flex min-w-0 items-center gap-2">
+              <span class="grid h-5 w-5 shrink-0 place-items-center rounded bg-zinc-200 text-[10px] font-bold dark:bg-zinc-700">${esc(ini)}</span>
+              <span class="truncate">${esc(pr.label)}</span>
             </span>
-            ${isAct ? '<svg class="ico ico-sm" viewBox="0 0 24 24" style="color:var(--accent);"><polyline points="20 6 9 17 4 12"/></svg>' : ''}
+            ${isAct ? '<svg class="ico ico-sm text-blue-600" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>' : ''}
           </button>`;
         }).join('');
       }
 
-      // Daily Goal progress
+      // Daily Goal
       const appliedToday = s.applied_today || 0;
       const goalPct = Math.min(100, Math.round((appliedToday / Math.max(1, dailyGoal)) * 100));
       document.getElementById('dailyGoalText').textContent = `${appliedToday} / ${dailyGoal}`;
       document.getElementById('dailyGoalFill').style.width = goalPct + '%';
 
-      // Populate Quick Profile Form & dynamic presets once
+      // Quick profile form & dynamic presets
       if (!quickFormLoaded && p.full_name) {
         quickFormLoaded = true;
         document.getElementById('qpCurrentSalary').value = formatIdrDigits(p.current_salary_idr);
@@ -1524,31 +714,33 @@
         renderDynamicPresets(p.keywords || []);
       }
 
-      const bClass = st.cdp_alive ? 'ok' : 'warn';
+      // Browser CDP status
       const bName = st.active_browser ? (st.active_browser[0].toUpperCase() + st.active_browser.slice(1)) : 'Browser';
       const bPort = (st.cdp_url || '').split(':').pop() || '9222';
       document.getElementById('railBrowserMeta').innerHTML =
-        `<span class="dot ${bClass}"></span>${st.cdp_alive ? `${bName} (${bPort})` : 'Offline'}`;
+        `<span class="mr-1.5 inline-block h-1.5 w-1.5 rounded-full align-middle ${st.cdp_alive ? 'bg-emerald-500' : 'bg-amber-500'}"></span>${st.cdp_alive ? `${bName} (${bPort})` : 'Offline'}`;
       const setupBadge = document.getElementById('setupBrowserBadge');
-      setupBadge.className = 'badge ' + (st.cdp_alive ? 'ok' : 'miss');
+      setupBadge.className = 'inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ' +
+        (st.cdp_alive ? STATUS_BADGE_CLS.applied : STATUS_BADGE_CLS.failed);
       setupBadge.textContent = st.cdp_alive ? `${bName} Connected` : 'Offline';
       document.getElementById('setupCdpUrl').textContent = st.cdp_url || 'http://localhost:9222';
 
       const queuedCount = (s.new || 0) + (s.shortlisted || 0);
       document.getElementById('railQueueMeta').textContent = `${queuedCount} queued · ${s.applied || 0} applied`;
       if (p.keywords && p.keywords.length) {
-        document.getElementById('searchMetaDesc').textContent =
-          `Keywords: ${p.keywords.join(', ')} · Locations: ${(p.locations || []).join(', ')}`;
+        document.getElementById('searchMetaDesc').textContent = `Keywords: ${p.keywords.join(', ')} · Locations: ${(p.locations || []).join(', ')}`;
       }
 
+      // Busy & progress
       const tDot = document.getElementById('taskDot');
-      tDot.className = 'dot ' + (st.busy ? 'busy' : 'ok');
+      tDot.className = 'h-1.5 w-1.5 rounded-full ' + (st.busy ? 'animate-pulse bg-blue-500' : 'bg-emerald-500');
       document.getElementById('taskLabel').textContent = st.busy ? st.current_task : 'Ready';
       document.getElementById('btnSearch').disabled = st.busy;
       document.getElementById('topApplyBtn').disabled = st.busy;
-
       const stopBtn = document.getElementById('btnStopSearch');
       stopBtn.classList.toggle('hidden', !st.busy);
+      stopBtn.classList.toggle('inline-flex', st.busy);
+
       const progWrap = document.getElementById('searchProgressWrap');
       const prog = st.progress;
       if (st.busy && prog && prog.total > 0) {
@@ -1567,28 +759,28 @@
       const resumes = st.resumes || [];
       document.getElementById('setupCvList').innerHTML = resumes.length
         ? resumes.map(r => `
-            <div class="kv-item">
-              <div class="kv-main">
-                <div class="kv-title">${esc(r.label)}</div>
-                <div class="kv-mono">${esc(r.name)}</div>
+            <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 dark:border-zinc-800 dark:bg-zinc-950/60">
+              <div class="min-w-0 flex-1">
+                <div class="text-xs font-semibold">${esc(r.label)}</div>
+                <div class="truncate font-mono text-[11px] text-zinc-500">${esc(r.name)}</div>
               </div>
-              <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
-                <span class="badge ${r.exists ? 'ok' : 'miss'}">${r.exists ? 'Found' : 'Missing'}</span>
-                <button class="btn xs" onclick="triggerCvUpload(${esc(JSON.stringify(r.slot))})">
-                  <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                  Upload
-                </button>
-                ${r.slot !== 'default' ? `<button class="btn ghost xs icon-only" onclick="deleteCvRule(${esc(JSON.stringify(r.slot))})" title="Remove rule"><svg class="ico ico-sm" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>` : ''}
+              <div class="flex shrink-0 items-center gap-1.5">
+                <span class="inline-flex items-center rounded-full border px-2 py-0.5 text-[10.5px] font-semibold ${r.exists ? STATUS_BADGE_CLS.applied : STATUS_BADGE_CLS.failed}">${r.exists ? 'Found' : 'Missing'}</span>
+                <button onclick="triggerCvUpload(${esc(JSON.stringify(r.slot))})" class="inline-flex h-6 items-center gap-1 rounded border border-zinc-300 bg-white px-2 text-[11.5px] font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800">Upload</button>
+                ${r.slot !== 'default' ? `<button onclick="deleteCvRule(${esc(JSON.stringify(r.slot))})" class="inline-flex h-6 w-6 items-center justify-center rounded text-zinc-400 hover:bg-zinc-200 hover:text-zinc-700 dark:hover:bg-zinc-800" title="Remove"><svg class="ico ico-sm" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>` : ''}
               </div>
             </div>
           `).join('')
-        : '<div class="kv-mono">No resume rules configured.</div>';
+        : '<div class="font-mono text-xs text-zinc-400">No resume rules configured.</div>';
 
       // Platform checkboxes
       if (!platformsRendered && st.platforms) {
         platformsRendered = true;
         document.getElementById('platformChecks').innerHTML = st.platforms.map(pl =>
-          `<label class="plat-chip"><input type="checkbox" name="plat" value="${pl}" ${defaultChecked.has(pl) ? 'checked' : ''} />${pl}</label>`
+          `<label class="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium capitalize transition hover:border-zinc-300 has-[:checked]:border-blue-300 has-[:checked]:bg-blue-50 has-[:checked]:text-blue-700 dark:border-zinc-700 dark:bg-zinc-900 dark:has-[:checked]:border-blue-800 dark:has-[:checked]:bg-blue-950/50 dark:has-[:checked]:text-blue-300">
+            <input type="checkbox" name="plat" value="${pl}" ${defaultChecked.has(pl) ? 'checked' : ''} />
+            <span>${pl}</span>
+          </label>`
         ).join('');
       }
 
@@ -1606,7 +798,10 @@
         ['failed', 'Failed', s.failed || 0],
       ];
       document.getElementById('pipelineList').innerHTML = pipeItems.map(([val, lbl, cnt]) =>
-        `<button class="pipe-btn ${activeFilter === val ? 'selected' : ''}" onclick="selectPipelineStatus('${val}')"><span>${lbl}</span><span class="pipe-num">${cnt}</span></button>`
+        `<button onclick="selectPipelineStatus('${val}')" class="flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-left text-[12.5px] transition ${activeFilter === val ? 'bg-zinc-100 font-semibold text-zinc-950 dark:bg-zinc-800 dark:text-white' : 'text-zinc-600 hover:bg-zinc-100/70 dark:text-zinc-400 dark:hover:bg-zinc-800/60'}">
+          <span>${lbl}</span>
+          <span class="font-mono text-[11.5px] tabular-nums text-zinc-400">${cnt}</span>
+        </button>`
       ).join('');
 
       // Active Apply Dock
@@ -1614,27 +809,29 @@
       const act = st.active_apply;
       if (act) {
         dock.classList.remove('hidden');
+        dock.classList.add('flex');
         document.getElementById('dockTitle').textContent = `#${act.job_id} ${act.title}`;
         document.getElementById('dockMeta').innerHTML =
-          `${esc(act.company)} · ${esc(act.location)} · ${esc(act.platform)} · <a class="job-title" style="font-size:12.5px;" href="${esc(act.url)}" target="_blank">Open URL</a>`;
+          `${esc(act.company)} · ${esc(act.location)} · ${esc(act.platform)} · <a class="font-medium text-blue-600 hover:underline dark:text-blue-400" href="${esc(act.url)}" target="_blank">Open URL</a>`;
         document.getElementById('dockBadge').textContent = act.state || 'ready';
 
         const filled = (act.filled_fields || []).length
-          ? act.filled_fields.map(f => `<span class="tag">${esc(f)}</span>`).join(' ')
-          : '<span style="color:var(--muted);">None</span>';
-        const cvPill = act.cv_used ? `<div><strong>CV:</strong> <span class="tag cv">${esc(act.cv_used)}</span></div>` : '';
+          ? act.filled_fields.map(f => `<span class="rounded border border-zinc-200 bg-white px-1.5 py-0.5 font-mono text-[10.5px] dark:border-zinc-700 dark:bg-zinc-900">${esc(f)}</span>`).join(' ')
+          : '<span class="text-zinc-400">None</span>';
+        const cvPill = act.cv_used ? `<div><strong>CV:</strong> <span class="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-mono text-[10.5px] text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">${esc(act.cv_used)}</span></div>` : '';
         const jdPills = (act.jd_highlights || []).length
-          ? `<div><strong>JD:</strong> ${act.jd_highlights.map(h => `<span class="tag">${esc(h)}</span>`).join(' ')}</div>`
+          ? `<div><strong>JD:</strong> ${act.jd_highlights.map(h => `<span class="rounded border border-zinc-200 bg-white px-1.5 py-0.5 font-mono text-[10.5px] dark:border-zinc-700 dark:bg-zinc-900">${esc(h)}</span>`).join(' ')}</div>`
           : '';
-        document.getElementById('dockStrip').innerHTML =
-          `${cvPill}${jdPills}<div><strong>Pre-filled:</strong> ${filled}</div>`;
+        document.getElementById('dockStrip').innerHTML = `${cvPill}${jdPills}<div><strong>Pre-filled:</strong> ${filled}</div>`;
 
         const blk = document.getElementById('dockBlocker');
         if (act.blocker) {
           blk.classList.remove('hidden');
-          blk.innerHTML = `<svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span>${esc(act.blocker)}</span>`;
+          blk.classList.add('flex');
+          blk.textContent = act.blocker;
         } else {
           blk.classList.add('hidden');
+          blk.classList.remove('flex');
         }
 
         const expRange = (p.expected_salary_idr && p.expected_salary_max_idr)
@@ -1652,26 +849,21 @@
           ['Expected Salary', expRange],
         ].filter(([, v]) => Boolean(v));
         document.getElementById('dockCopyBar').innerHTML =
-          '<span style="font-size:11.5px; color:var(--muted); margin-right:2px;">Copy:</span>' +
+          '<span class="text-[11px] font-medium text-zinc-400">Copy:</span>' +
           copyItems.map(([lbl, val]) =>
-            `<button class="btn xs" onclick="copySnippet(${esc(JSON.stringify(lbl))}, ${esc(JSON.stringify(val))})">${esc(lbl)}</button>`
+            `<button onclick="copySnippet(${esc(JSON.stringify(lbl))}, ${esc(JSON.stringify(val))})" class="h-6 rounded border border-zinc-200 bg-zinc-50 px-2 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">${esc(lbl)}</button>`
           ).join('');
 
         document.getElementById('dockActions').innerHTML = `
-          <button class="btn xs" onclick="reprefillActive()">
-            <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
-            Re-Prefill
-          </button>
-          <button class="btn ok xs" onclick="markJobFromDock(${act.job_id}, 'applied', true)">
-            <svg class="ico ico-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
-            Applied &amp; Next
-          </button>
-          <button class="btn xs" onclick="markJobFromDock(${act.job_id}, 'applied', false)">Applied</button>
-          <button class="btn xs" onclick="markJobFromDock(${act.job_id}, 'skipped', true)">Skip &amp; Next</button>
-          <button class="btn danger xs" onclick="markJobFromDock(${act.job_id}, 'failed', false)">Failed</button>
+          <button onclick="reprefillActive()" class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">Re-Prefill</button>
+          <button onclick="markJobFromDock(${act.job_id}, 'applied', true)" class="h-8 rounded-md bg-emerald-600 px-3 text-xs font-medium text-white hover:bg-emerald-700">Applied &amp; Next</button>
+          <button onclick="markJobFromDock(${act.job_id}, 'applied', false)" class="h-8 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 text-xs font-medium text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">Applied</button>
+          <button onclick="markJobFromDock(${act.job_id}, 'skipped', true)" class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">Skip &amp; Next</button>
+          <button onclick="markJobFromDock(${act.job_id}, 'failed', false)" class="h-8 rounded-md border border-red-200 bg-red-50 px-2.5 text-xs font-medium text-red-700 hover:bg-red-100 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300">Failed</button>
         `;
       } else {
         dock.classList.add('hidden');
+        dock.classList.remove('flex');
       }
 
       // Logs
@@ -1680,44 +872,39 @@
         const last = logs[logs.length - 1];
         document.getElementById('lastLogPreview').textContent = `[${last.ts}] ${last.message}`;
       }
+      const lvlCls = { ok: 'text-emerald-600 dark:text-emerald-400', warn: 'text-amber-600 dark:text-amber-400', error: 'text-red-600 dark:text-red-400', info: 'text-zinc-600 dark:text-zinc-300' };
       const logBox = document.getElementById('logBox');
       logBox.innerHTML = logs.map(l =>
-        `<div class="log-line"><span class="log-ts">${esc(l.ts)}</span><span class="log-${esc(l.level)}">${esc(l.message)}</span></div>`
+        `<div class="flex gap-2.5"><span class="shrink-0 text-zinc-400">${esc(l.ts)}</span><span class="${lvlCls[l.level] || ''}">${esc(l.message)}</span></div>`
       ).join('');
       logBox.scrollTop = logBox.scrollHeight;
 
-      if (lastBusy && !st.busy) {
-        loadJobs();
-      }
+      if (lastBusy && !st.busy) loadJobs();
       lastBusy = st.busy;
-    }
-
-    function renderMatchTags(reason) {
-      if (!reason || !reason.startsWith('matched:')) return '';
-      return reason.replace(/^matched:\s*/, '').split(',').map(t => t.trim()).filter(Boolean)
-        .map(t => `<span class="tag">${esc(t)}</span>`).join('');
     }
 
     function renderDynamicPresets(keywords) {
       const grp = document.getElementById('presetGroup');
       if (!grp) return;
       const items = [['all', 'All']];
-      for (const kw of (keywords || []).slice(0, 4)) {
-        const key = 'kw:' + kw.toLowerCase();
-        items.push([key, kw]);
-      }
+      for (const kw of (keywords || []).slice(0, 4)) items.push(['kw:' + kw.toLowerCase(), kw]);
       items.push(['remote', 'Remote']);
       grp.innerHTML =
-        items.map(([val, lbl]) =>
-          `<button class="preset-btn ${currentPreset === val ? 'active' : ''}" onclick="applyPreset(${esc(JSON.stringify(val))}, this)">${esc(lbl)}</button>`
-        ).join('') +
-        '<span id="shownCount" style="font-family:var(--font-mono); font-size:11.5px; color:var(--muted); margin-left:4px;"></span>';
+        items.map(([val, lbl]) => {
+          const act = currentPreset === val;
+          return `<button onclick="applyPreset(${esc(JSON.stringify(val))}, this)" class="preset-btn rounded-full border px-2.5 py-1 text-xs font-medium transition ${act ? 'border-zinc-900 bg-zinc-900 text-white dark:border-white dark:bg-white dark:text-zinc-950' : 'border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800'}">${esc(lbl)}</button>`;
+        }).join('') +
+        '<span id="shownCount" class="ml-1 font-mono text-[11.5px] text-zinc-400"></span>';
     }
 
     function applyPreset(preset, btn) {
       currentPreset = preset;
-      document.querySelectorAll('.preset-btn').forEach(el => el.classList.remove('active'));
-      if (btn) btn.classList.add('active');
+      document.querySelectorAll('.preset-btn').forEach(el => {
+        el.className = 'preset-btn rounded-full border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-600 transition hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800';
+      });
+      if (btn) {
+        btn.className = 'preset-btn rounded-full border border-zinc-900 bg-zinc-900 px-2.5 py-1 text-xs font-medium text-white transition dark:border-white dark:bg-white dark:text-zinc-950';
+      }
       loadJobs();
     }
 
@@ -1726,27 +913,67 @@
       if (currentPreset === 'remote') return /remote|wfh|work from home/.test(hay);
       if (currentPreset.startsWith('kw:')) {
         const phrase = currentPreset.slice(3).trim();
-        if (!phrase) return true;
         const firstWord = phrase.split(/\s+/)[0];
         return hay.includes(phrase) || (firstWord.length >= 3 && hay.includes(firstWord));
       }
       return true;
     }
 
+    function updateLocationOptions(allJobs) {
+      const sel = document.getElementById('filterLocation');
+      if (!sel) return;
+      const current = sel.value;
+      const counts = new Map();
+      for (const j of allJobs) {
+        const bucket = (j.location || '').split(',')[0].trim();
+        if (bucket.length < 2) continue;
+        counts.set(bucket, (counts.get(bucket) || 0) + 1);
+      }
+      const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 25);
+      sel.innerHTML = '<option value="">All locations</option>' +
+        sorted.map(([loc, cnt]) =>
+          `<option value="${esc(loc.toLowerCase())}" ${current === loc.toLowerCase() ? 'selected' : ''}>${esc(loc)} (${cnt})</option>`
+        ).join('');
+    }
+
+    function onSortSelectChange() {
+      const [k, d] = document.getElementById('sortJobs').value.split(':');
+      sortKey = k || 'score';
+      sortDir = d || 'desc';
+      loadJobs();
+    }
+
+    function resetQueueFilters() {
+      document.getElementById('filterStatus').value = 'new';
+      document.getElementById('filterPlatform').value = '';
+      document.getElementById('filterWorkMode').value = '';
+      document.getElementById('filterLocation').value = '';
+      document.getElementById('sortJobs').value = 'score:desc';
+      sortKey = 'score'; sortDir = 'desc';
+      document.getElementById('filterHasSalary').checked = false;
+      document.getElementById('filterQuery').value = '';
+      currentPreset = 'all';
+      document.querySelectorAll('.preset-btn').forEach((el, idx) => {
+        el.className = idx === 0
+          ? 'preset-btn rounded-full border border-zinc-900 bg-zinc-900 px-2.5 py-1 text-xs font-medium text-white dark:border-white dark:bg-white dark:text-zinc-950'
+          : 'preset-btn rounded-full border border-zinc-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300';
+      });
+      loadJobs();
+    }
+
     function updateBulkBar() {
       const bar = document.getElementById('bulkBar');
       if (!selectedJobIds.size) {
-        bar.innerHTML = '<span class="kbd-hint">j/k move · p prepare · s skip · / search</span>';
+        bar.innerHTML = '<span class="hidden font-mono text-[11px] text-zinc-400 md:inline">j/k move · p prepare · s skip · / search</span>';
       } else {
         bar.innerHTML = `
-          <span style="font-size:12px; font-weight:600;">${selectedJobIds.size} selected</span>
-          <button class="btn xs" onclick="bulkMark('shortlisted')">Shortlist</button>
-          <button class="btn xs" onclick="bulkMark('skipped')">Skip</button>
-          <button class="btn ghost xs" onclick="clearSelection()">Clear</button>
+          <span class="text-xs font-semibold">${selectedJobIds.size} selected</span>
+          <button onclick="bulkMark('shortlisted')" class="h-6 rounded border border-zinc-300 bg-white px-2 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800">Shortlist</button>
+          <button onclick="bulkMark('skipped')" class="h-6 rounded border border-zinc-300 bg-white px-2 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800">Skip</button>
+          <button onclick="clearSelection()" class="h-6 rounded px-2 text-xs text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800">Clear</button>
         `;
       }
     }
-
     function toggleJobSelect(id, checked) {
       if (checked) selectedJobIds.add(id); else selectedJobIds.delete(id);
       updateBulkBar();
@@ -1766,119 +993,16 @@
     }
     async function bulkMark(status) {
       if (!selectedJobIds.size) return;
-      const res = await api('/api/jobs/bulk-mark', {
-        method: 'POST',
-        headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({ job_ids: [...selectedJobIds], status }),
-      });
+      const res = await api('/api/jobs/bulk-mark', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ job_ids: [...selectedJobIds], status }) });
       toast(`Updated ${res.updated || 0} jobs to ${status}`);
       clearSelection();
       await refreshAll();
     }
 
-    function updateLocationOptions(allJobs) {
-      const sel = document.getElementById('filterLocation');
-      if (!sel) return;
-      const current = sel.value;
-      const counts = new Map();
-      for (const j of allJobs) {
-        const raw = (j.location || '').trim();
-        if (!raw) continue;
-        // Take primary city/region before comma for clean grouping
-        const bucket = raw.split(',')[0].trim();
-        if (bucket.length < 2) continue;
-        counts.set(bucket, (counts.get(bucket) || 0) + 1);
-      }
-      const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 25);
-      sel.innerHTML = '<option value="">All locations</option>' +
-        sorted.map(([loc, cnt]) =>
-          `<option value="${esc(loc.toLowerCase())}" ${current === loc.toLowerCase() ? 'selected' : ''}>${esc(loc)} (${cnt})</option>`
-        ).join('');
-      if (current && ![...sel.options].some(o => o.value === current)) {
-        sel.value = '';
-      }
-    }
-
-    function parseSalaryIdr(raw) {
-      if (!raw) return 0;
-      const s = String(raw).toLowerCase();
-      let fx = 1;
-      if (/\bsgd\b/.test(s)) fx = 12000;
-      else if (/\busd\b/.test(s) || s.includes('$')) fx = 16000;
-      else if (/\beur\b/.test(s) || s.includes('€')) fx = 17000;
-
-      const isMillion = /\b(jt|juta|m|mio)\b|(jt|juta)\b/.test(s);
-      const isThousand = /\b(rb|ribu|k)\b|k\b/.test(s);
-      const isYearly = /\b(year|yr|tahun|annum)\b/.test(s);
-
-      const nums = [...s.matchAll(/(\d+(?:[.,]\d+)*)/g)].map(m => {
-        let tok = m[1];
-        // Handle Indonesian thousand separators (6.500.000) vs decimals (3,2jt or 5.5jt)
-        if (/^\d{1,3}(\.\d{3})+$/.test(tok)) {
-          return Number(tok.replace(/\./g, ''));
-        }
-        if (/^\d{1,3}(,\d{3})+$/.test(tok)) {
-          return Number(tok.replace(/,/g, ''));
-        }
-        return Number(tok.replace(',', '.'));
-      }).filter(n => Number.isFinite(n) && n > 0);
-
-      if (!nums.length) return 0;
-      let val = Math.max(...nums);
-      if (isMillion && val < 1000) val *= 1000000;
-      else if (isThousand && val < 100000) val *= 1000;
-      val *= fx;
-      if (isYearly) val = val / 12;
-      return val;
-    }
-
-    function updateSortIndicators() {
-      for (const col of ['id', 'score', 'title', 'salary', 'platform', 'status']) {
-        const el = document.getElementById('sort-' + col);
-        if (!el) continue;
-        el.textContent = col === sortKey ? (sortDir === 'asc' ? '▲' : '▼') : '';
-      }
-    }
-
-    function onSortSelectChange() {
-      const val = document.getElementById('sortJobs').value;
-      const [k, d] = val.split(':');
-      sortKey = k || 'score';
-      sortDir = d || 'desc';
-      updateSortIndicators();
-      loadJobs();
-    }
-
-    function toggleColSort(col) {
-      if (sortKey === col) {
-        sortDir = sortDir === 'asc' ? 'desc' : 'asc';
-      } else {
-        sortKey = col;
-        sortDir = (col === 'score' || col === 'id' || col === 'salary') ? 'desc' : 'asc';
-      }
-      const sel = document.getElementById('sortJobs');
-      const combined = `${sortKey}:${sortDir}`;
-      if ([...sel.options].some(o => o.value === combined)) {
-        sel.value = combined;
-      }
-      updateSortIndicators();
-      loadJobs();
-    }
-
-    function resetQueueFilters() {
-      document.getElementById('filterStatus').value = 'new';
-      document.getElementById('filterPlatform').value = '';
-      document.getElementById('filterWorkMode').value = '';
-      document.getElementById('filterLocation').value = '';
-      document.getElementById('sortJobs').value = 'score:desc';
-      sortKey = 'score';
-      sortDir = 'desc';
-      updateSortIndicators();
-      document.getElementById('filterHasSalary').checked = false;
-      document.getElementById('filterQuery').value = '';
-      currentPreset = 'all';
-      document.querySelectorAll('.preset-btn').forEach((el, idx) => el.classList.toggle('active', idx === 0));
-      loadJobs();
+    function renderMatchTags(reason) {
+      if (!reason || !reason.startsWith('matched:')) return '';
+      return reason.replace(/^matched:\s*/, '').split(',').map(t => t.trim()).filter(Boolean)
+        .map(t => `<span class="rounded border border-zinc-200 bg-zinc-100 px-1.5 py-0.5 font-mono text-[10.5px] text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">${esc(t)}</span>`).join('');
     }
 
     async function loadJobs() {
@@ -1894,11 +1018,9 @@
       const rawJobs = data.jobs || [];
       updateLocationOptions(rawJobs);
 
-      const body = document.getElementById('jobsBody');
       const modeFilter = document.getElementById('filterWorkMode').value;
       const locFilter = document.getElementById('filterLocation').value;
       const salaryOnly = document.getElementById('filterHasSalary').checked;
-      const sortBy = document.getElementById('sortJobs').value;
 
       const jobs = rawJobs.filter(j => {
         if (!matchesPreset(j)) return false;
@@ -1916,8 +1038,7 @@
       const dir = sortDir === 'asc' ? 1 : -1;
       jobs.sort((a, b) => {
         if (sortKey === 'salary') {
-          const sa = parseSalaryIdr(a.salary);
-          const sb = parseSalaryIdr(b.salary);
+          const sa = parseSalaryIdr(a.salary), sb = parseSalaryIdr(b.salary);
           if (sa === 0 && sb === 0) return (b.score || 0) - (a.score || 0);
           if (sa === 0) return 1;
           if (sb === 0) return -1;
@@ -1925,87 +1046,86 @@
         }
         if (sortKey === 'score') return ((a.score || 0) - (b.score || 0)) * dir || (b.id || 0) - (a.id || 0);
         if (sortKey === 'id') return ((a.id || 0) - (b.id || 0)) * dir;
-        if (sortKey === 'title' || sortKey === 'company' || sortKey === 'platform' || sortKey === 'status') {
-          return String(a[sortKey] || '').localeCompare(String(b[sortKey] || '')) * dir;
-        }
+        if (sortKey === 'title' || sortKey === 'company') return String(a[sortKey] || '').localeCompare(String(b[sortKey] || '')) * dir;
         return (b.score || 0) - (a.score || 0);
       });
-      updateSortIndicators();
+
       renderedJobs = jobs;
       const sc = document.getElementById('shownCount');
       if (sc) sc.textContent = `${jobs.length} shown`;
       if (kbIndex >= jobs.length) kbIndex = jobs.length - 1;
 
+      const listEl = document.getElementById('jobsList');
       if (!jobs.length) {
-        body.innerHTML = `
-          <tr><td colspan="8">
-            <div class="empty">
-              <svg class="ico ico-lg" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-              <div class="empty-title">No matching jobs</div>
-              <div>Adjust your filters or run a fresh scan in Search Jobs.</div>
-              <button class="btn xs" style="margin-top:6px;" onclick="setView('search')">Go to Search Jobs</button>
-            </div>
-          </td></tr>`;
+        listEl.innerHTML = `
+          <div class="flex flex-col items-center gap-2 py-12 text-center text-xs text-zinc-400">
+            <svg class="ico text-zinc-400" style="width:20px;height:20px;" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <div class="text-sm font-semibold text-zinc-800 dark:text-zinc-200">No matching jobs</div>
+            <div>Adjust your filters or run a fresh scan in Search Jobs.</div>
+            <button onclick="setView('search')" class="mt-1 h-7 rounded-md border border-zinc-300 bg-white px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">Go to Search Jobs</button>
+          </div>`;
         return;
       }
 
-      const maxScore = Math.max(10, ...jobs.map(j => j.score || 0));
-      body.innerHTML = jobs.map((j, idx) => {
-        const pct = Math.min(100, Math.round(((j.score || 0) / maxScore) * 100));
-        const salMeta = j.salary ? `<span class="tag cv">${esc(j.salary)}</span>` : '';
-        const modeMeta = j.work_mode ? `<span class="tag" style="border-color:var(--accent-border); color:var(--accent);">${esc(j.work_mode)}</span>` : '';
-        const cvMeta = j.cv_used ? `<span class="tag cv">${esc(j.cv_used)}</span>` : '';
-        const noteMeta = j.notes ? `<div class="job-meta" style="color:var(--ink-2);">${esc(j.notes)}</div>` : '';
-        let followUpBadge = '';
+      listEl.innerHTML = jobs.map((j, idx) => {
+        const badgeCls = STATUS_BADGE_CLS[j.status] || STATUS_BADGE_CLS.skipped;
+        const salPill = j.salary ? `<span class="inline-flex items-center rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono text-[11px] font-medium text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">${esc(j.salary)}</span>` : '';
+        const modePill = j.work_mode ? `<span class="inline-flex items-center rounded-md border border-blue-200 bg-blue-50 px-1.5 py-0.5 font-mono text-[10.5px] font-medium capitalize text-blue-700 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300">${esc(j.work_mode)}</span>` : '';
+        const cvPill = j.cv_used ? `<span class="inline-flex items-center rounded-md border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-mono text-[10.5px] text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">${esc(j.cv_used)}</span>` : '';
+        let followUp = '';
         if (j.status === 'applied') {
           const refDate = j.applied_at || j.discovered_at;
           if (refDate) {
             const days = Math.floor((Date.now() - new Date(refDate).getTime()) / 86400000);
-            if (days >= 7) {
-              followUpBadge = `<span class="badge shortlisted" style="margin-top:4px;" title="Applied ${days} days ago">Follow up (${days}d)</span>`;
-            }
+            if (days >= 7) followUp = `<span class="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10.5px] font-semibold text-amber-700">Follow up (${days}d)</span>`;
           }
         }
         return `
-          <tr class="${idx === kbIndex ? 'kb-focus' : ''}">
-            <td><input type="checkbox" class="job-chk" ${selectedJobIds.has(j.id) ? 'checked' : ''} onchange="toggleJobSelect(${j.id}, this.checked)" /></td>
-            <td class="hide-sm" style="font-family:var(--font-mono); color:var(--muted); font-size:11.5px;">#${j.id}</td>
-            <td class="hide-sm">
-              <div class="score-box">
-                <span>${j.score}</span>
-                <div class="score-bar"><div class="score-fill" style="width:${pct}%"></div></div>
+          <div data-idx="${idx}" class="job-row flex flex-col gap-2.5 px-4 py-3.5 transition hover:bg-zinc-50 dark:hover:bg-zinc-800/40 lg:flex-row lg:items-center lg:justify-between lg:gap-4 ${idx === kbIndex ? 'bg-blue-50/70 dark:bg-blue-950/25' : ''}">
+            <div class="flex min-w-0 flex-1 items-start gap-3">
+              <div class="mt-0.5 flex shrink-0 items-center gap-2">
+                <input type="checkbox" class="job-chk" ${selectedJobIds.has(j.id) ? 'checked' : ''} onchange="toggleJobSelect(${j.id}, this.checked)" />
+                <span class="inline-flex h-5 min-w-[26px] items-center justify-center rounded bg-zinc-100 px-1.5 font-mono text-[11px] font-semibold tabular-nums text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200" title="Match score">${j.score}</span>
               </div>
-            </td>
-            <td>
-              <a class="job-title" href="${esc(j.url)}" target="_blank">${esc(j.title)}</a>
-              <div class="job-meta">${esc(j.company)} · ${esc(j.location)}</div>
-              ${noteMeta}
-              <div class="tags">${modeMeta}${renderMatchTags(j.match_reason)}${cvMeta}</div>
-            </td>
-            <td>${j.salary ? `<span class="tag cv" style="white-space:nowrap;">${esc(j.salary)}</span>` : '<span style="color:var(--muted); font-size:12px;">—</span>'}</td>
-            <td><span class="tag">${esc(j.platform)}</span></td>
-            <td><span class="badge ${esc(j.status)}">${esc(j.status)}</span>${followUpBadge}</td>
-            <td>
-              <div class="row-acts">
-                <button class="btn primary xs" onclick="prepareApply(${j.id})">Prepare</button>
-                <button class="btn ghost xs icon-only" onclick="markJob(${j.id}, 'shortlisted', false)" title="Shortlist">
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <a href="${esc(j.url)}" target="_blank" class="text-[13.5px] font-semibold tracking-tight text-zinc-950 hover:text-blue-600 hover:underline dark:text-zinc-100 dark:hover:text-blue-400">${esc(j.title)}</a>
+                  <span class="font-mono text-[11px] text-zinc-400">#${j.id}</span>
+                </div>
+                <div class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">${esc(j.company)} · ${esc(j.location)}</div>
+                ${j.notes ? `<div class="mt-0.5 text-xs text-zinc-600 dark:text-zinc-300">${esc(j.notes)}</div>` : ''}
+                <div class="mt-2 flex flex-wrap items-center gap-1.5">
+                  ${salPill}${modePill}${renderMatchTags(j.match_reason)}${cvPill}
+                </div>
+              </div>
+            </div>
+
+            <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 pl-7 lg:justify-end lg:pl-0">
+              <div class="flex items-center gap-1.5">
+                <span class="rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 font-mono text-[10.5px] text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">${esc(j.platform)}</span>
+                <span class="inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold capitalize ${badgeCls}">${esc(j.status)}</span>
+                ${followUp}
+              </div>
+              <div class="flex items-center gap-1">
+                <button onclick="prepareApply(${j.id})" class="h-7 rounded-md bg-blue-600 px-2.5 text-xs font-medium text-white hover:bg-blue-700">Prepare</button>
+                <button onclick="markJob(${j.id}, 'shortlisted', false)" title="Shortlist" class="inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100">
                   <svg class="ico ico-sm" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
                 </button>
-                <button class="btn ghost xs icon-only" onclick="markJob(${j.id}, 'applied', false)" title="Mark Applied">
+                <button onclick="markJob(${j.id}, 'applied', false)" title="Mark Applied" class="inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-500 hover:bg-emerald-50 hover:text-emerald-700 dark:hover:bg-emerald-950/60 dark:hover:text-emerald-300">
                   <svg class="ico ico-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
                 </button>
-                <button class="btn ghost xs icon-only" onclick="markJob(${j.id}, 'interview', false)" title="Mark Interview">
+                <button onclick="markJob(${j.id}, 'interview', false)" title="Mark Interview" class="inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-500 hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/60 dark:hover:text-blue-300">
                   <svg class="ico ico-sm" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
                 </button>
-                <button class="btn ghost xs icon-only" onclick="markJob(${j.id}, 'skipped', false)" title="Skip">
+                <button onclick="markJob(${j.id}, 'skipped', false)" title="Skip" class="inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100">
                   <svg class="ico ico-sm" viewBox="0 0 24 24"><polyline points="15 10 20 15 15 20"/><path d="M4 4v7a4 4 0 0 0 4 4h12"/></svg>
                 </button>
-                <button class="btn ghost xs icon-only" onclick="blockCompany(${esc(JSON.stringify(j.company))})" title="Block company">
+                <button onclick="blockCompany(${esc(JSON.stringify(j.company))})" title="Block company" class="inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-500 hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-950/60 dark:hover:text-red-300">
                   <svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="5.6" y1="5.6" x2="18.4" y2="18.4"/></svg>
                 </button>
               </div>
-            </td>
-          </tr>
+            </div>
+          </div>
         `;
       }).join('');
     }
@@ -2018,7 +1138,7 @@
     }
     function triggerAddCvRule() {
       const kw = document.getElementById('newCvKeyword').value.trim().toLowerCase();
-      if (!kw) { toast('Enter a keyword first (e.g. odoo, python)', 'error'); return; }
+      if (!kw) { toast('Enter a keyword first', 'error'); return; }
       triggerCvUpload(kw);
     }
     async function handleCvFileSelected(ev) {
@@ -2026,25 +1146,15 @@
       if (!file) return;
       const bytes = new Uint8Array(await file.arrayBuffer());
       let bin = '';
-      for (let i = 0; i < bytes.length; i += 0x8000) {
-        bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-      }
-      const res = await api('/api/resumes/upload', {
-        method: 'POST',
-        headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({ filename: file.name, content_base64: btoa(bin), slot: pendingCvSlot }),
-      });
+      for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+      const res = await api('/api/resumes/upload', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ filename: file.name, content_base64: btoa(bin), slot: pendingCvSlot }) });
       if (!res.ok) { toast(res.error || 'Upload failed', 'error'); return; }
       document.getElementById('newCvKeyword').value = '';
       toast(`Uploaded ${res.name}`);
       await loadStatus();
     }
     async function deleteCvRule(slot) {
-      await api('/api/resumes/delete-rule', {
-        method: 'POST',
-        headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({ slot }),
-      });
+      await api('/api/resumes/delete-rule', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ slot }) });
       toast(`Removed CV rule: ${slot}`);
       await loadStatus();
     }
@@ -2052,11 +1162,7 @@
     async function launchBrowser(browserName = 'chrome') {
       const btn = document.getElementById('topLaunchBtn');
       btn.disabled = true;
-      const res = await api('/api/browser', {
-        method: 'POST',
-        headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({ browser: browserName }),
-      });
+      const res = await api('/api/browser', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ browser: browserName }) });
       btn.disabled = false;
       if (res.ok) toast(`${browserName[0].toUpperCase() + browserName.slice(1)} ready`);
       else toast(res.error || 'Failed to launch browser', 'error');
@@ -2074,99 +1180,64 @@
       if (!platforms.length) { toast('Select at least one platform', 'error'); return; }
       const withinVal = document.getElementById('searchWithin').value;
       const earlyOnly = document.getElementById('searchEarlyOnly').checked;
-      const res = await api('/api/search', {
-        method: 'POST',
-        headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({
-          platforms,
-          posted_within_minutes: withinVal ? Number(withinVal) : null,
-          early_applicant_only: earlyOnly,
-        }),
-      });
+      const res = await api('/api/search', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ platforms, posted_within_minutes: withinVal ? Number(withinVal) : null, early_applicant_only: earlyOnly }) });
       if (res.ok) toast(`Scanning ${platforms.join(', ')}`);
       else toast(res.error || res.message, 'error');
       await loadStatus();
     }
-
     async function stopSearch() {
       await api('/api/search/stop', { method: 'POST', headers: {'Content-Type':'application/json'}, body: '{}' });
       toast('Stopping after current query...');
       await loadStatus();
     }
-
     async function prepareApply(jobId) {
       setView('queue');
-      const res = await api('/api/apply/prepare', {
-        method: 'POST',
-        headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({ job_id: jobId }),
-      });
+      const res = await api('/api/apply/prepare', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ job_id: jobId }) });
       if (res.ok) toast(`Preparing Job #${res.job_id}`);
       else toast(res.error || res.message, 'error');
       await loadStatus();
     }
-
     async function reprefillActive() {
       const res = await api('/api/apply/reprefill', { method: 'POST', headers: {'Content-Type':'application/json'}, body: '{}' });
       if (res.ok) toast('Re-prefilling active tab...');
       else toast(res.error || res.message, 'error');
       await loadStatus();
     }
-
     async function copySnippet(label, text) {
-      try {
-        await navigator.clipboard.writeText(text);
-        toast(`Copied ${label}`);
-      } catch {
-        toast('Clipboard unavailable', 'error');
-      }
+      try { await navigator.clipboard.writeText(text); toast(`Copied ${label}`); }
+      catch { toast('Clipboard unavailable', 'error'); }
     }
-
     async function markJobFromDock(jobId, status, thenNext) {
       const noteEl = document.getElementById('dockNote');
       const notes = noteEl ? noteEl.value.trim() : '';
       if (noteEl) noteEl.value = '';
       await markJob(jobId, status, thenNext, notes || null);
     }
-
     async function markJob(jobId, status, thenNext, notes = null) {
-      await api('/api/jobs/mark', {
-        method: 'POST',
-        headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({ job_id: jobId, status, notes }),
-      });
+      await api('/api/jobs/mark', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ job_id: jobId, status, notes }) });
       toast(`Job #${jobId} marked ${status}`);
       await refreshAll();
       if (thenNext) await prepareApply(null);
     }
 
     function toggleAccountMenu() {
-      const menu = document.getElementById('accountMenu');
-      if (!menu || !menu.children.length) return;
-      menu.classList.toggle('open');
+      const m = document.getElementById('accountMenu');
+      if (!m || !m.children.length) return;
+      m.classList.toggle('hidden');
+      m.classList.toggle('flex');
     }
-
     function closeAccountMenu() {
-      const menu = document.getElementById('accountMenu');
-      if (menu) menu.classList.remove('open');
+      const m = document.getElementById('accountMenu');
+      if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
     }
-
     document.addEventListener('click', (e) => {
-      const wrap = document.getElementById('accountWrap');
-      if (wrap && !wrap.contains(e.target)) closeAccountMenu();
+      const w = document.getElementById('accountWrap');
+      if (w && !w.contains(e.target)) closeAccountMenu();
     });
-
     async function switchProfile(profileId) {
       closeAccountMenu();
-      const res = await api('/api/profile/switch', {
-        method: 'POST',
-        headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({ profile_id: profileId }),
-      });
-      if (!res.ok) {
-        toast(res.message || 'Failed to switch profile', 'error');
-        return;
-      }
+      const res = await api('/api/profile/switch', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ profile_id: profileId }) });
+      if (!res.ok) { toast(res.message || 'Switch failed', 'error'); return; }
       quickFormLoaded = false;
       currentPreset = 'all';
       clearSelection();
@@ -2177,21 +1248,15 @@
     function changeDailyGoal() {
       const inp = document.getElementById('goalInput');
       inp.value = String(dailyGoal);
-      document.getElementById('goalModal').classList.add('open');
+      const m = document.getElementById('goalModal');
+      m.classList.remove('hidden'); m.classList.add('grid');
       setTimeout(() => { inp.focus(); inp.select(); }, 30);
     }
-    function setGoalInput(n) {
-      document.getElementById('goalInput').value = String(n);
-    }
-    function closeGoalModal() {
-      document.getElementById('goalModal').classList.remove('open');
-    }
+    function setGoalInput(n) { document.getElementById('goalInput').value = String(n); }
+    function closeGoalModal() { const m = document.getElementById('goalModal'); m.classList.add('hidden'); m.classList.remove('grid'); }
     function saveDailyGoal() {
       const num = Number(document.getElementById('goalInput').value);
-      if (!num || num < 1 || num > 200) {
-        toast('Enter a number between 1 and 200', 'error');
-        return;
-      }
+      if (!num || num < 1 || num > 200) { toast('Enter a number between 1 and 200', 'error'); return; }
       dailyGoal = Math.round(num);
       localStorage.setItem('jobauto-daily-goal', String(dailyGoal));
       closeGoalModal();
@@ -2201,29 +1266,9 @@
 
     async function blockCompany(company) {
       if (!company) return;
-      const res = await api('/api/company/block', {
-        method: 'POST',
-        headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({ company }),
-      });
-      if (res.ok) {
-        toast(`Blocked "${company}" (${res.skipped || 0} skipped)`);
-        quickFormLoaded = false;
-        await refreshAll();
-      } else {
-        toast(res.error || 'Block failed', 'error');
-      }
-    }
-
-    function formatIdrDigits(val) {
-      const digits = String(val ?? '').replace(/\D/g, '');
-      if (!digits) return '';
-      return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-    }
-
-    function formatSalaryInput(el) {
-      const digits = el.value.replace(/\D/g, '');
-      el.value = formatIdrDigits(digits);
+      const res = await api('/api/company/block', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ company }) });
+      if (res.ok) { toast(`Blocked "${company}" (${res.skipped || 0} skipped)`); quickFormLoaded = false; await refreshAll(); }
+      else toast(res.error || 'Block failed', 'error');
     }
 
     async function saveQuickProfile() {
@@ -2243,16 +1288,12 @@
           exclude_companies: splitList('qpBlocked'),
         }),
       });
-      if (res.ok) {
-        toast('Settings saved');
-        await loadStatus();
-      } else {
-        toast(res.error || 'Save failed', 'error');
-      }
+      if (res.ok) { toast('Settings saved'); await loadStatus(); }
+      else toast(res.error || 'Save failed', 'error');
     }
 
-    function openResetModal() { document.getElementById('resetModal').classList.add('open'); }
-    function closeResetModal() { document.getElementById('resetModal').classList.remove('open'); }
+    function openResetModal() { const m = document.getElementById('resetModal'); m.classList.remove('hidden'); m.classList.add('grid'); }
+    function closeResetModal() { const m = document.getElementById('resetModal'); m.classList.add('hidden'); m.classList.remove('grid'); }
     async function confirmResetDb() {
       closeResetModal();
       await api('/api/reset-db', { method: 'POST', headers: {'Content-Type':'application/json'}, body: '{}' });
@@ -2263,65 +1304,45 @@
     async function openProfileModal() {
       const data = await api('/api/profile');
       document.getElementById('profileEditor').value = JSON.stringify(data, null, 2);
-      document.getElementById('profileModal').classList.add('open');
+      const m = document.getElementById('profileModal');
+      m.classList.remove('hidden'); m.classList.add('grid');
     }
-    function closeProfileModal() { document.getElementById('profileModal').classList.remove('open'); }
+    function closeProfileModal() { const m = document.getElementById('profileModal'); m.classList.add('hidden'); m.classList.remove('grid'); }
     async function saveProfile() {
       try {
         const parsed = JSON.parse(document.getElementById('profileEditor').value);
-        const res = await api('/api/profile', {
-          method: 'POST',
-          headers: {'Content-Type':'application/json'},
-          body: JSON.stringify(parsed),
-        });
+        const res = await api('/api/profile', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(parsed) });
         if (!res.ok) { toast(res.error || 'Save failed', 'error'); return; }
         closeProfileModal();
         toast('profile.json saved');
+        quickFormLoaded = false;
         await refreshAll();
-      } catch (e) {
-        toast('Invalid JSON: ' + e.message, 'error');
-      }
+      } catch (e) { toast('Invalid JSON: ' + e.message, 'error'); }
     }
 
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') {
-        closeProfileModal();
-        closeResetModal();
-        closeGoalModal();
-        closeSidebar();
-        closeAccountMenu();
-        return;
-      }
+      if (e.key === 'Escape') { closeProfileModal(); closeResetModal(); closeGoalModal(); closeSidebar(); closeAccountMenu(); return; }
       const tag = (e.target && e.target.tagName || '').toLowerCase();
       if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
       if (currentView !== 'queue' || !renderedJobs.length) return;
-      if (e.key === '/') {
-        e.preventDefault();
-        document.getElementById('filterQuery').focus();
-      } else if (e.key === 'j') {
-        kbIndex = Math.min(renderedJobs.length - 1, kbIndex + 1);
-        highlightKbRow();
-      } else if (e.key === 'k') {
-        kbIndex = Math.max(0, kbIndex - 1);
-        highlightKbRow();
-      } else if (e.key === 'p' && kbIndex >= 0) {
-        prepareApply(renderedJobs[kbIndex].id);
-      } else if (e.key === 's' && kbIndex >= 0) {
-        markJob(renderedJobs[kbIndex].id, 'skipped', false);
-      }
+      if (e.key === '/') { e.preventDefault(); document.getElementById('filterQuery').focus(); }
+      else if (e.key === 'j') { kbIndex = Math.min(renderedJobs.length - 1, kbIndex + 1); highlightKbRow(); }
+      else if (e.key === 'k') { kbIndex = Math.max(0, kbIndex - 1); highlightKbRow(); }
+      else if (e.key === 'p' && kbIndex >= 0) prepareApply(renderedJobs[kbIndex].id);
+      else if (e.key === 's' && kbIndex >= 0) markJob(renderedJobs[kbIndex].id, 'skipped', false);
     });
 
     function highlightKbRow() {
-      document.querySelectorAll('#jobsBody tr').forEach((tr, i) => {
-        tr.classList.toggle('kb-focus', i === kbIndex);
-        if (i === kbIndex) tr.scrollIntoView({ block: 'nearest' });
+      document.querySelectorAll('.job-row').forEach((row, i) => {
+        row.classList.toggle('bg-blue-50/70', i === kbIndex);
+        row.classList.toggle('dark:bg-blue-950/25', i === kbIndex);
+        if (i === kbIndex) row.scrollIntoView({ block: 'nearest' });
       });
     }
 
-    async function refreshAll() {
-      await Promise.all([loadStatus(), loadJobs()]);
-    }
+    async function refreshAll() { await Promise.all([loadStatus(), loadJobs()]); }
 
+    setView('queue');
     refreshAll();
     setInterval(loadStatus, 2500);
   </script>
