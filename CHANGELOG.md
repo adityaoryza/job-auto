@@ -4,6 +4,11 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.5] - 2026-12-01
+
+### Changed
+- **Generic Form Placeholders**: Replaced personal/specific placeholder examples (`6.500.000`, `9.000.000`, `Yogyakarta`, `Odoo`, `+62812...`) in `Profile & Setup` inputs with neutral generic examples suitable for all users.
+
 ## [2.2.4] - 2026-12-01
 
 ### Fixed
