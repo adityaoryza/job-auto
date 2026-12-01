@@ -4,6 +4,11 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.9.1] - 2026-12-01
+
+### Changed
+- **Refined, Quieter Linear-Inspired UI (Light & Dark)**: Removed rainbow Kanban column top bars (replaced with subtle 6px status dots), unified the 5 rainbow KPI cards into one crisp typographic metric strip, replaced loud violet/purple stage pills across cards and tables with semantic neutral/muted badges, removed the blue dark-mode radial glow in favor of true neutral graphite (`#111317` / `#171a21`), toned down checked portal filter pills & checkboxes to monochrome, and aligned the `Sync All Portals + Gmail` button cleanly on the header row.
+
 ## [1.9.0] - 2026-12-01
 
 ### Added

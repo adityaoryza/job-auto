@@ -20,46 +20,49 @@
     }
 
     .dark * {
-      scrollbar-color: #3b475e transparent;
+      scrollbar-color: #2f3542 transparent;
     }
 
-    /* Elegant Semi-Dark Slate / Graphite Theme (Linear / GitHub Dimmed inspired — never harsh pitch black) */
+    ::selection {
+      background: rgba(24, 24, 27, 0.14);
+    }
+
+    .dark ::selection {
+      background: rgba(255, 255, 255, 0.16);
+    }
+
+    /* Quiet Neutral Graphite Theme (Linear / Raycast inspired — crisp hairlines, zero neon glow) */
     .dark body {
-      background-color: #141923 !important;
-      background-image: radial-gradient(ellipse 80% 45% at 50% -10%, rgba(59, 130, 246, 0.08), transparent 70%);
-      color: #e6edf7 !important;
+      background-color: #111317 !important;
+      color: #eceef2 !important;
     }
-    .dark .dark\:bg-zinc-950 { background-color: #141923 !important; }
-    .dark .dark\:bg-zinc-950\/90 { background-color: rgba(20, 25, 35, 0.88) !important; }
-    .dark .dark\:bg-zinc-950\/80 { background-color: #212a3a !important; }
-    .dark .dark\:bg-zinc-950\/60 { background-color: #181f2c !important; }
-    .dark .dark\:bg-zinc-950\/40 { background-color: rgba(24, 31, 44, 0.72) !important; }
-    .dark .dark\:bg-zinc-900 { background-color: #1c2432 !important; }
-    .dark .dark\:bg-zinc-900\/60 { background-color: rgba(28, 36, 50, 0.72) !important; }
-    .dark .dark\:bg-zinc-800 { background-color: #263144 !important; }
-    .dark .dark\:bg-zinc-800\/80 { background-color: rgba(38, 49, 68, 0.85) !important; }
-    .dark .dark\:bg-zinc-800\/70 { background-color: rgba(38, 49, 68, 0.72) !important; }
-    .dark .dark\:hover\:bg-zinc-800:hover { background-color: #263144 !important; }
-    .dark .dark\:hover\:bg-zinc-800\/70:hover { background-color: rgba(38, 49, 68, 0.75) !important; }
-    .dark .dark\:hover\:bg-zinc-800\/60:hover { background-color: rgba(38, 49, 68, 0.65) !important; }
-    .dark .dark\:hover\:bg-zinc-800\/40:hover { background-color: rgba(38, 49, 68, 0.48) !important; }
-    .dark .dark\:hover\:bg-zinc-700:hover { background-color: #324058 !important; }
-    .dark .dark\:border-zinc-800 { border-color: rgba(148, 163, 184, 0.15) !important; }
-    .dark .dark\:border-zinc-700 { border-color: rgba(148, 163, 184, 0.24) !important; }
-    .dark .dark\:divide-zinc-800 > :not([hidden]) ~ :not([hidden]) { border-color: rgba(148, 163, 184, 0.13) !important; }
-    .dark .text-zinc-500 { color: #8d9bb2; }
-    .dark .text-zinc-400 { color: #7e8ca3; }
-    .dark input[type="checkbox"] {
-      border-color: #475569;
-      background: #181f2c;
-    }
+    .dark .dark\:bg-zinc-950 { background-color: #111317 !important; }
+    .dark .dark\:bg-zinc-950\/90 { background-color: rgba(17, 19, 23, 0.9) !important; }
+    .dark .dark\:bg-zinc-950\/80 { background-color: #1a1d24 !important; }
+    .dark .dark\:bg-zinc-950\/60 { background-color: #14171d !important; }
+    .dark .dark\:bg-zinc-950\/40 { background-color: rgba(20, 23, 29, 0.72) !important; }
+    .dark .dark\:bg-zinc-900 { background-color: #171a21 !important; }
+    .dark .dark\:bg-zinc-900\/60 { background-color: rgba(23, 26, 33, 0.78) !important; }
+    .dark .dark\:bg-zinc-800 { background-color: #222631 !important; }
+    .dark .dark\:bg-zinc-800\/80 { background-color: rgba(34, 38, 49, 0.85) !important; }
+    .dark .dark\:bg-zinc-800\/70 { background-color: rgba(34, 38, 49, 0.72) !important; }
+    .dark .dark\:hover\:bg-zinc-800:hover { background-color: #222631 !important; }
+    .dark .dark\:hover\:bg-zinc-800\/70:hover { background-color: rgba(34, 38, 49, 0.75) !important; }
+    .dark .dark\:hover\:bg-zinc-800\/60:hover { background-color: rgba(34, 38, 49, 0.65) !important; }
+    .dark .dark\:hover\:bg-zinc-800\/40:hover { background-color: rgba(34, 38, 49, 0.48) !important; }
+    .dark .dark\:hover\:bg-zinc-700:hover { background-color: #2c3140 !important; }
+    .dark .dark\:border-zinc-800 { border-color: rgba(255, 255, 255, 0.08) !important; }
+    .dark .dark\:border-zinc-700 { border-color: rgba(255, 255, 255, 0.14) !important; }
+    .dark .dark\:divide-zinc-800 > :not([hidden]) ~ :not([hidden]) { border-color: rgba(255, 255, 255, 0.07) !important; }
+    .dark .text-zinc-500 { color: #8c93a3; }
+    .dark .text-zinc-400 { color: #737a8c; }
 
     input[type="checkbox"] {
       appearance: none;
       -webkit-appearance: none;
-      width: 15px;
-      height: 15px;
-      border-radius: 4px;
+      width: 14px;
+      height: 14px;
+      border-radius: 3.5px;
       border: 1.5px solid #d4d4d8;
       background: #ffffff;
       display: inline-grid;
@@ -70,21 +73,27 @@
     }
 
     .dark input[type="checkbox"] {
-      border-color: #52525b;
-      background: #18181b;
+      border-color: rgba(255, 255, 255, 0.22);
+      background: #14171d;
     }
 
     input[type="checkbox"]:hover {
-      border-color: #2563eb;
+      border-color: #71717a;
     }
 
     input[type="checkbox"]:checked {
-      background-color: #2563eb;
-      border-color: #2563eb;
+      background-color: #18181b;
+      border-color: #18181b;
       background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='3.5 8.5 6.5 11.5 12.5 4.5'/%3E%3C/svg%3E");
-      background-size: 11px 11px;
+      background-size: 10px 10px;
       background-position: center;
       background-repeat: no-repeat;
+    }
+
+    .dark input[type="checkbox"]:checked {
+      background-color: #e4e4e7;
+      border-color: #e4e4e7;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23111317' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='3.5 8.5 6.5 11.5 12.5 4.5'/%3E%3C/svg%3E");
     }
 
     select.ui-select {
@@ -382,7 +391,7 @@
             <span class="hidden md:inline" data-i18n="btn_export_csv">Export CSV</span>
           </a>
           <button id="topApplyBtn" onclick="prepareApply(null)" aria-busy="false"
-            class="inline-flex h-8 items-center gap-1.5 rounded-md bg-blue-600 px-3 text-xs font-medium text-white shadow-xs transition hover:bg-blue-700 disabled:opacity-60">
+            class="inline-flex h-8 items-center gap-1.5 rounded-md bg-zinc-900 px-3 text-xs font-medium text-white shadow-xs transition hover:bg-zinc-800 disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white">
             <svg id="topApplyIcon" class="ico" viewBox="0 0 24 24">
               <polygon points="6 4 20 12 6 20 6 4" />
             </svg>
@@ -1050,43 +1059,43 @@
         <section id="view-tracker" class="view hidden flex-col gap-4">
           <!-- Auto-Sync Portal & Gmail Status Bar -->
           <div class="rounded-xl border border-zinc-200 bg-white p-4 shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-              <div>
+            <div class="flex flex-wrap items-start justify-between gap-3 md:flex-nowrap md:items-center">
+              <div class="min-w-0">
                 <div class="flex flex-wrap items-center gap-2">
-                  <h2 class="text-sm font-semibold" data-i18n="sync_title">Auto-Sync Application Status (Portals + Gmail)</h2>
-                  <span id="lastSyncBadge" class="hidden rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono text-[10.5px] font-medium text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">—</span>
+                  <h2 class="text-sm font-semibold tracking-tight" data-i18n="sync_title">Auto-Sync Application Status (Portals + Gmail)</h2>
+                  <span id="lastSyncBadge" class="hidden inline-flex items-center gap-1.5 rounded-md border border-zinc-200 bg-zinc-50 px-2 py-0.5 font-mono text-[10.5px] font-medium text-zinc-600 dark:border-zinc-800 dark:bg-zinc-800/70 dark:text-zinc-300">—</span>
                 </div>
                 <p class="mt-0.5 text-xs text-zinc-500" data-i18n-html="sync_desc">Automatically checks <em>My Applications</em> across portals &amp; HR replies in Gmail via Chrome/Brave — updates stages &amp; imports external applications. Also runs with Auto-Watch.</p>
               </div>
               <div class="flex shrink-0 items-center gap-2">
-                <button id="btnStopSync" onclick="stopPortalSync(this)" class="hidden h-8 shrink-0 items-center gap-1.5 rounded-md border border-red-300 bg-red-50 px-3 text-xs font-medium text-red-700 shadow-xs hover:bg-red-100 disabled:opacity-50 dark:border-red-900/70 dark:bg-red-950/60 dark:text-red-300 dark:hover:bg-red-950">
+                <button id="btnStopSync" onclick="stopPortalSync(this)" class="hidden h-8 shrink-0 items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-3 text-xs font-medium text-rose-700 shadow-xs hover:bg-rose-50 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-rose-300 dark:hover:bg-rose-950/40">
                   <svg class="ico ico-sm" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor" stroke="none"/></svg>
                   <span id="btnStopSyncLabel">Stop</span>
                 </button>
-                <button id="btnSyncStatus" onclick="runPortalSync()" aria-busy="false" class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-blue-600 px-3.5 text-xs font-medium text-white shadow-xs hover:bg-blue-700 disabled:opacity-65">
+                <button id="btnSyncStatus" onclick="runPortalSync()" aria-busy="false" class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-zinc-900 px-3.5 text-xs font-medium text-white shadow-xs hover:bg-zinc-800 disabled:opacity-65 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white">
                   <svg id="btnSyncIcon" class="ico ico-sm" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
                   <span id="btnSyncLabel" data-i18n="btn_sync_all">Sync All Portals + Gmail</span>
                 </button>
               </div>
             </div>
-            <div id="syncOptionsBar" class="mt-3 flex flex-wrap items-center gap-2">
+            <div id="syncOptionsBar" class="mt-3 flex flex-wrap items-center gap-1.5">
               <div id="syncPortalChecks" class="flex flex-wrap items-center gap-1.5"></div>
-              <label class="sync-opt-pill inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium hover:border-zinc-300 has-[:checked]:border-blue-300 has-[:checked]:bg-blue-50 has-[:checked]:text-blue-700 dark:border-zinc-700 dark:bg-zinc-800/70 dark:hover:border-zinc-600 dark:has-[:checked]:border-blue-800 dark:has-[:checked]:bg-blue-950/50 dark:has-[:checked]:text-blue-300">
+              <label class="sync-opt-pill inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-zinc-200 bg-zinc-50/70 px-2.5 py-1 text-xs font-medium text-zinc-600 hover:border-zinc-300 has-[:checked]:border-zinc-400 has-[:checked]:bg-white has-[:checked]:text-zinc-900 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-400 dark:hover:border-zinc-700 dark:has-[:checked]:border-zinc-600 dark:has-[:checked]:bg-zinc-800/80 dark:has-[:checked]:text-zinc-100">
                 <input type="checkbox" id="syncIncludeGmail" class="sync-opt-chk" checked />
                 <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="4" fill="#EA4335"/><path fill="#fff" d="M4.5 7.5 12 13l7.5-5.5v9.5a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1v-9.5Zm15-1.5-7.5 5.4L4.5 6h15Z"/></svg>
                 <span data-i18n="lbl_gmail_inbox">Gmail HR Inbox</span>
               </label>
-              <label class="sync-opt-pill inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium hover:border-zinc-300 has-[:checked]:border-blue-300 has-[:checked]:bg-blue-50 has-[:checked]:text-blue-700 dark:border-zinc-700 dark:bg-zinc-800/70 dark:hover:border-zinc-600 dark:has-[:checked]:border-blue-800 dark:has-[:checked]:bg-blue-950/50 dark:has-[:checked]:text-blue-300">
+              <label class="sync-opt-pill inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-zinc-200 bg-zinc-50/70 px-2.5 py-1 text-xs font-medium text-zinc-600 hover:border-zinc-300 has-[:checked]:border-zinc-400 has-[:checked]:bg-white has-[:checked]:text-zinc-900 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-400 dark:hover:border-zinc-700 dark:has-[:checked]:border-zinc-600 dark:has-[:checked]:bg-zinc-800/80 dark:has-[:checked]:text-zinc-100">
                 <input type="checkbox" id="syncIncludeLinkedinInbox" class="sync-opt-chk" checked />
                 <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="4" fill="#0A66C2"/><path fill="#fff" d="M5 7.5A1.5 1.5 0 0 1 6.5 6h11A1.5 1.5 0 0 1 19 7.5v7A1.5 1.5 0 0 1 17.5 16H11l-4 3v-3h-.5A1.5 1.5 0 0 1 5 14.5v-7Z"/></svg>
                 <span data-i18n="lbl_li_inbox">LinkedIn HR Inbox</span>
               </label>
-              <div class="ml-auto flex flex-wrap items-center gap-3">
-                <label class="inline-flex cursor-pointer items-center gap-1.5 text-xs text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200" title="Default OFF = runs silently in the background" data-i18n-title="headed_tip_short">
+              <div class="ml-auto flex flex-wrap items-center gap-3 pl-2">
+                <label class="inline-flex cursor-pointer items-center gap-1.5 text-xs text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200" title="Default OFF = runs silently in the background" data-i18n-title="headed_tip_short">
                   <input type="checkbox" class="headed-mode-chk" onchange="toggleHeadedMode(this.checked)" />
                   <span data-i18n="lbl_show_browser">Show Browser</span>
                 </label>
-                <label class="sync-opt-pill inline-flex cursor-pointer items-center gap-1.5 text-xs text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200">
+                <label class="sync-opt-pill inline-flex cursor-pointer items-center gap-1.5 text-xs text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200">
                   <input type="checkbox" id="syncImportMissing" class="sync-opt-chk" checked />
                   <span data-i18n="lbl_import_missing">Auto-import external applications</span>
                 </label>
@@ -1116,13 +1125,13 @@
           </div>
 
           <!-- LinkedIn HR Inbox & Recruiter Reach-Outs -->
-          <div id="reachoutsPanel" class="hidden flex-col gap-3 rounded-xl border border-blue-200/80 bg-white p-4 shadow-xs dark:border-blue-900/50 dark:bg-zinc-900">
+          <div id="reachoutsPanel" class="hidden flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-4 shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex flex-wrap items-center gap-2">
                 <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="4" fill="#0A66C2"/><path fill="#fff" d="M5 7.5A1.5 1.5 0 0 1 6.5 6h11A1.5 1.5 0 0 1 19 7.5v7A1.5 1.5 0 0 1 17.5 16H11l-4 3v-3h-.5A1.5 1.5 0 0 1 5 14.5v-7Z"/></svg>
-                <h2 class="text-sm font-semibold" data-i18n="ro_title">LinkedIn HR Inbox &amp; Recruiter Reach-Outs</h2>
-                <span id="reachoutsCountBadge" class="rounded-full bg-blue-50 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">0</span>
-                <span id="reachoutsUnreadBadge" class="hidden rounded-full bg-amber-100 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"></span>
+                <h2 class="text-sm font-semibold tracking-tight" data-i18n="ro_title">LinkedIn HR Inbox &amp; Recruiter Reach-Outs</h2>
+                <span id="reachoutsCountBadge" class="rounded-md bg-zinc-100 px-1.5 py-0.5 font-mono text-[10.5px] font-semibold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">0</span>
+                <span id="reachoutsUnreadBadge" class="hidden rounded-md bg-amber-50 px-1.5 py-0.5 font-mono text-[10.5px] font-semibold text-amber-800 dark:bg-amber-950/50 dark:text-amber-300"></span>
               </div>
               <button onclick="toggleReachoutsBody()" id="reachoutsToggleBtn" aria-expanded="true" class="inline-flex h-7 items-center gap-1 rounded-md border border-zinc-200 bg-zinc-50 px-2.5 text-xs font-medium text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700 dark:hover:text-white">
                 <span id="reachoutsToggleLabel" data-i18n="btn_hide">Hide</span>
@@ -1132,8 +1141,8 @@
             <div id="reachoutsGrid" class="grid grid-cols-1 gap-2.5 md:grid-cols-2 xl:grid-cols-3"></div>
           </div>
 
-          <!-- Funnel KPI Strip -->
-          <div id="trackerKpiRow" class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"></div>
+          <!-- Funnel KPI Strip (Unified typographic metric bar) -->
+          <div id="trackerKpiRow" class="grid grid-cols-2 divide-y divide-zinc-200 overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xs dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900 sm:grid-cols-3 sm:divide-x sm:divide-y-0 lg:grid-cols-5"></div>
 
           <!-- Tracker Filter & View Toolbar (Scales cleanly to 1000+ jobs!) -->
           <div
@@ -2267,15 +2276,29 @@
     }
 
     const STATUS_BADGE_CLS = {
-      new: 'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300',
-      shortlisted: 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300',
-      applied: 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300',
-      interview: 'border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300',
-      offer: 'border-emerald-300 bg-emerald-100 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-200',
-      rejected: 'border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950/60 dark:text-red-300',
-      failed: 'border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950/60 dark:text-red-300',
-      skipped: 'border-zinc-200 bg-zinc-100 text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400',
+      new: 'border-zinc-200 bg-zinc-100 text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200',
+      shortlisted: 'border-amber-200/80 bg-amber-50/70 text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300',
+      applied: 'border-zinc-200 bg-zinc-100 text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200',
+      interview: 'border-sky-200/80 bg-sky-50/70 text-sky-800 dark:border-sky-900/60 dark:bg-sky-950/40 dark:text-sky-300',
+      offer: 'border-emerald-200/80 bg-emerald-50/80 text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300',
+      rejected: 'border-rose-200/80 bg-rose-50/70 text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300',
+      failed: 'border-rose-200/80 bg-rose-50/70 text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300',
+      skipped: 'border-zinc-200 bg-zinc-100 text-zinc-500 dark:border-zinc-800 dark:bg-zinc-800/60 dark:text-zinc-400',
     };
+
+    function stageBadgeHtml(label, status = '') {
+      if (!label) return '';
+      const low = String(label).toLowerCase();
+      let cls = 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800/90 dark:text-zinc-300';
+      if (status === 'rejected' || /not selected|belum sesuai|rejected|ditolak|unlikely/.test(low)) {
+        cls = 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300';
+      } else if (status === 'offer' || /\boffer\b|hired/.test(low)) {
+        cls = 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300';
+      } else if (status === 'interview' || /interview|assessment|test|psikotes|viewed|shortlist|chat|downloaded/.test(low)) {
+        cls = 'bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300';
+      }
+      return `<span class="inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium ${cls}">${esc(label)}</span>`;
+    }
 
     function toast(msg, kind = 'info') {
       const stack = document.getElementById('toastStack');
@@ -2608,7 +2631,7 @@
         if (wrap) {
           wrap.innerHTML = st.syncable_portals.map(pl => {
             const meta = PLATFORM_META[pl] || { label: pl };
-            return `<label class="sync-opt-pill inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium hover:border-zinc-300 has-[:checked]:border-blue-300 has-[:checked]:bg-blue-50 has-[:checked]:text-blue-700 dark:border-zinc-700 dark:bg-zinc-800/70 dark:hover:border-zinc-600 dark:has-[:checked]:border-blue-800 dark:has-[:checked]:bg-blue-950/50 dark:has-[:checked]:text-blue-300">
+            return `<label class="sync-opt-pill inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-zinc-200 bg-zinc-50/70 px-2.5 py-1 text-xs font-medium text-zinc-600 hover:border-zinc-300 has-[:checked]:border-zinc-400 has-[:checked]:bg-white has-[:checked]:text-zinc-900 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-400 dark:hover:border-zinc-700 dark:has-[:checked]:border-zinc-600 dark:has-[:checked]:bg-zinc-800/80 dark:has-[:checked]:text-zinc-100">
               <input type="checkbox" name="syncPlat" value="${pl}" checked />
               ${platformIconHtml(pl)}
               <span>${esc(meta.label)}</span>
@@ -3023,7 +3046,7 @@
           targetPill = `<span class="inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10.5px] font-semibold ${stCls}">${esc(j.salary_target.label)}</span>`;
         }
         const ivPill = j.interview_at ? `<span class="inline-flex items-center rounded-md border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 font-mono text-[10.5px] font-semibold text-indigo-700 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300">Interview ${esc(j.interview_at.replace('T', ' '))}</span>` : '';
-        const stagePill = j.portal_stage ? `<span class="inline-flex items-center rounded-md border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-[10.5px] font-medium text-violet-700 dark:border-violet-800 dark:bg-violet-950/60 dark:text-violet-300">${esc(j.portal_stage)}</span>` : '';
+        const stagePill = stageBadgeHtml(j.portal_stage, j.status);
         const modePill = j.work_mode ? `<span class="inline-flex items-center rounded-md border border-blue-200 bg-blue-50 px-1.5 py-0.5 font-mono text-[10.5px] font-medium capitalize text-blue-700 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300">${esc(j.work_mode)}</span>` : '';
         const cvPill = j.cv_used ? `<span class="inline-flex items-center rounded-md border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-mono text-[10.5px] text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">${esc(j.cv_used)}</span>` : '';
         const twinPills = (j.cross_platform || []).map(tw => {
@@ -3834,11 +3857,11 @@
     }
 
     const KANBAN_COLS = [
-      { key: 'shortlisted', label: 'Shortlisted', accent: 'border-t-amber-400', next: 'applied', nextLabel: 'Applied' },
-      { key: 'applied', label: 'Applied', accent: 'border-t-emerald-500', next: 'interview', nextLabel: 'Interview' },
-      { key: 'interview', label: 'Interview', accent: 'border-t-indigo-500', next: 'offer', nextLabel: 'Offer' },
-      { key: 'offer', label: 'Offer', accent: 'border-t-emerald-600', next: null, nextLabel: '' },
-      { key: 'rejected', label: 'Rejected', accent: 'border-t-red-400', next: null, nextLabel: '' },
+      { key: 'shortlisted', label: 'Shortlisted', dot: 'bg-amber-400', next: 'applied', nextLabel: 'Applied' },
+      { key: 'applied', label: 'Applied', dot: 'bg-zinc-400', next: 'interview', nextLabel: 'Interview' },
+      { key: 'interview', label: 'Interview', dot: 'bg-sky-500', next: 'offer', nextLabel: 'Offer' },
+      { key: 'offer', label: 'Offer', dot: 'bg-emerald-500', next: null, nextLabel: '' },
+      { key: 'rejected', label: 'Rejected', dot: 'bg-rose-400', next: null, nextLabel: '' },
     ];
     let draggedJobId = null;
 
@@ -3913,7 +3936,7 @@
         const cls = catStyle[m.category] || catStyle.reachout;
         const catLbl = t('ro_cat_' + (m.category || 'reachout'));
         const tabPill = m.source_tab && m.source_tab !== 'Focused'
-          ? `<span class="rounded border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-[10px] font-medium text-violet-700 dark:border-violet-800 dark:bg-violet-950/60 dark:text-violet-300">${esc(m.source_tab)}</span>`
+          ? `<span class="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">${esc(m.source_tab)}</span>`
           : '';
         const compLabel = m.company ? (m.agency_note ? `${m.company} (${m.agency_note})` : m.company) : '';
         const headlineTitle = m.role
@@ -4395,17 +4418,17 @@
       const respRate = sentTotal > 0 ? Math.round((positiveTotal / sentTotal) * 100) : 0;
 
       const kpiItems = [
-        { label: 'Shortlisted', val: buckets.shortlisted.length, sub: 'Siap dilamar', tone: 'text-amber-600 dark:text-amber-400' },
-        { label: 'Applied', val: buckets.applied.length, sub: ghostedCount ? `${ghostedCount} ghosted (>30d)` : `${sentTotal} total sent`, tone: 'text-emerald-600 dark:text-emerald-400' },
-        { label: 'Interview', val: buckets.interview.length, sub: 'Proses aktif', tone: 'text-indigo-600 dark:text-indigo-400' },
-        { label: 'Offer', val: buckets.offer.length, sub: 'Tawaran diterima', tone: 'text-emerald-700 dark:text-emerald-300' },
-        { label: 'Response Rate', val: `${respRate}%`, sub: `${positiveTotal} / ${sentTotal} sent`, tone: 'text-blue-600 dark:text-blue-400' },
+        { label: 'Shortlisted', val: buckets.shortlisted.length, sub: 'Siap dilamar', tone: 'text-zinc-900 dark:text-zinc-100' },
+        { label: 'Applied', val: buckets.applied.length, sub: ghostedCount ? `${ghostedCount} ghosted (>30d)` : `${sentTotal} total sent`, tone: 'text-zinc-900 dark:text-zinc-100' },
+        { label: 'Interview', val: buckets.interview.length, sub: 'Proses aktif', tone: buckets.interview.length ? 'text-sky-600 dark:text-sky-400' : 'text-zinc-900 dark:text-zinc-100' },
+        { label: 'Offer', val: buckets.offer.length, sub: 'Tawaran diterima', tone: buckets.offer.length ? 'text-emerald-600 dark:text-emerald-400' : 'text-zinc-900 dark:text-zinc-100' },
+        { label: 'Response Rate', val: `${respRate}%`, sub: `${positiveTotal} / ${sentTotal} sent`, tone: 'text-zinc-900 dark:text-zinc-100' },
       ];
       document.getElementById('trackerKpiRow').innerHTML = kpiItems.map(k => `
-        <div class="rounded-xl border border-zinc-200 bg-white px-4 py-3 shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
-          <div class="text-[11px] font-medium uppercase tracking-wider text-zinc-400">${k.label}</div>
-          <div class="mt-1 font-mono text-2xl font-bold tabular-nums ${k.tone}">${k.val}</div>
-          <div class="mt-0.5 text-[11px] text-zinc-500">${k.sub}</div>
+        <div class="px-4 py-3">
+          <div class="text-[11px] font-medium text-zinc-500">${k.label}</div>
+          <div class="mt-1 font-mono text-2xl font-semibold tracking-tight tabular-nums ${k.tone}">${k.val}</div>
+          <div class="mt-0.5 text-[11px] text-zinc-400">${k.sub}</div>
         </div>
       `).join('');
 
@@ -4419,7 +4442,7 @@
         tbody.innerHTML = slice.length ? slice.map(j => {
           const meta = formatAppliedMeta(j);
           const badgeCls = STATUS_BADGE_CLS[j.status] || STATUS_BADGE_CLS.skipped;
-          const pStage = j.portal_stage ? `<span class="rounded border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-[10px] font-medium text-violet-700 dark:border-violet-800 dark:bg-violet-950/60 dark:text-violet-300">${esc(j.portal_stage)}</span>` : '';
+          const pStage = stageBadgeHtml(j.portal_stage, j.status);
           return `
             <tr onclick="openJobDetail(${j.id})" class="cursor-pointer transition hover:bg-zinc-50 dark:hover:bg-zinc-800/40">
               <td class="px-4 py-2.5">
@@ -4472,10 +4495,10 @@
             ? `<span class="rounded bg-indigo-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">${esc(j.interview_at.replace('T', ' '))}</span>`
             : meta.pillHtml;
           const salTag = j.salary ? `<span class="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-mono text-[10px] text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">${esc(j.salary)}</span>` : '';
-          const pStageTag = j.portal_stage ? `<span class="rounded border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-[10px] font-medium text-violet-700 dark:border-violet-800 dark:bg-violet-950/60 dark:text-violet-300">${esc(j.portal_stage)}</span>` : '';
-          const nextBtn = col.next ? `<button onclick="event.stopPropagation();moveTrackerStage(${j.id}, '${col.next}', this)" class="rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 text-[10.5px] font-medium text-zinc-700 hover:border-blue-400 hover:bg-blue-50/60 hover:text-blue-600 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:border-blue-500 dark:hover:text-blue-300">&rarr; ${col.nextLabel}</button>` : '';
+          const pStageTag = stageBadgeHtml(j.portal_stage, j.status);
+          const nextBtn = col.next ? `<button onclick="event.stopPropagation();moveTrackerStage(${j.id}, '${col.next}', this)" class="rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 text-[10.5px] font-medium text-zinc-600 hover:border-zinc-400 hover:bg-zinc-100 hover:text-zinc-900 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-800/80 dark:text-zinc-300 dark:hover:border-zinc-500 dark:hover:text-white">&rarr; ${col.nextLabel}</button>` : '';
           return `
-            <div draggable="true" ondragstart="onKanbanDragStart(event, ${j.id}, this)" ondragend="onKanbanDragEnd(this)" onclick="openJobDetail(${j.id})" class="cursor-pointer rounded-lg border border-zinc-200 bg-white p-3 shadow-2xs transition hover:border-blue-400 hover:shadow-xs dark:border-zinc-700 dark:bg-zinc-950/80 dark:hover:border-blue-500">
+            <div draggable="true" ondragstart="onKanbanDragStart(event, ${j.id}, this)" ondragend="onKanbanDragEnd(this)" onclick="openJobDetail(${j.id})" class="cursor-pointer rounded-lg border border-zinc-200 bg-white p-3 transition hover:border-zinc-400 dark:border-zinc-800 dark:bg-zinc-950/80 dark:hover:border-zinc-600">
               <div class="flex items-start justify-between gap-2">
                 <div class="flex min-w-0 items-center gap-1.5">
                   ${platformIconHtml(j.platform)}
@@ -4498,10 +4521,13 @@
           : '';
 
         return `
-          <div ondragover="onKanbanDragOver(event, this)" ondragleave="onKanbanDragLeave(this)" ondrop="onKanbanDrop(event, '${col.key}', this)" class="flex max-h-[calc(100vh-290px)] min-h-[320px] flex-col overflow-hidden rounded-xl border border-zinc-200 border-t-2 ${col.accent} bg-zinc-50/70 transition dark:border-zinc-800 dark:bg-zinc-900/60">
+          <div ondragover="onKanbanDragOver(event, this)" ondragleave="onKanbanDragLeave(this)" ondrop="onKanbanDrop(event, '${col.key}', this)" class="flex max-h-[calc(100vh-290px)] min-h-[320px] flex-col overflow-hidden rounded-xl border border-zinc-200 bg-zinc-50/70 transition dark:border-zinc-800 dark:bg-zinc-900/60">
             <div class="flex shrink-0 items-center justify-between border-b border-zinc-200 px-3 py-2.5 dark:border-zinc-800">
-              <span class="text-xs font-semibold">${esc(t('st_' + col.key))}</span>
-              <span class="rounded-full bg-zinc-200/80 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">${items.length}</span>
+              <div class="flex items-center gap-2">
+                <span class="h-1.5 w-1.5 rounded-full ${col.dot}"></span>
+                <span class="text-xs font-semibold">${esc(t('st_' + col.key))}</span>
+              </div>
+              <span class="rounded-md bg-zinc-200/70 px-1.5 py-0.5 font-mono text-[10.5px] font-medium tabular-nums text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">${items.length}</span>
             </div>
             <div class="flex flex-1 flex-col gap-2 overflow-y-auto p-2.5">${cards}${moreBtn}</div>
           </div>
