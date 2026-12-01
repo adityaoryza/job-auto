@@ -259,12 +259,6 @@
         </div>
       </div>
 
-      <!-- Pipeline -->
-      <div>
-        <div class="mb-1.5 px-2 text-[10.5px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500" data-i18n="sec_pipeline">Pipeline</div>
-        <div id="pipelineList" class="flex flex-col gap-0.5"></div>
-      </div>
-
       <!-- Sidebar Footer -->
       <div class="mt-auto flex flex-col gap-2 border-t border-zinc-200 pt-3 dark:border-zinc-800">
         <!-- Daily Goal -->
@@ -2730,25 +2724,8 @@
         }).join('');
       }
 
-      // Pipeline sidebar (routed cleanly: unapplied -> Today, sent -> My Applications)
-      const activeFilter = document.getElementById('filterStatus').value;
-      const readyCnt = (s.new || 0) + (s.shortlisted || 0);
       const sumChip = document.getElementById('searchSummaryChip');
       if (sumChip) sumChip.textContent = awMins > 0 ? `${platTotal} portal · Auto ${awMins}m` : `${platTotal} portal`;
-      const pipeItems = [
-        ['actionable', 'Ready to Apply', readyCnt, currentView === 'queue' && (activeFilter === 'actionable' || activeFilter === 'new')],
-        ['shortlisted', 'Saved ★', s.shortlisted || 0, currentView === 'queue' && activeFilter === 'shortlisted'],
-        ['applied', 'Applied', s.applied || 0, false],
-        ['interview', 'Interview', s.interview || 0, false],
-        ['offer', 'Offer', s.offer || 0, false],
-        ['rejected', 'Rejected', s.rejected || 0, false],
-      ];
-      document.getElementById('pipelineList').innerHTML = pipeItems.map(([val, lbl, cnt, isAct]) =>
-        `<button onclick="selectPipelineStatus('${val}')" class="flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-left text-[12.5px] transition ${isAct ? 'bg-zinc-100 font-semibold text-zinc-950 dark:bg-zinc-800 dark:text-white' : 'text-zinc-600 hover:bg-zinc-100/70 dark:text-zinc-400 dark:hover:bg-zinc-800/60'}">
-          <span>${lbl}</span>
-          <span class="font-mono text-[11.5px] tabular-nums text-zinc-400">${cnt}</span>
-        </button>`
-      ).join('');
 
       // Active Apply Dock
       const dock = document.getElementById('applyDock');

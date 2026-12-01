@@ -4,6 +4,11 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.2] - 2026-12-01
+
+### Changed
+- **Cleaner 1:1 Sidebar Navigation**: Removed the redundant `Quick Filter` / `Pipeline` list from the left sidebar (where 4 separate items all routed to the same `My Applications` view and duplicated existing counts), keeping the sidebar focused strictly on the 3 primary views (`Today · Apply`, `My Applications`, `Profile & Setup`), `Daily Goal`, and account switcher.
+
 ## [2.1.1] - 2026-12-01
 
 ### Fixed
