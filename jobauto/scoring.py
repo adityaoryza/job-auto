@@ -61,7 +61,7 @@ def parse_salary_idr(salary_text: str) -> tuple[int, int]:
         mult = 17500
 
     is_yearly = bool(re.search(r"/\s*(?:yr|year)|per\s*year|annual", s))
-    raw_matches = list(re.finditer(r"(\d+(?:[.,]\d+)?)\s*(jt|juta|m|mio|rb|ribu|k)?", s))
+    raw_matches = list(re.finditer(r"(\d+(?:[.,]\d+)*)\s*(?:(jt|juta|mio|rb|ribu|k|m)\b)?", s))
     shared_unit = next(((m.group(2) or "").lower() for m in raw_matches if m.group(2)), "")
 
     nums: list[float] = []

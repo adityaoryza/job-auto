@@ -4,6 +4,12 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.1] - 2026-12-01
+
+### Fixed
+- **Job Row Alignment in `Today · Apply`**: Removed a stray closing `</div>` in the queue job row template that pushed job titles to the center and wrapped platform/action buttons onto a second line.
+- **Indonesian Multi-Dot Salary Parsing (`Hide below target salary`)**: Fixed `parse_salary_idr` regex so strings with two thousand-separators (e.g. `Rp 5.000.000 - Rp 7.000.000 per month`) parse accurately instead of returning `(0, 0)`, ensuring `Hide below target salary` properly filters under-budget roles.
+
 ## [2.0.0] - 2026-12-01
 
 ### Changed

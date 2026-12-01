@@ -3119,7 +3119,6 @@
                 <input type="checkbox" class="job-chk" ${selectedJobIds.has(j.id) ? 'checked' : ''} onchange="toggleJobSelect(${j.id}, this.checked)" />
                 <span class="inline-flex h-5 items-center justify-center rounded bg-zinc-100 px-1.5 font-mono text-[10.5px] font-semibold tabular-nums text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200" title="Skor kecocokan dengan CV &amp; kata kunci kamu">Match ${j.score}</span>
               </div>
-              </div>
               <div class="min-w-0 flex-1">
                 <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <button onclick="openJobDetail(${j.id})" class="text-left text-[13.5px] font-semibold tracking-tight text-zinc-950 hover:underline dark:text-zinc-100">${esc(j.title)}</button>

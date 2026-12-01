@@ -15,7 +15,7 @@ from jobauto.config import AppConfig, FilterConfig, load_config
 from jobauto.cv_parser import build_profile_from_cv_text
 from jobauto.platforms import ADAPTERS, get_adapter
 from jobauto.platforms.ats import _parse_ats_url, _unwrap_ddg_href
-from jobauto.scoring import evaluate_job, extract_salary, extract_work_mode
+from jobauto.scoring import evaluate_job, evaluate_salary_target, extract_salary, extract_work_mode, parse_salary_idr
 from jobauto.studio import StudioState, make_handler
 from jobauto.tracker import JobTracker, role_company_fingerprint
 from jobauto.updater import _parse_ver
@@ -88,6 +88,9 @@ class TestConfigAndScoring(unittest.TestCase):
         self.assertEqual(extract_work_mode("Jakarta", "Work from home / Remote"), "remote")
         self.assertEqual(extract_work_mode("Jakarta (Hybrid)", ""), "hybrid")
         self.assertEqual(extract_work_mode("Yogyakarta", "Onsite WFO"), "onsite")
+        self.assertEqual(parse_salary_idr("Rp 5.000.000 - Rp 7.000.000 per month"), (5_000_000, 7_000_000))
+        sal_eval = evaluate_salary_target("Rp 5.000.000 - Rp 7.000.000 per month", "9.000.000", "12.000.000")
+        self.assertEqual(sal_eval["status"], "below")
         self.assertGreater(_parse_ver("v1.2.1"), _parse_ver("1.2.0"))
 
 
