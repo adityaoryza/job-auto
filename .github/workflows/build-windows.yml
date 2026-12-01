@@ -34,6 +34,7 @@ jobs:
           pyinstaller --noconfirm --onedir --windowed `
             --name JobAutoStudio `
             --collect-all playwright `
+            --collect-all pypdf `
             --add-data "jobauto/studio_ui.html;jobauto" `
             --add-data "profile.example.json;." `
             job_auto.py

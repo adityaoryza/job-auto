@@ -261,10 +261,15 @@
             <div class="rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
               <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-5 py-3.5 dark:border-zinc-800">
                 <div>
-                  <h2 class="text-sm font-semibold">Dynamic CV Routing</h2>
-                  <p class="text-xs text-zinc-500">Upload PDF &amp; atur CV otomatis berdasarkan keyword judul lowongan.</p>
+                  <h2 class="text-sm font-semibold">CV Upload &amp; Auto-Profile</h2>
+                  <p class="text-xs text-zinc-500">Upload PDF CV kamu — data diri &amp; target lowongan otomatis menyesuaikan isi CV.</p>
                 </div>
-                <button onclick="openProfileModal()" class="inline-flex h-7 items-center gap-1 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">JSON</button>
+                <div class="flex items-center gap-1.5">
+                  <button onclick="autoParseCurrentCv()" class="inline-flex h-7 items-center gap-1 rounded-md bg-blue-600 px-2.5 text-xs font-medium text-white hover:bg-blue-700" title="Baca ulang isi Default CV PDF dan isi profil & keyword otomatis">
+                    Auto-Setup from CV
+                  </button>
+                  <button onclick="openProfileModal()" class="inline-flex h-7 items-center gap-1 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">JSON</button>
+                </div>
               </div>
               <div class="p-5">
                 <div id="setupCvList" class="flex flex-col gap-2"></div>
@@ -280,16 +285,40 @@
             </div>
           </div>
 
-          <!-- Search & Screening Settings Card -->
+          <!-- Candidate Profile & Search Settings Card -->
           <div class="rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-5 py-3.5 dark:border-zinc-800">
               <div>
-                <h2 class="text-sm font-semibold">Search &amp; Screening Settings</h2>
-                <p class="text-xs text-zinc-500">Edit gaji, notice period, keyword, lokasi, dan perusahaan yang diblokir.</p>
+                <h2 class="text-sm font-semibold">Candidate Profile &amp; Search Settings</h2>
+                <p class="text-xs text-zinc-500">Terisi otomatis saat upload CV PDF, dan bisa kamu sesuaikan kapan saja.</p>
               </div>
-              <button onclick="saveQuickProfile()" class="h-8 rounded-md bg-blue-600 px-3.5 text-xs font-medium text-white hover:bg-blue-700">Save Settings</button>
+              <button onclick="saveQuickProfile()" class="h-8 rounded-md bg-blue-600 px-3.5 text-xs font-medium text-white hover:bg-blue-700">Save Profile &amp; Settings</button>
             </div>
             <div class="grid grid-cols-1 gap-3.5 p-5 sm:grid-cols-2 lg:grid-cols-3">
+              <div class="flex flex-col gap-1">
+                <label for="qpFullName" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Full Name</label>
+                <input id="qpFullName" type="text" placeholder="Nama lengkap" class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+              </div>
+              <div class="flex flex-col gap-1">
+                <label for="qpEmail" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Email</label>
+                <input id="qpEmail" type="email" placeholder="email@domain.com" class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+              </div>
+              <div class="flex flex-col gap-1">
+                <label for="qpPhone" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Phone / WhatsApp</label>
+                <input id="qpPhone" type="text" placeholder="+62812..." class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+              </div>
+              <div class="flex flex-col gap-1">
+                <label for="qpCity" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">City</label>
+                <input id="qpCity" type="text" placeholder="e.g. Yogyakarta, Jakarta" class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+              </div>
+              <div class="flex flex-col gap-1">
+                <label for="qpLinkedin" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">LinkedIn URL</label>
+                <input id="qpLinkedin" type="text" placeholder="https://www.linkedin.com/in/..." class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+              </div>
+              <div class="flex flex-col gap-1">
+                <label for="qpPortfolio" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Portfolio / GitHub URL</label>
+                <input id="qpPortfolio" type="text" placeholder="https://..." class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+              </div>
               <div class="flex flex-col gap-1">
                 <label for="qpCurrentSalary" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Current Salary (IDR)</label>
                 <input id="qpCurrentSalary" type="text" inputmode="numeric" placeholder="e.g. 6.500.000" oninput="formatSalaryInput(this)" class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
@@ -308,19 +337,23 @@
               </div>
               <div class="flex flex-col gap-1">
                 <label for="qpExp" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Years of Experience</label>
-                <input id="qpExp" type="text" placeholder="e.g. 2.5" class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+                <input id="qpExp" type="text" placeholder="e.g. 2" class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
               </div>
               <div class="flex flex-col gap-1">
                 <label for="qpLocations" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Locations (comma-separated)</label>
-                <input id="qpLocations" type="text" placeholder="Indonesia, Remote, Yogyakarta" class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+                <input id="qpLocations" type="text" placeholder="Yogyakarta, Indonesia, Remote" class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
               </div>
               <div class="flex flex-col gap-1 sm:col-span-2">
-                <label for="qpKeywords" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Search Keywords (comma-separated)</label>
-                <input id="qpKeywords" type="text" placeholder="e.g. Odoo Developer, Python Developer, Backend Engineer" class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+                <label for="qpKeywords" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Target Roles / Search Keywords (comma-separated)</label>
+                <input id="qpKeywords" type="text" placeholder="Otomatis terisi dari CV..." class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
               </div>
               <div class="flex flex-col gap-1">
                 <label for="qpBlocked" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Blocked Companies</label>
                 <input id="qpBlocked" type="text" placeholder="company-a, company-b" class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+              </div>
+              <div class="flex flex-col gap-1 sm:col-span-2 lg:col-span-3">
+                <label for="qpCoverNote" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Default Cover Note</label>
+                <textarea id="qpCoverNote" rows="2" placeholder="Ringkasan singkat untuk pesan lamaran..." class="rounded-md border border-zinc-300 bg-white p-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950"></textarea>
               </div>
             </div>
           </div>
@@ -762,8 +795,15 @@
       document.getElementById('dailyGoalFill').style.width = goalPct + '%';
 
       // Quick profile form & dynamic presets
-      if (!quickFormLoaded && p.full_name) {
+      if (!quickFormLoaded && p.full_name !== undefined) {
         quickFormLoaded = true;
+        document.getElementById('qpFullName').value = p.full_name || '';
+        document.getElementById('qpEmail').value = p.email || '';
+        document.getElementById('qpPhone').value = p.phone || '';
+        document.getElementById('qpCity').value = p.city || '';
+        document.getElementById('qpLinkedin').value = p.linkedin_url || '';
+        document.getElementById('qpPortfolio').value = p.portfolio_url || '';
+        document.getElementById('qpCoverNote').value = p.cover_note || '';
         document.getElementById('qpCurrentSalary').value = formatIdrDigits(p.current_salary_idr);
         document.getElementById('qpSalaryMin').value = formatIdrDigits(p.expected_salary_idr);
         document.getElementById('qpSalaryMax').value = formatIdrDigits(p.expected_salary_max_idr);
@@ -1250,8 +1290,21 @@
       const res = await api('/api/resumes/upload', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ filename: file.name, content_base64: btoa(bin), slot: pendingCvSlot }) });
       if (!res.ok) { toast(res.error || 'Upload failed', 'error'); return; }
       document.getElementById('newCvKeyword').value = '';
-      toast(`Uploaded ${res.name}`);
-      await loadStatus();
+      if (res.auto_configured) {
+        quickFormLoaded = false;
+        toast(`Auto-configured from CV: ${(res.detected_keywords || []).slice(0, 3).join(', ')}`);
+      } else {
+        toast(`Uploaded ${res.name}`);
+      }
+      await refreshAll();
+    }
+
+    async function autoParseCurrentCv() {
+      const res = await api('/api/resumes/parse', { method: 'POST', headers: {'Content-Type':'application/json'}, body: '{}' });
+      if (!res.ok) { toast(res.error || 'Auto-setup failed', 'error'); return; }
+      quickFormLoaded = false;
+      toast(`Profile updated from CV (${(res.detected_keywords || []).slice(0, 3).join(', ')})`);
+      await refreshAll();
     }
     async function deleteCvRule(slot) {
       await api('/api/resumes/delete-rule', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ slot }) });
@@ -1462,6 +1515,13 @@
         method: 'POST',
         headers: {'Content-Type':'application/json'},
         body: JSON.stringify({
+          full_name: document.getElementById('qpFullName').value.trim(),
+          email: document.getElementById('qpEmail').value.trim(),
+          phone: document.getElementById('qpPhone').value.trim(),
+          city: document.getElementById('qpCity').value.trim(),
+          linkedin_url: document.getElementById('qpLinkedin').value.trim(),
+          portfolio_url: document.getElementById('qpPortfolio').value.trim(),
+          cover_note: document.getElementById('qpCoverNote').value.trim(),
           current_salary_idr: onlyDigits('qpCurrentSalary'),
           expected_salary_idr: onlyDigits('qpSalaryMin'),
           expected_salary_max_idr: onlyDigits('qpSalaryMax'),
@@ -1472,8 +1532,13 @@
           exclude_companies: splitList('qpBlocked'),
         }),
       });
-      if (res.ok) { toast('Settings saved'); await loadStatus(); }
-      else toast(res.error || 'Save failed', 'error');
+      if (res.ok) {
+        quickFormLoaded = false;
+        toast('Profile & settings saved');
+        await refreshAll();
+      } else {
+        toast(res.error || 'Save failed', 'error');
+      }
     }
 
     function openResetModal() { const m = document.getElementById('resetModal'); m.classList.remove('hidden'); m.classList.add('grid'); }

@@ -12,6 +12,7 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 from jobauto.config import AppConfig, FilterConfig, load_config
+from jobauto.cv_parser import build_profile_from_cv_text
 from jobauto.platforms import ADAPTERS, get_adapter
 from jobauto.platforms.ats import _parse_ats_url, _unwrap_ddg_href
 from jobauto.scoring import evaluate_job, extract_salary, extract_work_mode
@@ -27,8 +28,34 @@ class TestConfigAndScoring(unittest.TestCase):
         cfg = load_config(EXAMPLE_CONFIG)
         self.assertIsInstance(cfg, AppConfig)
         self.assertTrue(cfg.search.keywords)
-        self.assertIn("Odoo", cfg.candidate.resolved_cover_note("Odoo Developer"))
-        self.assertIn("Backend", cfg.candidate.resolved_cover_note("Python Engineer"))
+        self.assertTrue(bool(cfg.candidate.resolved_cover_note("Any Role")))
+
+    def test_cv_parser_multi_industry(self) -> None:
+        tech_cv = """
+        Jane Doe
+        jane@example.com | +6281234567890 | linkedin.com/in/janedoe | github.com/janedoe | Yogyakarta, Indonesia
+        Odoo ERP Developer with 2.5+ years building Odoo v17, OWL framework, Python, PostgreSQL, and REST APIs.
+        GPA: 3.90/4.0
+        """
+        tech_prof = build_profile_from_cv_text(tech_cv, resume_path="resumes/jane.pdf")
+        self.assertEqual(tech_prof["candidate"]["full_name"], "Jane Doe")
+        self.assertEqual(tech_prof["candidate"]["email"], "jane@example.com")
+        self.assertEqual(tech_prof["candidate"]["city"], "Yogyakarta")
+        self.assertIn("Odoo Developer", tech_prof["search"]["keywords"])
+        self.assertEqual(tech_prof["screening_answers"]["gpa"], "3.90")
+
+        cs_cv = """
+        Widha Sample
+        widha@example.com | +628112233445 | linkedin.com/in/widha | Yogyakarta, Indonesia
+        Graduate in English Education with experience as Customer Service Agent at Concentrix,
+        English to Indonesian translation, teaching assistant, and content creation for social media.
+        """
+        cs_prof = build_profile_from_cv_text(cs_cv, resume_path="resumes/widha.pdf")
+        self.assertEqual(cs_prof["candidate"]["full_name"], "Widha Sample")
+        kws = cs_prof["search"]["keywords"]
+        self.assertTrue(any(k in kws for k in ("Customer Service", "English Translator", "English Teacher")))
+        # Non-tech profile automatically excludes developer/programmer noise
+        self.assertIn("software engineer", cs_prof["filters"]["exclude_title_keywords"])
 
     def test_weighted_word_boundary_scoring(self) -> None:
         flt = FilterConfig(

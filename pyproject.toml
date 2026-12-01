@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "job-auto"
-version = "1.0.0"
+version = "1.1.0"
 description = "Semi-automated job search, weighted CV matching, and human-in-the-loop application studio built with Python and Playwright."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -12,6 +12,7 @@ license = { text = "MIT" }
 authors = [{ name = "Aditya Oryza Mahendra" }]
 dependencies = [
   "playwright>=1.40.0",
+  "pypdf>=4.0.0",
 ]
 
 [project.scripts]

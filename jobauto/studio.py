@@ -21,6 +21,7 @@ from urllib.parse import parse_qs, urlparse
 
 from .browser import DEFAULT_CDP_URL, detect_active_browser, is_cdp_alive, launch_windows_browser, open_context, resolve_cdp_url
 from .config import BUNDLE_DIR, DATA_DIR, DEFAULT_DB_PATH, DEFAULT_PROFILE_PATH, EVIDENCE_DIR, ROOT_DIR, ensure_default_profile, load_config
+from .cv_parser import build_profile_from_cv_text, extract_pdf_text
 from .platforms import ADAPTERS, get_adapter
 from .platforms.base import prefill_common_fields, scan_jd_highlights
 from .scoring import evaluate_job, extract_salary, extract_work_mode
@@ -158,8 +159,12 @@ class StudioState:
                 cfg = load_config(self.config_path)
                 profile_summary = {
                     "full_name": cfg.candidate.full_name,
+                    "first_name": cfg.candidate.first_name,
+                    "last_name": cfg.candidate.last_name,
                     "email": cfg.candidate.email,
                     "phone": cfg.candidate.phone,
+                    "city": cfg.candidate.city,
+                    "country": cfg.candidate.country,
                     "linkedin_url": cfg.candidate.linkedin_url,
                     "portfolio_url": cfg.candidate.portfolio_url,
                     "years_of_experience": cfg.candidate.years_of_experience,
@@ -826,6 +831,16 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                     cand = cfg_raw.setdefault("candidate", {})
                     srch = cfg_raw.setdefault("search", {})
                     flt = cfg_raw.setdefault("filters", {})
+                    if "full_name" in body:
+                        full = str(body["full_name"]).strip()
+                        cand["full_name"] = full
+                        if full:
+                            parts = full.split()
+                            cand["first_name"] = parts[0]
+                            cand["last_name"] = " ".join(parts[1:])
+                    for str_key in ("email", "phone", "city", "linkedin_url", "portfolio_url", "cover_note"):
+                        if str_key in body:
+                            cand[str_key] = str(body[str_key]).strip()
                     if "current_salary_idr" in body:
                         cand["current_salary_idr"] = re.sub(r"\D", "", str(body["current_salary_idr"]))
                     if "expected_salary_idr" in body:
@@ -873,17 +888,73 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
 
                     cfg_raw = json.loads(state.config_path.read_text(encoding="utf-8"))
                     cand = cfg_raw.setdefault("candidate", {})
+                    auto_configured = False
+                    auto_roles: list[str] = []
+
+                    # Auto-extract CV & generate profile when uploading Default CV onto a fresh/placeholder profile (or when requested)
+                    cur_name = str(cand.get("full_name") or "").strip().lower()
+                    is_placeholder = cur_name in ("", "your full name")
+                    should_auto = bool(body.get("auto_configure")) or (slot == "default" and is_placeholder)
+
                     if slot == "default":
                         cand["resume_path"] = str(dest)
+                        if should_auto and safe_name.lower().endswith(".pdf"):
+                            cv_text = extract_pdf_text(dest)
+                            if cv_text.strip():
+                                cfg_raw = build_profile_from_cv_text(
+                                    cv_text,
+                                    resume_path=str(dest),
+                                    existing_profile=cfg_raw,
+                                )
+                                auto_configured = True
+                                auto_roles = cfg_raw.get("search", {}).get("keywords", [])
                     else:
                         rbk = cand.setdefault("resume_by_keyword", {})
                         for kw in [k.strip().lower() for k in slot.split(",") if k.strip()]:
                             rbk[kw] = str(dest)
+
                     state.config_path.write_text(json.dumps(cfg_raw, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-                    state.log("ok", f"CV '{safe_name}' berhasil diupload untuk slot '{slot}'.")
-                    self._send_json({"ok": True, "path": str(dest), "name": safe_name})
+                    if auto_configured:
+                        state.log("ok", f"CV '{safe_name}' dianalisis otomatis -> role: {', '.join(auto_roles)}")
+                    else:
+                        state.log("ok", f"CV '{safe_name}' berhasil diupload untuk slot '{slot}'.")
+                    self._send_json(
+                        {
+                            "ok": True,
+                            "path": str(dest),
+                            "name": safe_name,
+                            "auto_configured": auto_configured,
+                            "detected_keywords": auto_roles,
+                        }
+                    )
                 except Exception as exc:
                     state.log("error", f"Upload CV gagal: {exc}")
+                    self._send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
+                return
+
+            if path == "/api/resumes/parse":
+                try:
+                    cfg_raw = json.loads(state.config_path.read_text(encoding="utf-8"))
+                    resume_str = str(cfg_raw.get("candidate", {}).get("resume_path") or "").strip()
+                    if not resume_str:
+                        self._send_json({"ok": False, "error": "Upload Default CV PDF terlebih dahulu."}, HTTPStatus.BAD_REQUEST)
+                        return
+                    rpath = Path(resume_str)
+                    if not rpath.is_absolute():
+                        rpath = ROOT_DIR / rpath
+                    if not rpath.is_file():
+                        self._send_json({"ok": False, "error": f"File CV tidak ditemukan: {rpath.name}"}, HTTPStatus.NOT_FOUND)
+                        return
+                    cv_text = extract_pdf_text(rpath)
+                    if not cv_text.strip():
+                        self._send_json({"ok": False, "error": "Teks PDF tidak terbaca (mungkin hasil scan gambar)."}, HTTPStatus.BAD_REQUEST)
+                        return
+                    new_cfg = build_profile_from_cv_text(cv_text, resume_path=str(rpath), existing_profile=cfg_raw)
+                    state.config_path.write_text(json.dumps(new_cfg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+                    roles = new_cfg.get("search", {}).get("keywords", [])
+                    state.log("ok", f"Profil & keyword diperbarui otomatis dari CV -> {', '.join(roles)}")
+                    self._send_json({"ok": True, "detected_keywords": roles, "full_name": new_cfg["candidate"]["full_name"]})
+                except Exception as exc:
                     self._send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
                 return
 
@@ -917,6 +988,20 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
     return StudioHandler
 
 
+def _bind_studio_server(host: str, preferred_port: int, state: StudioState) -> ThreadingHTTPServer:
+    """Bind Studio HTTP server with automatic fallback if preferred_port is reserved/in-use (prevents WinError 10013)."""
+    handler = make_handler(state)
+    candidates = [*range(preferred_port, preferred_port + 25), 0]
+    last_err: Exception | None = None
+    for p in candidates:
+        try:
+            return ThreadingHTTPServer((host, p), handler)
+        except OSError as exc:
+            last_err = exc
+            continue
+    raise RuntimeError(f"Could not bind local server: {last_err}")
+
+
 def run_studio(
     *,
     host: str = "127.0.0.1",
@@ -929,9 +1014,10 @@ def run_studio(
         ensure_default_profile(DEFAULT_PROFILE_PATH)
     state = StudioState(config_path=config_path, db_path=db_path, cdp_url=cdp_url)
     state.start_autowatch_daemon()
-    state.log("info", f"Job-Auto Studio aktif di http://{host}:{port}")
-    server = ThreadingHTTPServer((host, port), make_handler(state))
-    print(f"Job-Auto Studio UI running at: http://{host}:{port}")
+    server = _bind_studio_server(host, port, state)
+    actual_port = server.server_address[1]
+    state.log("info", f"Job-Auto Studio aktif di http://{host}:{actual_port}")
+    print(f"Job-Auto Studio UI running at: http://{host}:{actual_port}")
     print("Buka URL di atas di browser Windows kamu (tekan Ctrl+C untuk berhenti).")
     try:
         server.serve_forever()
@@ -982,15 +1068,13 @@ def run_desktop_app(
     if Path(config_path).resolve() == DEFAULT_PROFILE_PATH.resolve():
         ensure_default_profile(DEFAULT_PROFILE_PATH)
 
-    app_url = f"http://{host}:{port}"
-    server: ThreadingHTTPServer | None = None
-
-    if not _is_studio_already_running(app_url):
-        state = StudioState(config_path=config_path, db_path=db_path, cdp_url=cdp_url)
-        state.start_autowatch_daemon()
-        state.log("info", f"Job-Auto Desktop aktif di {app_url}")
-        server = ThreadingHTTPServer((host, port), make_handler(state))
-        threading.Thread(target=server.serve_forever, daemon=True).start()
+    state = StudioState(config_path=config_path, db_path=db_path, cdp_url=cdp_url)
+    state.start_autowatch_daemon()
+    server = _bind_studio_server(host, port, state)
+    actual_port = server.server_address[1]
+    app_url = f"http://{host}:{actual_port}"
+    state.log("info", f"Job-Auto Desktop aktif di {app_url}")
+    threading.Thread(target=server.serve_forever, daemon=True).start()
 
     shell_exe = _find_app_shell_exe()
     if shell_exe:

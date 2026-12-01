@@ -9,26 +9,20 @@
     "country": "Indonesia",
     "linkedin_url": "https://www.linkedin.com/in/your-handle",
     "portfolio_url": "https://github.com/your-handle",
-    "resume_path": "/path/to/job-auto/resumes/cv-backend.pdf",
-    "resume_by_keyword": {
-      "odoo": "/path/to/job-auto/resumes/cv-odoo.pdf",
-      "erp": "/path/to/job-auto/resumes/cv-odoo.pdf"
-    },
-    "years_of_experience": "3",
-    "current_salary_idr": "10000000",
-    "expected_salary_idr": "15000000",
+    "resume_path": "resumes/resume.pdf",
+    "resume_by_keyword": {},
+    "years_of_experience": "1",
+    "current_salary_idr": "",
+    "expected_salary_idr": "",
+    "expected_salary_max_idr": "",
     "notice_period_days": "30",
     "work_authorization": "Yes",
-    "cover_note": "Hi team, I am a Backend Software Engineer with experience in Python, Node.js, and PostgreSQL. I have attached my resume for your review.",
-    "cover_note_by_keyword": {
-      "odoo": "Hi team, I am an Odoo ERP Developer with production experience across Odoo modules, OWL, and PostgreSQL. I have attached my Odoo resume for your review."
-    }
+    "cover_note": "Hi team, I am interested in this role and have attached my resume for your review.",
+    "cover_note_by_keyword": {}
   },
   "search": {
     "keywords": [
-      "Odoo Developer",
-      "Python Developer",
-      "Backend Engineer",
+      "Customer Service",
       "Software Engineer"
     ],
     "locations": [
