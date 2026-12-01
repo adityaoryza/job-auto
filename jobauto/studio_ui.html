@@ -1412,7 +1412,7 @@
       <!-- Quick Actions & Links -->
       <div class="flex flex-wrap items-center gap-2">
         <button id="jdPrepareBtn"
-          class="h-8 rounded-md bg-blue-600 px-3 text-xs font-medium text-white hover:bg-blue-700" data-i18n="btn_prepare_prefill">Prepare &amp; Pre-Fill</button>
+          class="inline-flex h-8 items-center justify-center gap-1.5 rounded-md bg-zinc-900 px-3 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white" data-i18n="btn_prepare_prefill">Prepare &amp; Pre-Fill</button>
         <select id="jdStatusSelect" onchange="saveJobDetailStatus(this.value)"
           class="ui-select h-8 rounded-md border border-zinc-300 bg-white pl-2.5 text-xs dark:border-zinc-700 dark:bg-zinc-950">
           <option value="new">New</option>
@@ -1475,7 +1475,7 @@
           class="w-full rounded-md border border-zinc-300 bg-zinc-50 p-2.5 text-xs leading-relaxed outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900"></textarea>
         <div class="mt-2 flex items-center justify-between gap-2">
           <button id="btnGenerateAi" onclick="generateAiDraft()"
-            class="h-7 rounded-md bg-blue-600 px-3 text-xs font-medium text-white hover:bg-blue-700" data-i18n="btn_generate">Generate</button>
+            class="inline-flex h-7 items-center justify-center gap-1.5 rounded-md bg-zinc-900 px-3 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white" data-i18n="btn_generate">Generate</button>
           <button onclick="copySnippet('Generated text', document.getElementById('aiOutputBox').value)"
             class="h-7 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200" data-i18n="btn_copy_text">Copy Text</button>
         </div>
@@ -1520,7 +1520,7 @@
         </div>
         <div class="mt-3 flex justify-end">
           <button onclick="saveJobDetail()"
-            class="h-8 rounded-md bg-blue-600 px-3.5 text-xs font-medium text-white hover:bg-blue-700" data-i18n="btn_save_details">Save Details &amp; Re-Analyze</button>
+            class="inline-flex h-8 items-center justify-center gap-1.5 rounded-md bg-zinc-900 px-3.5 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white" data-i18n="btn_save_details">Save Details &amp; Re-Analyze</button>
         </div>
       </div>
     </div>
@@ -2213,6 +2213,7 @@
     let lastStatusSnapshot = null;
 
     async function copyAllLogs() {
+      const btn = _captureClickedBtn();
       const st = lastStatusSnapshot || {};
       const logs = st.logs || [];
       const s = st.stats || {};
@@ -2227,6 +2228,7 @@
       const fullText = [...header, ...body].join('\n');
       try {
         await navigator.clipboard.writeText(fullText);
+        flashBtnSuccess(btn, 'Copied');
         toast(`Copied ${logs.length} log lines + diagnostics`);
       } catch {
         toast('Clipboard unavailable', 'error');
@@ -2413,6 +2415,81 @@
       document.getElementById('logChevron').textContent = logsOpen ? t('btn_hide') : t('btn_show');
     }
 
+    const _BTN_SPINNER_SVG = '<svg class="h-3.5 w-3.5 shrink-0 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9" class="opacity-25"/><path d="M21 12a9 9 0 0 0-9-9" stroke-linecap="round"/></svg>';
+    const _BTN_CHECK_SVG = '<svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+
+    function _captureClickedBtn(explicitEl = null) {
+      if (explicitEl && explicitEl.nodeType === 1) return explicitEl;
+      const ev = typeof window !== 'undefined' ? window.event : null;
+      if (ev && ev.target && ev.target.closest) {
+        return ev.target.closest('button, a');
+      }
+      return null;
+    }
+
+    function flashBtnSuccess(el, label = 'Copied', durationMs = 1200) {
+      const btn = _captureClickedBtn(el);
+      if (!btn || btn.dataset._flashing === '1') return;
+      const origHtml = btn.dataset._origHtml || btn.innerHTML;
+      const origMinW = btn.style.minWidth;
+      const rect = btn.getBoundingClientRect();
+      btn.dataset._flashing = '1';
+      btn.dataset._origHtml = origHtml;
+      if (rect.width > 0) btn.style.minWidth = `${Math.ceil(rect.width)}px`;
+      const isIconOnly = rect.width > 0 && rect.width <= 38;
+      btn.innerHTML = isIconOnly
+        ? `<span class="inline-flex items-center justify-center text-emerald-500">${_BTN_CHECK_SVG}</span>`
+        : `<span class="inline-flex items-center justify-center gap-1.5 text-emerald-600 dark:text-emerald-400">${_BTN_CHECK_SVG}<span>${esc(label)}</span></span>`;
+      clearTimeout(Number(btn.dataset._flashTimer || '0'));
+      btn.dataset._flashTimer = String(setTimeout(() => {
+        btn.innerHTML = origHtml;
+        btn.style.minWidth = origMinW;
+        delete btn.dataset._flashing;
+        delete btn.dataset._origHtml;
+      }, durationMs));
+    }
+
+    async function withBtnLoading(explicitEl, fn, loadingText = '', successText = '') {
+      const btn = _captureClickedBtn(explicitEl);
+      if (!btn || btn.dataset._busy === '1') return await fn();
+      const origHtml = btn.innerHTML;
+      const origDisabled = Boolean(btn.disabled);
+      const origMinW = btn.style.minWidth;
+      const rect = btn.getBoundingClientRect();
+      const isIconOnly = rect.width > 0 && rect.width <= 38;
+      btn.dataset._busy = '1';
+      btn.setAttribute('aria-busy', 'true');
+      if ('disabled' in btn) btn.disabled = true;
+      btn.classList.add('opacity-80');
+      if (rect.width > 0) btn.style.minWidth = `${Math.ceil(rect.width)}px`;
+      btn.innerHTML = isIconOnly
+        ? `<span class="inline-flex items-center justify-center">${_BTN_SPINNER_SVG}</span>`
+        : `<span class="inline-flex items-center justify-center gap-1.5">${_BTN_SPINNER_SVG}${loadingText ? `<span>${esc(loadingText)}</span>` : ''}</span>`;
+      let ok = false;
+      try {
+        const res = await fn();
+        ok = res !== false;
+        return res;
+      } finally {
+        btn.removeAttribute('aria-busy');
+        btn.classList.remove('opacity-80');
+        if ('disabled' in btn) btn.disabled = origDisabled;
+        delete btn.dataset._busy;
+        if (ok && successText && !isIconOnly) {
+          btn.innerHTML = `<span class="inline-flex items-center justify-center gap-1.5">${_BTN_CHECK_SVG}<span>${esc(successText)}</span></span>`;
+          setTimeout(() => {
+            if (btn.dataset._busy !== '1') {
+              btn.innerHTML = origHtml;
+              btn.style.minWidth = origMinW;
+            }
+          }, 950);
+        } else {
+          btn.innerHTML = origHtml;
+          btn.style.minWidth = origMinW;
+        }
+      }
+    }
+
     async function api(url, opts) {
       const res = await fetch(url, opts);
       return await res.json();
@@ -2467,10 +2544,18 @@
       return val;
     }
 
-    function openInJobChrome(url) {
+    function openInJobChrome(url, triggerEl = null) {
       if (!url || !/^https?:\/\//i.test(url)) return;
-      api('/api/browser/open-url', { method: 'POST', body: JSON.stringify({ url }) })
-        .catch(() => { window.open(url, '_blank', 'noopener'); });
+      return withBtnLoading(triggerEl, async () => {
+        try {
+          await api('/api/browser/open-url', { method: 'POST', body: JSON.stringify({ url }) });
+          await new Promise(r => setTimeout(r, 350));
+          return true;
+        } catch {
+          window.open(url, '_blank', 'noopener');
+          return false;
+        }
+      }, 'Opening...');
     }
 
     document.addEventListener('click', (ev) => {
@@ -2480,10 +2565,11 @@
       if (!/^https?:\/\//i.test(href)) return;
       if (/github\.com\/adityaoryza\/job-auto\/releases/i.test(href)) return;
       ev.preventDefault();
-      openInJobChrome(href);
+      openInJobChrome(href, a);
     });
 
     function followupHr(company, title, days) {
+      const btn = _captureClickedBtn();
       const me = (lastStatus && lastStatus.profile && lastStatus.profile.full_name) || '';
       const msg = currentLang === 'id'
         ? `Halo tim HR ${company}, saya ${me || 'kandidat'} yang melamar posisi ${title} sekitar ${days} hari lalu. Saya sangat tertarik dengan peran ini dan siap diskusi jika ada informasi tambahan yang dibutuhkan. Terima kasih!`
@@ -2491,9 +2577,10 @@
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(msg).catch(() => {});
       }
+      flashBtnSuccess(btn, 'DM Copied');
       toast(currentLang === 'id' ? `DM follow-up untuk ${company} disalin — membuka HR LinkedIn di Chrome Job-Auto...` : `Follow-up DM for ${company} copied — opening LinkedIn HR in Job-Auto Chrome...`, 'ok');
       const url = 'https://www.linkedin.com/search/results/people/?keywords=' + encodeURIComponent(`Talent Acquisition OR HR ${company}`);
-      openInJobChrome(url);
+      api('/api/browser/open-url', { method: 'POST', body: JSON.stringify({ url }) }).catch(() => { window.open(url, '_blank', 'noopener'); });
     }
 
     async function loadStatus() {
@@ -3349,13 +3436,14 @@
     }
 
     async function launchBrowser(browserName = 'chrome') {
-      const btn = document.getElementById('topLaunchBtn');
-      btn.disabled = true;
-      const res = await api('/api/browser', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ browser: browserName }) });
-      btn.disabled = false;
-      if (res.ok) toast(`${browserName[0].toUpperCase() + browserName.slice(1)} ready`);
-      else toast(res.error || 'Failed to launch browser', 'error');
-      await loadStatus();
+      const clicked = _captureClickedBtn();
+      return withBtnLoading(clicked || document.getElementById('topLaunchBtn'), async () => {
+        const res = await api('/api/browser', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ browser: browserName }) });
+        if (res.ok) toast(`${browserName[0].toUpperCase() + browserName.slice(1)} ready`);
+        else toast(res.error || 'Failed to launch browser', 'error');
+        await loadStatus();
+        return !!res.ok;
+      }, 'Launching...', 'Ready');
     }
 
     function toggleAllPlatforms() {
@@ -3375,20 +3463,23 @@
       const k = document.getElementById('qaKeyInput').value.trim();
       const a = document.getElementById('qaAnsInput').value.trim();
       if (!k || !a) { toast('Enter both question keyword and answer', 'error'); return; }
-      const res = await api('/api/profile/qa', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question_key: k, answer: a, re_prefill: true }),
-      });
-      if (res.ok) {
-        document.getElementById('qaKeyInput').value = '';
-        document.getElementById('qaAnsInput').value = '';
-        toggleTeachQa();
-        toast(`Saved Q&A "${k}" & re-prefilling`);
-        await loadStatus();
-      } else {
-        toast(res.error || 'Failed to save Q&A', 'error');
-      }
+      return withBtnLoading(null, async () => {
+        const res = await api('/api/profile/qa', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ question_key: k, answer: a, re_prefill: true }),
+        });
+        if (res.ok) {
+          document.getElementById('qaKeyInput').value = '';
+          document.getElementById('qaAnsInput').value = '';
+          toggleTeachQa();
+          toast(`Saved Q&A "${k}" & re-prefilling`);
+          await loadStatus();
+        } else {
+          toast(res.error || 'Failed to save Q&A', 'error');
+        }
+        return !!res.ok;
+      }, 'Saving...', 'Saved');
     }
 
     function updateNotifBtnLabel() {
@@ -3465,33 +3556,50 @@
       await loadStatus();
     }
     async function prepareApply(jobId) {
-      setView('queue');
-      const res = await api('/api/apply/prepare', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ job_id: jobId }) });
-      if (res.ok) toast(`Preparing Job #${res.job_id}`);
-      else toast(res.error || res.message, 'error');
-      await loadStatus();
+      return withBtnLoading(null, async () => {
+        setView('queue');
+        const res = await api('/api/apply/prepare', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ job_id: jobId }) });
+        if (res.ok) toast(`Preparing Job #${res.job_id}`);
+        else toast(res.error || res.message, 'error');
+        await loadStatus();
+        return !!res.ok;
+      }, 'Opening...');
     }
     async function reprefillActive() {
-      const res = await api('/api/apply/reprefill', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
-      if (res.ok) toast('Re-prefilling active tab...');
-      else toast(res.error || res.message, 'error');
-      await loadStatus();
+      return withBtnLoading(null, async () => {
+        const res = await api('/api/apply/reprefill', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+        if (res.ok) toast('Re-prefilling active tab...');
+        else toast(res.error || res.message, 'error');
+        await loadStatus();
+        return !!res.ok;
+      }, 'Filling...', 'Done');
     }
     async function copySnippet(label, text) {
-      try { await navigator.clipboard.writeText(text); toast(`Copied ${label}`); }
-      catch { toast('Clipboard unavailable', 'error'); }
+      const btn = _captureClickedBtn();
+      if (!text || !String(text).trim()) { toast(`Nothing to copy for ${label}`, 'error'); return; }
+      try {
+        await navigator.clipboard.writeText(text);
+        flashBtnSuccess(btn, 'Copied');
+        toast(`Copied ${label}`);
+      } catch {
+        toast('Clipboard unavailable', 'error');
+      }
     }
     async function markJobFromDock(jobId, status, thenNext) {
+      const btn = _captureClickedBtn();
       const noteEl = document.getElementById('dockNote');
       const notes = noteEl ? noteEl.value.trim() : '';
       if (noteEl) noteEl.value = '';
-      await markJob(jobId, status, thenNext, notes || null);
+      await markJob(jobId, status, thenNext, notes || null, btn);
     }
-    async function markJob(jobId, status, thenNext, notes = null) {
-      await api('/api/jobs/mark', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ job_id: jobId, status, notes }) });
-      toast(`Job #${jobId} marked ${status}`);
-      await refreshAll();
-      if (thenNext) await prepareApply(null);
+    async function markJob(jobId, status, thenNext, notes = null, triggerEl = null) {
+      return withBtnLoading(triggerEl, async () => {
+        await api('/api/jobs/mark', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ job_id: jobId, status, notes }) });
+        toast(`Job #${jobId} marked ${status}`);
+        await refreshAll();
+        if (thenNext) await prepareApply(null);
+        return true;
+      }, 'Updating...');
     }
 
     function toggleAccountMenu() {
@@ -3656,35 +3764,38 @@
     }
 
     async function saveQuickProfile() {
-      const splitList = (id) => document.getElementById(id).value.split(',').map(s => s.trim()).filter(Boolean);
-      const onlyDigits = (id) => document.getElementById(id).value.replace(/\D/g, '');
-      const res = await api('/api/profile/quick', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          full_name: document.getElementById('qpFullName').value.trim(),
-          email: document.getElementById('qpEmail').value.trim(),
-          phone: document.getElementById('qpPhone').value.trim(),
-          city: document.getElementById('qpCity').value.trim(),
-          linkedin_url: document.getElementById('qpLinkedin').value.trim(),
-          portfolio_url: document.getElementById('qpPortfolio').value.trim(),
-          cover_note: document.getElementById('qpCoverNote').value.trim(),
-          current_salary_idr: onlyDigits('qpCurrentSalary'),
-          expected_salary_idr: onlyDigits('qpSalaryMin'),
-          expected_salary_max_idr: onlyDigits('qpSalaryMax'),
-          notice_period_days: document.getElementById('qpNotice').value.trim(),
-          years_of_experience: document.getElementById('qpExp').value.trim(),
-          keywords: splitList('qpKeywords'),
-          locations: splitList('qpLocations'),
-        }),
-      });
-      if (res.ok) {
-        quickFormLoaded = false;
-        toast('Profile & settings saved');
-        await refreshAll();
-      } else {
-        toast(res.error || 'Save failed', 'error');
-      }
+      return withBtnLoading(null, async () => {
+        const splitList = (id) => document.getElementById(id).value.split(',').map(s => s.trim()).filter(Boolean);
+        const onlyDigits = (id) => document.getElementById(id).value.replace(/\D/g, '');
+        const res = await api('/api/profile/quick', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            full_name: document.getElementById('qpFullName').value.trim(),
+            email: document.getElementById('qpEmail').value.trim(),
+            phone: document.getElementById('qpPhone').value.trim(),
+            city: document.getElementById('qpCity').value.trim(),
+            linkedin_url: document.getElementById('qpLinkedin').value.trim(),
+            portfolio_url: document.getElementById('qpPortfolio').value.trim(),
+            cover_note: document.getElementById('qpCoverNote').value.trim(),
+            current_salary_idr: onlyDigits('qpCurrentSalary'),
+            expected_salary_idr: onlyDigits('qpSalaryMin'),
+            expected_salary_max_idr: onlyDigits('qpSalaryMax'),
+            notice_period_days: document.getElementById('qpNotice').value.trim(),
+            years_of_experience: document.getElementById('qpExp').value.trim(),
+            keywords: splitList('qpKeywords'),
+            locations: splitList('qpLocations'),
+          }),
+        });
+        if (res.ok) {
+          quickFormLoaded = false;
+          toast('Profile & settings saved');
+          await refreshAll();
+        } else {
+          toast(res.error || 'Save failed', 'error');
+        }
+        return !!res.ok;
+      }, 'Saving...', 'Saved');
     }
 
     function openResetModal() { const m = document.getElementById('resetModal'); m.classList.remove('hidden'); m.classList.add('grid'); }
@@ -3759,59 +3870,68 @@
     function removeBlockedCompChip(idx) { visualBlockedComps.splice(idx, 1); renderFilterChips(); saveVisualFilters(true); }
 
     async function saveVisualFilters(silent = false) {
-      _flushPendingFilterInputs();
-      const minScore = Number(document.getElementById('fltMinScore').value || '1');
-      const res = await api('/api/profile/filters', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          exclude_title_keywords: visualExcludeKws,
-          exclude_companies: visualBlockedComps,
-          min_score: minScore,
-        }),
-      });
-      if (res.ok) {
-        toast(silent ? 'Blacklist updated & saved' : 'Filters & blacklist saved');
-        await loadJobs();
-      } else {
-        toast(res.error || 'Failed to save filters', 'error');
-      }
+      return withBtnLoading(silent ? null : _captureClickedBtn(), async () => {
+        _flushPendingFilterInputs();
+        const minScore = Number(document.getElementById('fltMinScore').value || '1');
+        const res = await api('/api/profile/filters', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            exclude_title_keywords: visualExcludeKws,
+            exclude_companies: visualBlockedComps,
+            min_score: minScore,
+          }),
+        });
+        if (res.ok) {
+          toast(silent ? 'Blacklist updated & saved' : 'Filters & blacklist saved');
+          await loadJobs();
+        } else {
+          toast(res.error || 'Failed to save filters', 'error');
+        }
+        return !!res.ok;
+      }, 'Saving...', silent ? '' : 'Saved');
     }
 
     async function saveIntegrations() {
-      const res = await api('/api/profile/filters', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ai: {
-            provider: document.getElementById('aiProvider').value,
-            model: document.getElementById('aiModel').value.trim(),
-            base_url: document.getElementById('aiBaseUrl').value.trim(),
-            api_key: document.getElementById('aiApiKey').value.trim(),
-          },
-          telegram: {
-            enabled: document.getElementById('tgEnabled').checked,
-            bot_token: document.getElementById('tgBotToken').value.trim(),
-            chat_id: document.getElementById('tgChatId').value.trim(),
-            min_score: Number(document.getElementById('tgMinScore').value || '6'),
-          },
-        }),
-      });
-      if (res.ok) { toast('AI & Telegram settings saved'); await loadStatus(); }
-      else toast(res.error || 'Save failed', 'error');
+      return withBtnLoading(null, async () => {
+        const res = await api('/api/profile/filters', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            ai: {
+              provider: document.getElementById('aiProvider').value,
+              model: document.getElementById('aiModel').value.trim(),
+              base_url: document.getElementById('aiBaseUrl').value.trim(),
+              api_key: document.getElementById('aiApiKey').value.trim(),
+            },
+            telegram: {
+              enabled: document.getElementById('tgEnabled').checked,
+              bot_token: document.getElementById('tgBotToken').value.trim(),
+              chat_id: document.getElementById('tgChatId').value.trim(),
+              min_score: Number(document.getElementById('tgMinScore').value || '6'),
+            },
+          }),
+        });
+        if (res.ok) { toast('AI & Telegram settings saved'); await loadStatus(); }
+        else toast(res.error || 'Save failed', 'error');
+        return !!res.ok;
+      }, 'Saving...', 'Saved');
     }
 
     async function testTelegramAlert() {
-      const res = await api('/api/telegram/test', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          bot_token: document.getElementById('tgBotToken').value.trim(),
-          chat_id: document.getElementById('tgChatId').value.trim(),
-        }),
-      });
-      if (res.ok) toast('Telegram test sent! Check your phone.');
-      else toast(res.message || res.error || 'Telegram test failed', 'error');
+      return withBtnLoading(null, async () => {
+        const res = await api('/api/telegram/test', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            bot_token: document.getElementById('tgBotToken').value.trim(),
+            chat_id: document.getElementById('tgChatId').value.trim(),
+          }),
+        });
+        if (res.ok) toast('Telegram test sent! Check your phone.');
+        else toast(res.message || res.error || 'Telegram test failed', 'error');
+        return !!res.ok;
+      }, 'Sending...', 'Sent');
     }
 
     async function handleBackupRestore(ev) {
@@ -3837,19 +3957,25 @@
     }
 
     async function openDataFolder() {
-      const res = await api('/api/open-data-dir', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
-      if (!res.ok) toast(res.error || 'Could not open folder', 'error');
+      return withBtnLoading(null, async () => {
+        const res = await api('/api/open-data-dir', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+        if (!res.ok) toast(res.error || 'Could not open folder', 'error');
+        return !!res.ok;
+      }, 'Opening...');
     }
 
     async function openJobDetail(jobId) {
-      const res = await api(`/api/jobs/detail?id=${jobId}`);
-      if (!res.ok || !res.job) { toast(res.error || 'Job not found', 'error'); return; }
-      activeDetailJob = res.job;
-      renderJobDetail(res.job);
-      document.getElementById('jobDetailBackdrop').classList.remove('hidden');
-      const dr = document.getElementById('jobDetailDrawer');
-      dr.classList.remove('hidden');
-      dr.classList.add('flex');
+      return withBtnLoading(null, async () => {
+        const res = await api(`/api/jobs/detail?id=${jobId}`);
+        if (!res.ok || !res.job) { toast(res.error || 'Job not found', 'error'); return false; }
+        activeDetailJob = res.job;
+        renderJobDetail(res.job);
+        document.getElementById('jobDetailBackdrop').classList.remove('hidden');
+        const dr = document.getElementById('jobDetailDrawer');
+        dr.classList.remove('hidden');
+        dr.classList.add('flex');
+        return true;
+      }, 'Loading...');
     }
 
     function closeJobDetail() {
@@ -3930,29 +4056,32 @@
 
     async function saveJobDetail() {
       if (!activeDetailJob) return;
-      const interviewAt = document.getElementById('jdInterviewAt').value;
-      const statusSel = document.getElementById('jdStatusSelect').value;
-      const nextStatus = (interviewAt && statusSel === 'applied') ? 'interview' : statusSel;
-      const res = await api('/api/jobs/detail', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          job_id: activeDetailJob.id,
-          status: nextStatus,
-          interview_at: interviewAt,
-          hr_name: document.getElementById('jdHrName').value.trim(),
-          interview_link: document.getElementById('jdInterviewLink').value.trim(),
-          notes: document.getElementById('jdNotes').value.trim(),
-          description: document.getElementById('jdDescription').value.trim(),
-        }),
-      });
-      if (res.ok) {
-        toast('Job details saved & re-analyzed');
-        await openJobDetail(activeDetailJob.id);
-        await refreshAll();
-      } else {
-        toast(res.error || 'Save failed', 'error');
-      }
+      return withBtnLoading(null, async () => {
+        const interviewAt = document.getElementById('jdInterviewAt').value;
+        const statusSel = document.getElementById('jdStatusSelect').value;
+        const nextStatus = (interviewAt && statusSel === 'applied') ? 'interview' : statusSel;
+        const res = await api('/api/jobs/detail', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            job_id: activeDetailJob.id,
+            status: nextStatus,
+            interview_at: interviewAt,
+            hr_name: document.getElementById('jdHrName').value.trim(),
+            interview_link: document.getElementById('jdInterviewLink').value.trim(),
+            notes: document.getElementById('jdNotes').value.trim(),
+            description: document.getElementById('jdDescription').value.trim(),
+          }),
+        });
+        if (res.ok) {
+          toast('Job details saved & re-analyzed');
+          await openJobDetail(activeDetailJob.id);
+          await refreshAll();
+        } else {
+          toast(res.error || 'Save failed', 'error');
+        }
+        return !!res.ok;
+      }, 'Saving...', 'Saved');
     }
 
     function setAiMode(mode) {
@@ -3971,10 +4100,7 @@
 
     async function generateAiDraft() {
       if (!activeDetailJob) return;
-      const btn = document.getElementById('btnGenerateAi');
-      btn.disabled = true;
-      btn.textContent = 'Generating...';
-      try {
+      return withBtnLoading(document.getElementById('btnGenerateAi'), async () => {
         const res = await api('/api/ai/generate', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -3992,10 +4118,8 @@
         } else {
           toast(res.error || 'Generation failed', 'error');
         }
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'Generate';
-      }
+        return !!res.ok;
+      }, 'Generating...', 'Generated');
     }
 
     document.addEventListener('keydown', (e) => {
@@ -4404,13 +4528,16 @@
     }
 
     async function openLoginPortals(portals) {
-      toast(`Opening ${portals.length} login tab(s) in Chrome...`);
-      const res = await api('/api/browser/open-logins', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ portals }),
-      });
-      if (!res.ok) toast(res.error || 'Could not open login tabs', 'error');
+      return withBtnLoading(null, async () => {
+        toast(`Opening ${portals.length} login tab(s) in Chrome...`);
+        const res = await api('/api/browser/open-logins', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ portals }),
+        });
+        if (!res.ok) toast(res.error || 'Could not open login tabs', 'error');
+        return !!res.ok;
+      }, 'Opening...', 'Opened');
     }
 
     async function toggleHeadedMode(enabled) {

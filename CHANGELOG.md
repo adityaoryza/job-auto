@@ -4,6 +4,17 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.3] - 2026-12-01
+
+### Added
+- **Universal Button Loading, Copy Confirmation & Tactile Micro-Interactions**:
+  - Added `withBtnLoading()` and `flashBtnSuccess()` across every async and copy button (`Save Profile`, `Save Filters`, `Save Details & Re-Analyze`, `Generate`, `Prepare & Pre-Fill`, `Open & Auto-Fill`, `Launch Chrome`, `Open All Login Tabs`, `Re-Fill Form`, `Save & Fill`, `Send Test`, `Copy Text`, `Copy Logs`, dock snippet buttons, and external `Open Job` / `Find HR` / `Follow-Up HR` actions) — preserving button width with zero layout shift, smooth SVG spinners, double-click prevention, and crisp `✓ Saved` / `✓ Copied` feedback.
+  - Added subtle active-press scale feedback (`scale(0.98)`) across all enabled buttons.
+
+### Fixed
+- **Dark Mode Native Controls (`color-scheme: dark`)**: Set `color-scheme: light` / `dark` on `html` so native `datetime-local` calendar pickers, calendar icons, `<select>` popups, and scrollbars render cleanly in Dark Mode instead of blinding white.
+- **Unified Job Detail Drawer Primary Buttons**: Updated `Prepare & Pre-Fill`, `Generate`, and `Save Details & Re-Analyze` from legacy blue to crisp monochrome matching the rest of the Studio.
+
 ## [2.2.2] - 2026-12-01
 
 ### Fixed
