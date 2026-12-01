@@ -4,6 +4,12 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.4] - 2026-12-01
+
+### Fixed
+- **LinkedIn New `/jobs-tracker/` Multi-Tab Sync**: Automatically switches from the default `Saved` tab into `In Progress`, `Interview`, `Applied`, and `Archived` tabs on LinkedIn's new Job Tracker page to sync active applications, interviews, and rejections.
+- **Kalibrr Real Applications URL**: Updated Kalibrr sync URL directly to `jobseeker.kalibrr.com/job-board/my-applications/1`.
+
 ## [1.4.3] - 2026-12-01
 
 ### Fixed

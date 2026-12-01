@@ -175,8 +175,14 @@ def match_email_to_jobs(
 # Portal My-Applications URLs & lightweight DOM extraction specs
 PORTAL_MY_APPS: dict[str, dict[str, Any]] = {
     "linkedin": {
-        "url": "https://www.linkedin.com/my-items/saved-jobs/?cardType=APPLIED",
+        "url": "https://www.linkedin.com/jobs-tracker/",
         "login_markers": ("/login", "/checkpoint", "/uas/login", "sign in"),
+        "tabs": (
+            ("In Progress", "applied", "In Progress"),
+            ("Interview", "interview", "LinkedIn: Interview"),
+            ("Applied", "applied", "Applied"),
+            ("Archived", "", "Archived"),
+        ),
         "card_selectors": (
             "[data-chameleon-result-urn]",
             "li.reusable-search__result-container",
@@ -220,7 +226,7 @@ PORTAL_MY_APPS: dict[str, dict[str, Any]] = {
         "base_url": "https://dealls.com",
     },
     "kalibrr": {
-        "url": "https://www.kalibrr.com/home/my-applications",
+        "url": "https://jobseeker.kalibrr.com/job-board/my-applications/1",
         "login_markers": ("/login", "/sign_in"),
         "card_selectors": (
             "[class*='application']",
@@ -243,6 +249,83 @@ PORTAL_MY_APPS: dict[str, dict[str, Any]] = {
 }
 
 
+def _extract_cards_from_page(page: Any, selectors_js: list[str], *, limit: int = 50) -> list[dict[str, Any]]:
+    return page.evaluate(
+        """([selectors, maxItems]) => {
+            let nodes = [];
+            for (const sel of selectors) {
+                const found = Array.from(document.querySelectorAll(sel)).filter(el => {
+                    const t = (el.innerText || '').trim();
+                    return t.length >= 20 && !/^(Saved|In Progress|Applied|Interview|Archived)\\s*[·•]?\\s*\\d*$/i.test(t);
+                });
+                if (found.length > 0) { nodes = found; break; }
+            }
+            // Universal fallback: locate job links and walk up to their card wrapper
+            if (nodes.length === 0) {
+                const anchors = Array.from(document.querySelectorAll(
+                    'a[href*="/jobs/view/"], a[href*="/job/"], a[href*="/loker/"], a[href*="/opportunities/jobs/"], a[href*="/c/"], a[href*="viewjob"], a[href*="jk="]'
+                ));
+                const seenNodes = new Set();
+                for (const a of anchors) {
+                    let cur = a;
+                    for (let i = 0; i < 5 && cur && cur.parentElement; i++) {
+                        const parent = cur.parentElement;
+                        const txt = (parent.innerText || '').trim();
+                        if (txt.length >= 25 && txt.length <= 750 && (parent.tagName === 'LI' || parent.tagName === 'ARTICLE' || parent.tagName === 'DIV')) {
+                            cur = parent;
+                            if (parent.tagName === 'LI' || parent.tagName === 'ARTICLE') break;
+                        } else {
+                            break;
+                        }
+                    }
+                    if (!seenNodes.has(cur)) { seenNodes.add(cur); nodes.push(cur); }
+                }
+            }
+            const out = [];
+            const seen = new Set();
+            for (const el of nodes.slice(0, maxItems)) {
+                const text = (el.innerText || '').trim();
+                if (!text || text.length < 10) continue;
+                const a = el.matches('a[href]') ? el : el.querySelector('a[href*="/jobs/"], a[href*="/job/"], a[href*="/loker/"], a[href*="/opportunities/"], a[href*="/c/"], a[href]');
+                const href = a ? (a.getAttribute('href') || '') : '';
+                const lines = text.split('\\n').map(s => s.trim()).filter(Boolean);
+                const key = (href || lines.slice(0, 2).join('|')).slice(0, 140);
+                if (seen.has(key)) continue;
+                seen.add(key);
+                out.push({ href, lines: lines.slice(0, 10), fullText: text.slice(0, 500) });
+            }
+            return out;
+        }""",
+        [selectors_js, limit],
+    )
+
+
+def _click_tab_by_text(page: Any, label: str) -> bool:
+    """Click a pill/tab button whose visible text starts with label (e.g. 'Applied · 277')."""
+    try:
+        clicked = page.evaluate(
+            """(target) => {
+                const low = target.toLowerCase();
+                const els = Array.from(document.querySelectorAll('button, a, [role="tab"]'));
+                for (const el of els) {
+                    const txt = (el.innerText || '').trim().toLowerCase();
+                    if (!txt) continue;
+                    if (txt === low || txt.startsWith(low + ' ') || txt.startsWith(low + '·') || txt.startsWith(low + '\\n')) {
+                        // Skip empty 0-count tabs like "Interview · 0"
+                        if (/[·•\\s]0$/.test(txt)) return 'empty';
+                        el.click();
+                        return 'clicked';
+                    }
+                }
+                return 'missing';
+            }""",
+            label,
+        )
+        return clicked == "clicked"
+    except Exception:
+        return False
+
+
 def scrape_portal_applications(page: Any, platform: str) -> tuple[list[SyncedApplication], str]:
     """Visit a portal's 'My Applications' page in an authenticated browser tab and extract statuses.
 
@@ -258,108 +341,90 @@ def scrape_portal_applications(page: Any, platform: str) -> tuple[list[SyncedApp
     cur_url = (page.url or "").lower()
     page_title = (page.title() or "").lower()
     for marker in spec["login_markers"]:
-        if marker in cur_url or (marker in page_title and "applied" not in cur_url):
+        if marker in cur_url or (marker in page_title and "applied" not in cur_url and "jobs-tracker" not in cur_url):
             return [], f"{platform}: belum login di browser, dilewati"
 
-    # Scroll a few times so infinite-scroll My Applications pages load full history
-    for _ in range(3):
-        try:
-            page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
-            page.wait_for_timeout(900)
-        except Exception:
-            break
-
-    # Extract structured card texts + links in one fast DOM evaluation (CSS selectors + universal anchor fallback)
     selectors_js = list(spec["card_selectors"])
-    raw_items: list[dict[str, str]] = page.evaluate(
-        """(selectors) => {
-            let nodes = [];
-            for (const sel of selectors) {
-                const found = Array.from(document.querySelectorAll(sel));
-                if (found.length > 0) { nodes = found; break; }
-            }
-            // Universal fallback: locate job links and walk up to their card wrapper
-            if (nodes.length === 0) {
-                const anchors = Array.from(document.querySelectorAll(
-                    'a[href*="/jobs/view/"], a[href*="/job/"], a[href*="/loker/"], a[href*="/opportunities/jobs/"], a[href*="/c/"], a[href*="viewjob"], a[href*="jk="]'
-                ));
-                const seenNodes = new Set();
-                for (const a of anchors) {
-                    let cur = a;
-                    for (let i = 0; i < 5 && cur && cur.parentElement; i++) {
-                        const parent = cur.parentElement;
-                        const txt = (parent.innerText || '').trim();
-                        if (txt.length >= 25 && txt.length <= 700 && (parent.tagName === 'LI' || parent.tagName === 'ARTICLE' || parent.tagName === 'DIV')) {
-                            cur = parent;
-                            if (parent.tagName === 'LI' || parent.tagName === 'ARTICLE') break;
-                        } else {
-                            break;
-                        }
-                    }
-                    if (!seenNodes.has(cur)) { seenNodes.add(cur); nodes.push(cur); }
-                }
-            }
-            const out = [];
-            const seen = new Set();
-            for (const el of nodes.slice(0, 80)) {
-                const text = (el.innerText || '').trim();
-                if (!text || text.length < 10) continue;
-                const a = el.matches('a[href]') ? el : el.querySelector('a[href*="/jobs/"], a[href*="/job/"], a[href*="/loker/"], a[href*="/opportunities/"], a[href*="/c/"], a[href]');
-                const href = a ? (a.getAttribute('href') || '') : '';
-                const lines = text.split('\\n').map(s => s.trim()).filter(Boolean);
-                const key = (href || lines.slice(0, 2).join('|')).slice(0, 140);
-                if (seen.has(key)) continue;
-                seen.add(key);
-                out.push({ href, lines: lines.slice(0, 10), fullText: text.slice(0, 500) });
-            }
-            return out;
-        }""",
-        selectors_js,
-    )
+    tabs = spec.get("tabs")
+    batches: list[tuple[list[dict[str, Any]], str, str]] = []
+
+    if tabs:
+        # Multi-tab tracker (e.g. LinkedIn /jobs-tracker/: In Progress, Interview, Applied, Archived)
+        for tab_label, forced_status, default_stage in tabs:
+            if not _click_tab_by_text(page, tab_label):
+                continue
+            page.wait_for_timeout(2400)
+            for _ in range(2):
+                try:
+                    page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
+                    page.wait_for_timeout(800)
+                except Exception:
+                    break
+            items = _extract_cards_from_page(page, selectors_js, limit=40)
+            if items:
+                batches.append((items, forced_status, default_stage))
+    else:
+        for _ in range(3):
+            try:
+                page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
+                page.wait_for_timeout(900)
+            except Exception:
+                break
+        batches.append((_extract_cards_from_page(page, selectors_js, limit=60), "", ""))
 
     records: list[SyncedApplication] = []
     base_url = spec["base_url"]
     seen_fps: set[str] = set()
-    for item in raw_items or []:
-        lines = [str(l).strip() for l in (item.get("lines") or []) if str(l).strip()]
-        if len(lines) < 2:
-            continue
-        title = lines[0][:140]
-        company = lines[1][:120]
-        # Avoid grabbing pure navigation noise
-        if len(title) < 3 or title.lower() in ("applied", "saved", "archived", "my jobs", "all", "in review"):
-            continue
-        fp = role_company_fingerprint(title, company) or re.sub(r"[^a-z0-9]+", "", f"{title}{company}".lower())[:32]
-        if fp in seen_fps:
-            continue
-        seen_fps.add(fp)
-        href = str(item.get("href") or "").strip()
-        sep = "&" if "?" in spec["url"] else "?"
-        fallback_url = f"{spec['url']}{sep}jobauto_sync={fp}"
-        full_url = urljoin(base_url, href) if href else fallback_url
-        # Ensure fallback URL is unique per application when React cards omit <a href>
-        if full_url.rstrip("/") == spec["url"].rstrip("/"):
-            full_url = fallback_url
-        # Scan remaining lines for status pill text
-        status_chunk = " · ".join(lines[2:]) if len(lines) > 2 else str(item.get("fullText") or "")
-        mapped, stage_label = classify_portal_status(status_chunk)
-        is_today = bool(
-            re.search(r"\b(today|just now|hari ini|baru saja|\d+\s*(?:m|min|mins|minute|minutes|h|hr|hrs|hour|hours|jam|menit)\s*(?:ago|lalu)?)\b", status_chunk.lower())
-        )
-        records.append(
-            SyncedApplication(
-                platform=platform.lower(),
-                title=title,
-                company=company,
-                url=full_url,
-                raw_status=status_chunk[:160],
-                mapped_status=mapped,
-                stage_label=stage_label,
-                external_id=_extract_id_from_url(full_url) or fp,
-                source="portal",
-                applied_today=is_today,
+    skip_titles = {
+        "applied", "saved", "archived", "my jobs", "all", "in review",
+        "in progress", "interview", "job tracker", "find more jobs", "no jobs here",
+    }
+    for raw_items, forced_status, default_stage in batches:
+        for item in raw_items or []:
+            lines = [str(l).strip() for l in (item.get("lines") or []) if str(l).strip()]
+            if len(lines) < 2:
+                continue
+            title = lines[0][:140]
+            company = lines[1][:120]
+            if len(title) < 3 or title.lower() in skip_titles:
+                continue
+            fp = role_company_fingerprint(title, company) or re.sub(r"[^a-z0-9]+", "", f"{title}{company}".lower())[:32]
+            if fp in seen_fps:
+                continue
+            seen_fps.add(fp)
+            href = str(item.get("href") or "").strip()
+            sep = "&" if "?" in spec["url"] else "?"
+            fallback_url = f"{spec['url']}{sep}jobauto_sync={fp}"
+            full_url = urljoin(base_url, href) if href else fallback_url
+            if full_url.rstrip("/") == spec["url"].rstrip("/"):
+                full_url = fallback_url
+            status_chunk = " · ".join(lines[2:]) if len(lines) > 2 else str(item.get("fullText") or "")
+            mapped, stage_label = classify_portal_status(status_chunk)
+            if forced_status == "interview":
+                mapped = "interview"
+                stage_label = default_stage or stage_label
+            elif default_stage and stage_label == "Applied":
+                stage_label = default_stage
+            is_today = bool(
+                re.search(
+                    r"\b(today|just now|hari ini|baru saja|\d+\s*(?:m|min|mins|minute|minutes|h|hr|hrs|hour|hours|jam|menit)\s*(?:ago|lalu)?)\b",
+                    status_chunk.lower(),
+                )
             )
-        )
+            records.append(
+                SyncedApplication(
+                    platform=platform.lower(),
+                    title=title,
+                    company=company,
+                    url=full_url,
+                    raw_status=status_chunk[:160],
+                    mapped_status=mapped,
+                    stage_label=stage_label,
+                    external_id=_extract_id_from_url(full_url) or fp,
+                    source="portal",
+                    applied_today=is_today,
+                )
+            )
 
     if not records:
         return [], f"{platform}: 0 lamaran dicek (url: {cur_url[:70]})"
