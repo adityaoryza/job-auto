@@ -32,6 +32,7 @@ from .browser import (
     launch_windows_browser,
     open_context,
     resolve_cdp_url,
+    set_browser_window_state,
     stop_headless_cdp,
 )
 from .config import BUNDLE_DIR, DATA_DIR, DEFAULT_DB_PATH, DEFAULT_PROFILE_PATH, EXAMPLE_PROFILE_PATH, EVIDENCE_DIR, ROOT_DIR, ensure_default_profile, load_config
@@ -506,6 +507,8 @@ class StudioState:
                             cdp_url=active_cdp,
                         ) as (ctx, is_cdp):
                             page = ctx.new_page()
+                            if is_cdp and not use_headed:
+                                set_browser_window_state(ctx, page, "minimized")
                             try:
                                 for kw in keywords:
                                     if self.stop_event.is_set():
@@ -757,6 +760,8 @@ class StudioState:
                         with sync_playwright() as p:
                             with open_context(p, headless=False, slow_mo=0, cdp_url=active_cdp) as (ctx, is_cdp):
                                 page = ctx.new_page()
+                                if is_cdp and not use_headed:
+                                    set_browser_window_state(ctx, page, "minimized")
                                 try:
                                     recs, note = scrape_portal_applications(page, plat)
                                     with rec_lock:
@@ -797,6 +802,8 @@ class StudioState:
                         with sync_playwright() as p:
                             with open_context(p, headless=False, slow_mo=0, cdp_url=active_cdp) as (ctx, is_cdp):
                                 page = ctx.new_page()
+                                if is_cdp and not use_headed:
+                                    set_browser_window_state(ctx, page, "minimized")
                                 try:
                                     g_recs, g_note = scrape_gmail_hr_updates(page, active_jobs)
                                     self.log("info", f"Sync {g_note}")
@@ -829,6 +836,8 @@ class StudioState:
                         with sync_playwright() as p:
                             with open_context(p, headless=False, slow_mo=0, cdp_url=active_cdp) as (ctx, is_cdp):
                                 page = ctx.new_page()
+                                if is_cdp and not use_headed:
+                                    set_browser_window_state(ctx, page, "minimized")
                                 try:
                                     li_reachouts, li_updates, li_note = scrape_linkedin_inbox(page, active_jobs)
                                     self.log("info", f"Sync {li_note}")
@@ -939,6 +948,7 @@ class StudioState:
                     browser = p.chromium.connect_over_cdp(active_cdp)
                     ctx = browser.contexts[0] if browser.contexts else browser.new_context()
                     page = ctx.new_page()
+                    set_browser_window_state(ctx, page, "normal")
                     report = adapter.prepare_application(page, job.url, cfg)
                     highlights = scan_jd_highlights(page)
                     cv_path = cfg.candidate.resolved_resume_path(job.title)
@@ -1300,8 +1310,10 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                             state.cdp_url = cdp
                         with sync_playwright() as p:
                             with open_context(p, headless=False, slow_mo=0, cdp_url=cdp) as (ctx, _):
-                                for u in targets:
+                                for idx_u, u in enumerate(targets):
                                     pg = ctx.new_page()
+                                    if idx_u == 0:
+                                        set_browser_window_state(ctx, pg, "normal")
                                     try:
                                         pg.goto(u, wait_until="domcontentloaded", timeout=15000)
                                     except Exception:
@@ -1392,31 +1404,51 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
             if path == "/api/reachouts/import":
                 sender = str(body.get("sender") or "").strip()
                 snippet = str(body.get("snippet") or "").strip()
+                full_msg = str(body.get("full_message") or snippet).strip()
                 url = str(body.get("url") or "https://www.linkedin.com/messaging/").strip()
                 category = str(body.get("category") or "reachout").strip().lower()
+                company = str(body.get("company") or "").strip()
+                agency_note = str(body.get("agency_note") or "").strip()
+                role = str(body.get("role") or "").strip()
+                hr_headline = str(body.get("hr_headline") or "").strip()
+                hr_profile_url = str(body.get("hr_profile_url") or "").strip()
+                location = str(body.get("location") or "").strip() or "LinkedIn Inbox"
+                work_mode = str(body.get("work_mode") or "").strip()
+                salary = str(body.get("salary") or "").strip()
+                website = str(body.get("company_website") or "").strip()
                 if not sender:
                     self._send_json({"ok": False, "error": "Sender is required"}, HTTPStatus.BAD_REQUEST)
                     return
                 tracker = state.tracker()
-                ext_id = "li-dm-" + re.sub(r"[^a-z0-9]+", "-", f"{sender}-{snippet[:28]}".lower()).strip("-")[:48]
-                title = f"LinkedIn HR Reach-Out ({sender})"
+                ext_id = "li-dm-" + re.sub(r"[^a-z0-9]+", "-", f"{sender}-{company or role or snippet[:24]}".lower()).strip("-")[:48]
+                final_title = role or f"LinkedIn HR Reach-Out ({sender})"
+                final_company = (f"{company} ({agency_note})" if (company and agency_note) else company) or sender
+                hr_label = f"{sender} ({hr_headline})" if hr_headline else sender
+                note_lines = [f"HR: {hr_label}"]
+                if hr_profile_url:
+                    note_lines.append(f"HR LinkedIn: {hr_profile_url}")
+                if website:
+                    note_lines.append(f"Website: {website}")
+                note_lines.append(f"DM: {full_msg[:300]}")
                 job_id, _ = tracker.upsert_job(
                     platform="linkedin",
                     external_id=ext_id,
-                    title=title,
-                    company=sender,
-                    location="LinkedIn Inbox",
+                    title=final_title,
+                    company=final_company,
+                    location=location,
                     url=url,
                     easy_apply=False,
                     score=10,
                     match_reason="LinkedIn HR Reach-Out",
-                    description=snippet,
+                    salary=salary,
+                    work_mode=work_mode,
+                    description=full_msg[:1500],
                 )
                 target_status = "interview" if category == "interview" else ("offer" if category == "offer" else "shortlisted")
-                tracker.set_status(job_id, target_status, notes=f"LinkedIn DM ({sender}): {snippet[:200]}")
-                tracker.update_job_details(job_id, hr_name=sender)
-                state.log("ok", f"Reach-out LinkedIn dari {sender} ditambahkan ke Job Tracker (#{job_id}, {target_status}).")
-                self._send_json({"ok": True, "job_id": job_id, "status": target_status})
+                tracker.set_status(job_id, target_status, notes=" | ".join(note_lines)[:500])
+                tracker.update_job_details(job_id, hr_name=hr_label[:120])
+                state.log("ok", f"Reach-out LinkedIn ({final_title} @ {final_company}) ditambahkan ke Job Tracker (#{job_id}, {target_status}).")
+                self._send_json({"ok": True, "job_id": job_id, "status": target_status, "title": final_title, "company": final_company})
                 return
 
             if path == "/api/search/stop":

@@ -4,6 +4,13 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.8.1] - 2026-12-01
+
+### Added
+- **Full-Dataset Pagination in `03 · Queue & Apply`**: Raised fetch limit to 2,000 jobs (eliminating the 200-job cap) and added a proper pagination bar with numbered pages, Prev/Next navigation, and configurable page size (`15 / 25 / 50 / 100` per page).
+- **Rich LinkedIn HR Reach-Out Intelligence**: Automatically inspects top HR reach-out threads inside `/messaging/` to extract the exact **Hiring Company** (including client + agency attribution like `Glee Trees Pte Ltd (via Glints)`), **Target Role**, **HR Headline & Direct Profile URL (`/in/...`)**, **Location / Work Mode / Salary**, **Company Website**, **Full Opening Message**, and **Exact Thread URL**, plus 1-click research buttons (`HR Profile`, `Company`, `Reviews`, `Website`, `Open Chat`, `+ Track`).
+- **Guaranteed CDP Auto-Minimize for Background Chrome**: Uses Chrome DevTools Protocol `Browser.setWindowBounds(windowState="minimized")` whenever Search or Sync runs in default Background Mode (even if Chrome was already open from earlier login), and automatically restores `normal` when opening Login Tabs or `Prepare & Apply`.
+
 ## [1.8.0] - 2026-12-01
 
 ### Added

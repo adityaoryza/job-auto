@@ -146,7 +146,7 @@
             JA</div>
           <span class="text-sm font-semibold tracking-tight">Job-Auto</span>
         </div>
-        <button id="verBadge" onclick="manualCheckUpdate()" title="Click to check for updates" data-i18n-title="ver_tip" class="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-500 transition hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-700">v1.8.0</button>
+        <button id="verBadge" onclick="manualCheckUpdate()" title="Click to check for updates" data-i18n-title="ver_tip" class="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-500 transition hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-700">v1.8.1</button>
       </div>
       <div id="updateBanner"
         class="hidden flex-col gap-1.5 rounded-lg border border-blue-200 bg-blue-50 p-2.5 text-xs dark:border-blue-800 dark:bg-blue-950/60">
@@ -1016,6 +1016,8 @@
             <div id="jobsList" class="divide-y divide-zinc-200 dark:divide-zinc-800">
               <div class="py-12 text-center text-xs text-zinc-400">Loading jobs...</div>
             </div>
+            <!-- Queue Pagination Bar -->
+            <div id="queuePager" class="hidden flex-wrap items-center justify-between gap-2 border-t border-zinc-200 bg-zinc-50/70 px-4 py-2.5 text-xs text-zinc-500 dark:border-zinc-800 dark:bg-zinc-950/40"></div>
           </div>
         </section>
 
@@ -1723,6 +1725,14 @@
         ro_open_chat: 'Open Chat',
         ro_add_track: '+ Track',
         ro_added: 'Added "{sender}" to Job Tracker ({status})',
+        ro_hr_profile: 'HR Profile',
+        ro_company: 'Company',
+        ro_reviews: 'Reviews',
+        ro_website: 'Website',
+        pager_showing: 'Showing {start}–{end} of {total} jobs',
+        pager_prev: 'Prev',
+        pager_next: 'Next',
+        pager_per_page: '/ page',
         sync_started: 'Syncing portals, Gmail & LinkedIn Inbox...',
       },
       id: {
@@ -1944,6 +1954,14 @@
         ro_open_chat: 'Buka Chat',
         ro_add_track: '+ Lacak',
         ro_added: '"{sender}" ditambahkan ke Pelacak Lamaran ({status})',
+        ro_hr_profile: 'Profil HR',
+        ro_company: 'Perusahaan',
+        ro_reviews: 'Ulasan & Gaji',
+        ro_website: 'Situs Web',
+        pager_showing: 'Menampilkan {start}–{end} dari {total} lowongan',
+        pager_prev: 'Sebelumnya',
+        pager_next: 'Berikutnya',
+        pager_per_page: '/ halaman',
         sync_started: 'Menyinkronkan portal, Gmail & Kotak Masuk LinkedIn...',
       },
     };
@@ -1983,6 +2001,9 @@
       }
       if (currentView === 'tracker' && trackerJobsCache.length) {
         renderTrackerFromCache();
+      }
+      if (renderedJobs.length) {
+        renderJobsPage();
       }
     }
 
@@ -2769,11 +2790,30 @@
         .map(t => `<span class="rounded border border-zinc-200 bg-zinc-100 px-1.5 py-0.5 font-mono text-[10.5px] text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">${esc(t)}</span>`).join('');
     }
 
-    async function loadJobs() {
+    let queuePage = 1;
+    let queuePageSize = Number(localStorage.getItem('jobauto-page-size') || '25') || 25;
+
+    function goQueuePage(p) {
+      const totalPages = Math.max(1, Math.ceil(renderedJobs.length / queuePageSize));
+      queuePage = Math.max(1, Math.min(totalPages, Number(p) || 1));
+      renderJobsPage();
+      const sec = document.getElementById('view-queue');
+      if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function setQueuePageSize(sz) {
+      queuePageSize = Math.max(10, Math.min(200, Number(sz) || 25));
+      localStorage.setItem('jobauto-page-size', String(queuePageSize));
+      queuePage = 1;
+      renderJobsPage();
+    }
+
+    async function loadJobs(resetPage = true) {
       const status = document.getElementById('filterStatus').value;
       const platform = document.getElementById('filterPlatform').value;
       const q = document.getElementById('filterQuery').value;
       const params = new URLSearchParams();
+      params.set('limit', '2000');
       if (status) params.set('status', status);
       if (platform) params.set('platform', platform);
       if (q) params.set('q', q);
@@ -2815,12 +2855,26 @@
       });
 
       renderedJobs = jobs;
+      if (resetPage) queuePage = 1;
+      renderJobsPage();
+    }
+
+    function renderJobsPage() {
+      const jobs = renderedJobs || [];
+      const total = jobs.length;
+      const totalPages = Math.max(1, Math.ceil(total / queuePageSize));
+      if (queuePage > totalPages) queuePage = totalPages;
+      const start = (queuePage - 1) * queuePageSize;
+      const pageJobs = jobs.slice(start, start + queuePageSize);
+
       const sc = document.getElementById('shownCount');
-      if (sc) sc.textContent = `${jobs.length} shown`;
-      if (kbIndex >= jobs.length) kbIndex = jobs.length - 1;
+      if (sc) sc.textContent = `${total} total`;
+      if (kbIndex >= pageJobs.length) kbIndex = pageJobs.length - 1;
 
       const listEl = document.getElementById('jobsList');
-      if (!jobs.length) {
+      const pagerEl = document.getElementById('queuePager');
+      if (!total) {
+        if (pagerEl) { pagerEl.classList.add('hidden'); pagerEl.classList.remove('flex'); }
         listEl.innerHTML = `
           <div class="flex flex-col items-center gap-2 py-12 text-center text-xs text-zinc-400">
             <svg class="ico text-zinc-400" style="width:20px;height:20px;" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
@@ -2831,7 +2885,7 @@
         return;
       }
 
-      listEl.innerHTML = jobs.map((j, idx) => {
+      listEl.innerHTML = pageJobs.map((j, idx) => {
         const badgeCls = STATUS_BADGE_CLS[j.status] || STATUS_BADGE_CLS.skipped;
         const salPill = j.salary ? `<span class="inline-flex items-center rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono text-[11px] font-medium text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">${esc(j.salary)}</span>` : '';
         let targetPill = '';
@@ -2918,6 +2972,37 @@
           </div>
         `;
       }).join('');
+
+      // Render crisp pagination bar with numbered pages & page-size selector
+      if (pagerEl) {
+        pagerEl.classList.remove('hidden');
+        pagerEl.classList.add('flex');
+        const pageNums = [];
+        const addP = (n) => { if (!pageNums.includes(n)) pageNums.push(n); };
+        addP(1);
+        for (let p = Math.max(2, queuePage - 1); p <= Math.min(totalPages - 1, queuePage + 1); p++) addP(p);
+        if (totalPages > 1) addP(totalPages);
+        let numsHtml = '';
+        let prevN = 0;
+        for (const n of pageNums) {
+          if (prevN && n - prevN > 1) numsHtml += '<span class="px-1 text-zinc-400">…</span>';
+          const actCls = n === queuePage
+            ? 'bg-blue-600 text-white border-blue-600'
+            : 'bg-white text-zinc-700 border-zinc-300 hover:bg-zinc-100 dark:bg-zinc-800 dark:text-zinc-200 dark:border-zinc-700 dark:hover:bg-zinc-700';
+          numsHtml += `<button onclick="goQueuePage(${n})" class="h-7 min-w-[28px] rounded border px-2 font-mono text-[11px] font-medium ${actCls}">${n}</button>`;
+          prevN = n;
+        }
+        const sizeOpts = [15, 25, 50, 100].map(sz => `<option value="${sz}" ${queuePageSize === sz ? 'selected' : ''}>${sz} ${esc(t('pager_per_page'))}</option>`).join('');
+        pagerEl.innerHTML = `
+          <span>${esc(t('pager_showing', { start: start + 1, end: Math.min(total, start + queuePageSize), total }))}</span>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <select onchange="setQueuePageSize(this.value)" class="ui-select h-7 rounded border border-zinc-300 bg-white pl-2 text-[11px] text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">${sizeOpts}</select>
+            <button ${queuePage <= 1 ? 'disabled' : ''} onclick="goQueuePage(${queuePage - 1})" class="h-7 rounded border border-zinc-300 bg-white px-2.5 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-40 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">${esc(t('pager_prev'))}</button>
+            <div class="flex items-center gap-1">${numsHtml}</div>
+            <button ${queuePage >= totalPages ? 'disabled' : ''} onclick="goQueuePage(${queuePage + 1})" class="h-7 rounded border border-zinc-300 bg-white px-2.5 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-40 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">${esc(t('pager_next'))}</button>
+          </div>
+        `;
+      }
     }
 
     function triggerCvUpload(slot) {
@@ -3696,26 +3781,49 @@
         const tabPill = m.source_tab && m.source_tab !== 'Focused'
           ? `<span class="rounded border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-[10px] font-medium text-violet-700 dark:border-violet-800 dark:bg-violet-950/60 dark:text-violet-300">${esc(m.source_tab)}</span>`
           : '';
+        const compLabel = m.company ? (m.agency_note ? `${m.company} (${m.agency_note})` : m.company) : '';
+        const headlineTitle = m.role
+          ? `${esc(m.role)}${compLabel ? ` <span class="font-normal text-zinc-500">@</span> <span class="text-blue-700 dark:text-blue-400">${esc(compLabel)}</span>` : ''}`
+          : (compLabel ? `<span class="text-blue-700 dark:text-blue-400">${esc(compLabel)}</span>` : esc(m.sender));
+        const metaPills = [
+          m.location ? `<span class="rounded border border-zinc-200 bg-white px-1.5 py-0.5 text-[10px] text-zinc-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">${esc(m.location)}</span>` : '',
+          m.work_mode ? `<span class="rounded border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[10px] font-medium capitalize text-sky-700 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300">${esc(m.work_mode)}</span>` : '',
+          m.salary ? `<span class="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-mono text-[10px] text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">${esc(m.salary)}</span>` : '',
+        ].filter(Boolean).join('');
+        const stalkLinks = [
+          m.hr_profile_url ? `<a href="${esc(m.hr_profile_url)}" target="_blank" class="rounded border border-indigo-200 bg-indigo-50/80 px-1.5 py-0.5 text-[10px] font-medium text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-300">${esc(t('ro_hr_profile'))}</a>` : '',
+          m.company_linkedin_url ? `<a href="${esc(m.company_linkedin_url)}" target="_blank" class="rounded border border-blue-200 bg-blue-50/80 px-1.5 py-0.5 text-[10px] font-medium text-blue-700 hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/50 dark:text-blue-300">${esc(t('ro_company'))}</a>` : '',
+          m.company_review_url ? `<a href="${esc(m.company_review_url)}" target="_blank" class="rounded border border-amber-200 bg-amber-50/80 px-1.5 py-0.5 text-[10px] font-medium text-amber-800 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300">${esc(t('ro_reviews'))}</a>` : '',
+          m.company_website ? `<a href="${esc(m.company_website)}" target="_blank" class="rounded border border-emerald-200 bg-emerald-50/80 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">${esc(t('ro_website'))}</a>` : '',
+        ].filter(Boolean).join('');
+        const msgPreview = m.full_message || m.snippet || '';
         return `
           <div class="flex flex-col justify-between gap-2 rounded-lg border ${m.unread ? 'border-blue-300 bg-blue-50/40 dark:border-blue-800/70 dark:bg-blue-950/20' : 'border-zinc-200 bg-zinc-50/60 dark:border-zinc-800 dark:bg-zinc-950/50'} p-3">
             <div>
               <div class="flex items-start justify-between gap-2">
                 <div class="flex min-w-0 items-center gap-1.5">
                   ${m.unread ? '<span class="h-2 w-2 shrink-0 rounded-full bg-blue-500"></span>' : ''}
-                  <span class="truncate text-xs font-semibold text-zinc-900 dark:text-zinc-100">${esc(m.sender)}</span>
+                  <span class="truncate text-xs font-semibold text-zinc-900 dark:text-zinc-100">${headlineTitle}</span>
                 </div>
                 <span class="shrink-0 font-mono text-[10.5px] text-zinc-400">${esc(m.time_label || m.date_iso || '')}</span>
               </div>
-              <p class="mt-1 line-clamp-2 text-[11.5px] leading-relaxed text-zinc-600 dark:text-zinc-400">${esc(m.snippet)}</p>
-            </div>
-            <div class="flex flex-wrap items-center justify-between gap-1.5 pt-0.5">
-              <div class="flex flex-wrap items-center gap-1">
-                <span class="rounded border px-1.5 py-0.5 text-[10px] font-semibold ${cls}">${esc(catLbl)}</span>
-                ${tabPill}
+              <div class="mt-0.5 truncate text-[11px] font-medium text-zinc-600 dark:text-zinc-400">
+                ${esc(m.sender)}${m.hr_headline ? ` · <span class="font-normal text-zinc-500">${esc(m.hr_headline)}</span>` : ''}
               </div>
-              <div class="flex items-center gap-1.5">
-                <a href="${esc(m.url)}" target="_blank" class="rounded border border-zinc-300 bg-white px-2 py-0.5 text-[10.5px] font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">${esc(t('ro_open_chat'))}</a>
-                <button onclick="importReachout(${idx})" class="rounded bg-blue-600 px-2 py-0.5 text-[10.5px] font-medium text-white hover:bg-blue-700">${esc(t('ro_add_track'))}</button>
+              <p onclick="this.classList.toggle('line-clamp-3')" title="Click to expand full message" class="mt-1.5 line-clamp-3 cursor-pointer whitespace-pre-line text-[11px] leading-relaxed text-zinc-600 dark:text-zinc-400">${esc(msgPreview)}</p>
+              ${metaPills ? `<div class="mt-1.5 flex flex-wrap gap-1">${metaPills}</div>` : ''}
+            </div>
+            <div class="flex flex-col gap-1.5 border-t border-zinc-200/70 pt-2 dark:border-zinc-800/70">
+              ${stalkLinks ? `<div class="flex flex-wrap items-center gap-1">${stalkLinks}</div>` : ''}
+              <div class="flex flex-wrap items-center justify-between gap-1.5">
+                <div class="flex flex-wrap items-center gap-1">
+                  <span class="rounded border px-1.5 py-0.5 text-[10px] font-semibold ${cls}">${esc(catLbl)}</span>
+                  ${tabPill}
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <a href="${esc(m.url)}" target="_blank" class="rounded border border-zinc-300 bg-white px-2 py-0.5 text-[10.5px] font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">${esc(t('ro_open_chat'))}</a>
+                  <button onclick="importReachout(${idx})" class="rounded bg-blue-600 px-2 py-0.5 text-[10.5px] font-medium text-white hover:bg-blue-700">${esc(t('ro_add_track'))}</button>
+                </div>
               </div>
             </div>
           </div>
@@ -3729,10 +3837,10 @@
       const res = await api('/api/reachouts/import', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sender: m.sender, snippet: m.snippet, url: m.url, category: m.category }),
+        body: JSON.stringify(m),
       });
       if (res.ok) {
-        toast(t('ro_added', { sender: m.sender, status: res.status }));
+        toast(t('ro_added', { sender: res.company || m.sender, status: res.status }));
         await refreshAll();
       } else {
         toast(res.error || 'Import failed', 'error');

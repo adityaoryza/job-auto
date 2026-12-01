@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from typing import Any
 from urllib.parse import quote_plus, urljoin
 
+from .scoring import extract_salary, extract_work_mode
 from .tracker import TrackedJob, role_company_fingerprint
 
 SYNCABLE_PORTALS: tuple[str, ...] = ("linkedin", "jobstreet", "glints", "dealls", "kalibrr", "indeed")
@@ -979,6 +980,115 @@ def classify_linkedin_message(sender: str, snippet: str, source_tab: str = "Focu
     return True, "reachout"
 
 
+def _clean_entity(val: str) -> str:
+    s = " ".join((val or "").split()).strip(" ,.;:-–—|•()[]")
+    s = re.sub(r"\s+(?:and|or|in|for|with|who|that|where|which)\b.*$", "", s, flags=re.I).strip(" ,.;:-–—|")
+    return s[:70]
+
+
+def extract_reachout_details(
+    sender: str,
+    headline: str = "",
+    first_message: str = "",
+    snippet: str = "",
+) -> dict[str, str]:
+    """Extract structured Company, Role, HR Headline, Location, Work Mode, Salary & Website from a LinkedIn HR DM."""
+    # Clean LinkedIn online/connection boilerplate out of headline
+    hl = " ".join((headline or "").split())
+    hl = re.sub(r"Status is (?:online|reachable|offline)", "", hl, flags=re.I)
+    hl = re.sub(r"Active now|Active \d+\w* ago", "", hl, flags=re.I)
+    hl = re.sub(r"\d+(?:st|nd|rd|th)\s+degree connection\s*·?\s*\d*(?:st|nd|rd|th)?", "", hl, flags=re.I)
+    if sender:
+        hl = re.sub(re.escape(sender), "", hl, flags=re.I)
+    hl = " ".join(hl.split()).strip(" ·-|")[:120]
+
+    body = (first_message or "").strip()
+    full_text = f"{snippet}\n{body}".strip()
+
+    # 1. Extract HR's own employer from headline (e.g. "Recruitment Consultant at Glints")
+    hr_company = ""
+    m_hl_comp = re.search(r"(?:\bat\b|@|\bdi\b)\s+([A-Z][A-Za-z0-9&.,' -]{1,45})", hl)
+    if m_hl_comp:
+        hr_company = _clean_entity(m_hl_comp.group(1))
+
+    # 2. Extract target/hiring Company from message text
+    company = ""
+    comp_patterns = (
+        r"(?:our\s+(?:respected\s+)?clients?(?:\s+from\s+[A-Za-z ]+)?\s*,?\s*|client\s+)([A-Z][A-Za-z0-9&'()-]+(?:\s+[A-Z][A-Za-z0-9&'()-]+){0,4}(?:\s+(?:Pte\.?\s*Ltd\.?|Tbk\.?|Inc\.?|Corp\.?|Group|Global))?)",
+        r"(?:I['’]m|I am|[Tt]his is|[Mm]y name is|[Ss]aya)\s+[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?\s+(?:from|at|dari|di)\s+([A-Z][A-Za-z0-9&'-]+(?:\s+[A-Z][A-Za-z0-9&'-]+){0,3})",
+        r"(?:[Ww]e['’]re|[Ww]e are)\s+building\s+([A-Z][A-Za-z0-9&-]{2,35})",
+        r"\|\s*([A-Z][A-Za-z0-9&' -]{2,45})(?:\s*$|\n)",
+        r"^\[([A-Z][A-Za-z0-9& ]{2,35})(?:\s*[-–|])",
+        r"\b(PT\.?\s+[A-Z][A-Za-z0-9&'-]+(?:\s+[A-Z][A-Za-z0-9&'-]+){0,4}(?:\s+Tbk\.?)?)",
+    )
+    for pat in comp_patterns:
+        m = re.search(pat, full_text, re.M)
+        if m:
+            cand = _clean_entity(m.group(1).split(".")[0])
+            if cand and cand.lower() not in ("linkedin", "indonesia", "singapore", "jakarta", "remote", "batam"):
+                company = cand
+                break
+    if not company and hr_company:
+        company = hr_company
+    if company and hr_company and hr_company.lower() not in company.lower() and company.lower() not in hr_company.lower():
+        # Preserve agency context if HR is an agency recruiting for a client
+        agency_note = f"via {hr_company}"
+    else:
+        agency_note = ""
+
+    # 3. Extract Role / Position
+    role = ""
+    role_patterns = (
+        r"(?:available\s+position|open\s+(?:role|position)|posisi)\s*[:\-\n]+\s*([A-Z][A-Za-z0-9/+.#& -]{2,55})",
+        r"(?:we['’]re|we are)\s+(?:currently\s+)?(?:looking\s+for|hiring|seeking)\s+(?:an\s+|a\s+)?([A-Z][A-Za-z0-9/+.#& -]{2,55}?)(?=\s*(?:\(|to\s+|for\s+|at\s+|in\s+|&|,|\.|!|\n|$))",
+        r"\bhiring\s+(?:an\s+|a\s+)?([A-Z][A-Za-z0-9/+.#& -]{2,55}?)(?=\s*(?:\(|to\s+|for\s+|at\s+|in\s+|&|,|\.|!|\n|$))",
+        r"for\s+(?:our|the|this)\s+([A-Z][A-Za-z0-9/+.#& -]{2,55}?)\s+(?:job|role|position|opening)",
+        r"(?:stage|invitation[^:\n]*)\s*:\s*([^|\n]{3,55})",
+    )
+    for pat in role_patterns:
+        m = re.search(pat, full_text, re.I)
+        if m:
+            cand = _clean_entity(m.group(1))
+            if len(cand) >= 3 and not re.match(r"^(talents?|candidates?|people|you|someone)$", cand, re.I):
+                role = cand
+                break
+
+    # 4. Extract Location & Work Mode
+    work_mode = extract_work_mode(full_text) or ""
+    location = ""
+    loc_patterns = (
+        r"(?:location|lokasi|placement|penempatan|based\s+in|onsite\s+in|wfo\s+(?:at|in)|hybrid\s+in)\s*[:\-]?\s*([A-Z][A-Za-z0-9, .\-]{2,55}?)(?=\s*(?:\)|\n|\.|!|\*\*|\b(?:if|and|so|please|we|our|you)\b|$))",
+    )
+    for pat in loc_patterns:
+        m = re.search(pat, full_text, re.I)
+        if m:
+            location = " ".join(m.group(1).split()).strip(" ,.-")[:60]
+            break
+    if not location and work_mode == "remote":
+        location = "Remote"
+
+    # 5. Extract Company Website (non-LinkedIn URL) & Salary
+    website = ""
+    for m_url in re.finditer(r"https?://[^\s<>)\"']+", full_text):
+        u = m_url.group(0).rstrip(".,;:")
+        if "linkedin.com" not in u.lower():
+            website = u
+            break
+    salary = extract_salary(full_text) or ""
+
+    return {
+        "company": company,
+        "hr_company": hr_company,
+        "agency_note": agency_note,
+        "role": role,
+        "hr_headline": hl,
+        "location": location,
+        "work_mode": work_mode,
+        "salary": salary,
+        "company_website": website,
+    }
+
+
 def match_linkedin_messages_to_jobs(
     messages: list[dict[str, Any]],
     active_jobs: list[TrackedJob],
@@ -1103,6 +1213,73 @@ def scrape_linkedin_inbox(
 
     # Sort unread first, then newest date_iso
     reachouts.sort(key=lambda x: (1 if x["unread"] else 0, x["date_iso"] or "0000-00-00"), reverse=True)
+
+    # Enrich top HR reach-out threads right inside the already-loaded /messaging/ SPA
+    # to capture exact thread URL, HR profile link (/in/...), HR headline, full opening message,
+    # and structured company + role + location + website!
+    for item in reachouts[:10]:
+        first_body = ""
+        hl_raw = ""
+        hr_profile_url = ""
+        thread_url = item["url"]
+        try:
+            li = page.locator("li.msg-conversation-listitem").filter(has_text=item["sender"]).first
+            if li.count() > 0 and li.is_visible(timeout=900):
+                li.click()
+                page.wait_for_timeout(950)
+                detail = page.evaluate(
+                    """() => {
+                        const profLink = document.querySelector(
+                            '.msg-thread__link-to-profile, .msg-title-bar a[href*="/in/"], .msg-s-profile-card a[href*="/in/"], .msg-s-event-listitem a[href*="/in/"]'
+                        );
+                        const sub = document.querySelector(
+                            '.msg-entity-lockup__entity-info, .msg-s-profile-card__headline, .msg-title-bar__subtitle'
+                        );
+                        const card = document.querySelector('.msg-s-profile-card, [class*="profile-card"]');
+                        const bodies = Array.from(document.querySelectorAll('.msg-s-event-listitem__body'))
+                            .map(e => (e.innerText || '').trim())
+                            .filter(Boolean);
+                        return {
+                            threadUrl: location.href,
+                            hrProfileUrl: profLink ? profLink.href : '',
+                            sub: sub ? (sub.innerText || '').trim() : '',
+                            card: card ? (card.innerText || '').trim().slice(0, 220) : '',
+                            firstBody: bodies[0] ? bodies[0].slice(0, 1200) : '',
+                            allBodies: bodies.slice(0, 3).join('\\n---\\n').slice(0, 1600),
+                        };
+                    }"""
+                )
+                if detail:
+                    if "/messaging/thread/" in str(detail.get("threadUrl") or ""):
+                        thread_url = str(detail["threadUrl"])
+                    hr_profile_url = str(detail.get("hrProfileUrl") or "")
+                    sub_t = str(detail.get("sub") or "").strip()
+                    card_t = str(detail.get("card") or "").strip()
+                    hl_raw = sub_t if (sub_t and "status is" not in sub_t.lower()) else card_t
+                    first_body = str(detail.get("firstBody") or detail.get("allBodies") or "")
+        except Exception:
+            pass
+
+        parsed = extract_reachout_details(item["sender"], hl_raw, first_body, item["snippet"])
+        comp = parsed["company"]
+        item["url"] = thread_url
+        item["hr_profile_url"] = hr_profile_url
+        item["hr_headline"] = parsed["hr_headline"]
+        item["company"] = comp
+        item["hr_company"] = parsed["hr_company"]
+        item["agency_note"] = parsed["agency_note"]
+        item["role"] = parsed["role"]
+        item["location"] = parsed["location"]
+        item["work_mode"] = parsed["work_mode"]
+        item["salary"] = parsed["salary"]
+        item["company_website"] = parsed["company_website"]
+        item["full_message"] = first_body[:1000] if first_body else item["snippet"]
+        item["company_linkedin_url"] = (
+            f"https://www.linkedin.com/search/results/companies/?keywords={quote_plus(comp)}" if comp else ""
+        )
+        item["company_review_url"] = (
+            f"https://www.google.com/search?q={quote_plus(comp + ' review gaji glassdoor')}" if comp else ""
+        )
 
     matched_updates = match_linkedin_messages_to_jobs(reachouts, active_jobs)
     summary = f"linkedin-inbox: {total_scanned} pesan dipindai, {len(reachouts)} HR reach-out, {len(matched_updates)} cocok lamaran"

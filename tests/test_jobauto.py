@@ -583,6 +583,37 @@ class TestTrackerAndStudioApi(unittest.TestCase):
             (False, ""),
         )
 
+        # Structured HR Reach-Out detail extraction (Company, Role, Agency, Location, Website)
+        from jobauto.sync_status import extract_reachout_details
+
+        d1 = extract_reachout_details(
+            "Rachel Odelia",
+            "Status is online Active now",
+            "Hi Aditya!\nI’m Rachel from Sociolla.\nWe're currently looking for an Odoo Developer (Fully Onsite in Puri, West Jakarta) & I’m impressed with your profile.",
+        )
+        self.assertEqual(d1["company"], "Sociolla")
+        self.assertEqual(d1["role"], "Odoo Developer")
+        self.assertEqual(d1["location"], "Puri, West Jakarta")
+        self.assertEqual(d1["work_mode"], "onsite")
+
+        d2 = extract_reachout_details(
+            "Gabrielle Tirtaboemi",
+            "Recruitment Consultant at Glints",
+            "Currently I'm assisting our respected clients from Singapore, Glee Trees Pte Ltd in finding talents.\nCompany Website\nhttps://gleematic.com\nLocation: Batam\nAvailable Position\nJunior Odoo Developer",
+        )
+        self.assertEqual(d2["company"], "Glee Trees Pte Ltd")
+        self.assertEqual(d2["agency_note"], "via Glints")
+        self.assertEqual(d2["role"], "Junior Odoo Developer")
+        self.assertEqual(d2["company_website"], "https://gleematic.com")
+
+        d3 = extract_reachout_details(
+            "Krystian Sulewski",
+            "Talent Acquisition Specialist",
+            "We're building Pixora, an NFT marketplace. We're looking for a Senior Backend Engineer to design and build the backend services.",
+        )
+        self.assertEqual(d3["company"], "Pixora")
+        self.assertEqual(d3["role"], "Senior Backend Engineer")
+
 
 if __name__ == "__main__":
     unittest.main()

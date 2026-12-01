@@ -8,7 +8,7 @@ import time
 import urllib.request
 from contextlib import contextmanager
 from pathlib import Path
-from typing import TYPE_CHECKING, Iterator
+from typing import TYPE_CHECKING, Any, Iterator
 
 if TYPE_CHECKING:
     from playwright.sync_api import BrowserContext, Playwright
@@ -261,6 +261,24 @@ def ensure_task_cdp(
     except Exception:
         pass
     return None, False
+
+
+def set_browser_window_state(ctx: Any, page: Any, state: str = "minimized") -> None:
+    """Use Chrome DevTools Protocol Browser.setWindowBounds to reliably minimize or restore Chrome."""
+    try:
+        cdp_sess = ctx.new_cdp_session(page)
+        try:
+            win = cdp_sess.send("Browser.getWindowForTarget")
+            win_id = win.get("windowId")
+            if win_id is not None:
+                cdp_sess.send("Browser.setWindowBounds", {"windowId": win_id, "bounds": {"windowState": state}})
+        finally:
+            try:
+                cdp_sess.detach()
+            except Exception:
+                pass
+    except Exception:
+        pass
 
 
 def stop_headless_cdp(browser: str = "chrome") -> None:
