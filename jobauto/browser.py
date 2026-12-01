@@ -14,6 +14,7 @@ if TYPE_CHECKING:
     from playwright.sync_api import BrowserContext, Playwright
 
 IS_WINDOWS = sys.platform == "win32"
+WIN_NO_WINDOW = 0x08000000 if IS_WINDOWS else 0
 
 BROWSER_DEFAULTS: dict[str, dict[str, object]] = {
     "chrome": {"profile": "chrome-job-auto", "port": 9222},
@@ -100,14 +101,16 @@ def _stop_debug_profile(profile_name: str) -> bool:
         f"Where-Object {{ $_.CommandLine -like '*--user-data-dir=*{safe}*' }} | "
         f"ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }}"
     )
+    run_kw: dict[str, object] = {
+        "stdout": subprocess.DEVNULL,
+        "stderr": subprocess.DEVNULL,
+        "timeout": 8,
+        "check": False,
+    }
+    if IS_WINDOWS:
+        run_kw["creationflags"] = WIN_NO_WINDOW
     try:
-        subprocess.run(
-            [_ps_exe(), "-NoProfile", "-Command", ps],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            timeout=8,
-            check=False,
-        )
+        subprocess.run([_ps_exe(), "-NoProfile", "-NonInteractive", "-Command", ps], **run_kw)
         return True
     except Exception:
         return False
@@ -122,26 +125,26 @@ def _is_debug_profile_running(profile_name: str) -> bool:
         f"Where-Object {{ $_.CommandLine -like '*--user-data-dir=*{safe}*' }}; "
         f"if ($p) {{ 'YES' }} else {{ 'NO' }}"
     )
+    out_kw: dict[str, object] = {
+        "stderr": subprocess.DEVNULL,
+        "text": True,
+        "timeout": 6,
+    }
+    if IS_WINDOWS:
+        out_kw["creationflags"] = WIN_NO_WINDOW
     try:
-        out = subprocess.check_output(
-            [_ps_exe(), "-NoProfile", "-Command", ps],
-            stderr=subprocess.DEVNULL,
-            text=True,
-            timeout=6,
-        ).strip()
+        out = subprocess.check_output([_ps_exe(), "-NoProfile", "-NonInteractive", "-Command", ps], **out_kw).strip()
         return out.endswith("YES")
     except Exception:
         return False
 
 
 def detect_active_browser() -> tuple[str | None, str | None]:
-    """Return (browser_name, cdp_url) for whichever debug browser is currently alive."""
+    """Return (browser_name, cdp_url) using fast pure-HTTP checks (zero subprocesses)."""
     for name in ("chrome", "brave"):
         cfg = BROWSER_DEFAULTS[name]
         url = f"http://localhost:{cfg['port']}"
-        if is_cdp_alive(url, timeout=0.5):
-            if name == "chrome" and _is_debug_profile_running("brave-job-auto") and not _is_debug_profile_running("chrome-job-auto"):
-                return "brave", url
+        if is_cdp_alive(url, timeout=0.4):
             return name, url
     return None, None
 
