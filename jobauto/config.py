@@ -28,6 +28,7 @@ class CandidateProfile:
     portfolio_url: str = ""
     resume_path: str = ""
     years_of_experience: str = ""
+    current_salary_idr: str = ""
     expected_salary_idr: str = ""
     notice_period_days: str = ""
     work_authorization: str = ""
@@ -116,6 +117,7 @@ def load_config(path: Path | str | None = None) -> AppConfig:
         portfolio_url=str(cand_raw.get("portfolio_url", "")).strip(),
         resume_path=str(cand_raw.get("resume_path", "")).strip(),
         years_of_experience=str(cand_raw.get("years_of_experience", "")).strip(),
+        current_salary_idr=str(cand_raw.get("current_salary_idr", "")).strip(),
         expected_salary_idr=str(cand_raw.get("expected_salary_idr", "")).strip(),
         notice_period_days=str(cand_raw.get("notice_period_days", "")).strip(),
         work_authorization=str(cand_raw.get("work_authorization", "")).strip(),

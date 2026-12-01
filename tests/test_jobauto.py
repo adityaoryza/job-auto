@@ -13,7 +13,7 @@ from pathlib import Path
 
 from jobauto.config import AppConfig, FilterConfig, load_config
 from jobauto.platforms import ADAPTERS, get_adapter
-from jobauto.scoring import evaluate_job
+from jobauto.scoring import evaluate_job, extract_salary, extract_work_mode
 from jobauto.studio import StudioState, make_handler
 from jobauto.tracker import JobTracker
 
@@ -51,6 +51,14 @@ class TestConfigAndScoring(unittest.TestCase):
         self.assertFalse(evaluate_job("QA Intern", "GoodCo", "Remote", "Python", flt).accepted)
         self.assertFalse(evaluate_job("Python Developer", "BadCorp", "Remote", "Python", flt).accepted)
         self.assertFalse(evaluate_job("Python Developer", "GoodCo", "Riyadh, Saudi Arabia", "Onsite", flt).accepted)
+
+    def test_salary_and_work_mode_extraction(self) -> None:
+        self.assertIn("12.000.000", extract_salary("Odoo Dev Rp 12.000.000 - Rp 18.000.000 / bulan"))
+        self.assertIn("$4,000", extract_salary("Remote Engineer $4,000 - $6,000 / mo"))
+        self.assertEqual(extract_salary("No salary mentioned here"), "")
+        self.assertEqual(extract_work_mode("Jakarta", "Work from home / Remote"), "remote")
+        self.assertEqual(extract_work_mode("Jakarta (Hybrid)", ""), "hybrid")
+        self.assertEqual(extract_work_mode("Yogyakarta", "Onsite WFO"), "onsite")
 
 
 class TestPlatformUrls(unittest.TestCase):

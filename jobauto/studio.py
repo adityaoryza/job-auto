@@ -18,7 +18,7 @@ from .browser import DEFAULT_CDP_URL, detect_active_browser, is_cdp_alive, launc
 from .config import DEFAULT_PROFILE_PATH, EVIDENCE_DIR, ROOT_DIR, load_config
 from .platforms import ADAPTERS, get_adapter
 from .platforms.base import prefill_common_fields, scan_jd_highlights
-from .scoring import evaluate_job
+from .scoring import evaluate_job, extract_salary, extract_work_mode
 from .session import auth_path
 from .tracker import VALID_STATUSES, JobTracker
 
@@ -65,6 +65,7 @@ class StudioState:
                     "portfolio_url": cfg.candidate.portfolio_url,
                     "years_of_experience": cfg.candidate.years_of_experience,
                     "notice_period_days": cfg.candidate.notice_period_days,
+                    "current_salary_idr": cfg.candidate.current_salary_idr,
                     "expected_salary_idr": cfg.candidate.expected_salary_idr,
                     "cover_note": cfg.candidate.cover_note,
                     "keywords": cfg.search.keywords,
@@ -241,6 +242,8 @@ class StudioState:
                                                 easy_apply=item.easy_apply,
                                                 score=match.score,
                                                 match_reason=match.reason,
+                                                salary=extract_salary(item.snippet),
+                                                work_mode=extract_work_mode(item.location, item.snippet),
                                             )
                                             if is_new:
                                                 new_c += 1
@@ -505,6 +508,8 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                             "status": j.status,
                             "cv_used": j.cv_used,
                             "applied_at": j.applied_at,
+                            "salary": j.salary,
+                            "work_mode": j.work_mode,
                             "notes": j.notes,
                             "discovered_at": j.discovered_at,
                         }
@@ -518,9 +523,9 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                 import csv
 
                 writer = csv.writer(tmp_buf)
-                writer.writerow(["id", "platform", "status", "score", "title", "company", "location", "url", "cv_used", "applied_at", "notes"])
+                writer.writerow(["id", "platform", "status", "score", "title", "company", "location", "work_mode", "salary", "url", "cv_used", "applied_at", "notes"])
                 for j in jobs:
-                    writer.writerow([j.id, j.platform, j.status, j.score, j.title, j.company, j.location, j.url, j.cv_used, j.applied_at, j.notes])
+                    writer.writerow([j.id, j.platform, j.status, j.score, j.title, j.company, j.location, j.work_mode, j.salary, j.url, j.cv_used, j.applied_at, j.notes])
                 raw = tmp_buf.getvalue().encode("utf-8")
                 self.send_response(HTTPStatus.OK)
                 self.send_header("Content-Type", "text/csv; charset=utf-8")
@@ -664,6 +669,8 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                     cand = cfg_raw.setdefault("candidate", {})
                     srch = cfg_raw.setdefault("search", {})
                     flt = cfg_raw.setdefault("filters", {})
+                    if "current_salary_idr" in body:
+                        cand["current_salary_idr"] = str(body["current_salary_idr"]).strip()
                     if "expected_salary_idr" in body:
                         cand["expected_salary_idr"] = str(body["expected_salary_idr"]).strip()
                     if "notice_period_days" in body:

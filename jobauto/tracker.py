@@ -31,6 +31,8 @@ class TrackedJob:
     updated_at: str
     cv_used: str = ""
     applied_at: str = ""
+    salary: str = ""
+    work_mode: str = ""
 
 
 def normalize_url(url: str) -> str:
@@ -75,6 +77,8 @@ class JobTracker:
                     updated_at TEXT NOT NULL,
                     cv_used TEXT NOT NULL DEFAULT '',
                     applied_at TEXT NOT NULL DEFAULT '',
+                    salary TEXT NOT NULL DEFAULT '',
+                    work_mode TEXT NOT NULL DEFAULT '',
                     UNIQUE(platform, external_id)
                 )
                 """
@@ -85,6 +89,10 @@ class JobTracker:
                 conn.execute("ALTER TABLE jobs ADD COLUMN cv_used TEXT NOT NULL DEFAULT ''")
             if "applied_at" not in existing_cols:
                 conn.execute("ALTER TABLE jobs ADD COLUMN applied_at TEXT NOT NULL DEFAULT ''")
+            if "salary" not in existing_cols:
+                conn.execute("ALTER TABLE jobs ADD COLUMN salary TEXT NOT NULL DEFAULT ''")
+            if "work_mode" not in existing_cols:
+                conn.execute("ALTER TABLE jobs ADD COLUMN work_mode TEXT NOT NULL DEFAULT ''")
 
     def upsert_job(
         self,
@@ -98,6 +106,8 @@ class JobTracker:
         easy_apply: bool = False,
         score: int = 0,
         match_reason: str = "",
+        salary: str = "",
+        work_mode: str = "",
     ) -> tuple[bool, int]:
         """Insert a job if not seen before. Returns (is_new, job_id)."""
         norm_url = normalize_url(url)
@@ -105,18 +115,25 @@ class JobTracker:
         now = _utc_now()
         with self._connect() as conn:
             existing = conn.execute(
-                "SELECT id FROM jobs WHERE (platform = ? AND external_id = ?) OR url = ?",
+                "SELECT id, salary, work_mode FROM jobs WHERE (platform = ? AND external_id = ?) OR url = ?",
                 (platform, ext_id, norm_url),
             ).fetchone()
             if existing:
+                # Backfill salary/work_mode if newly discovered on an existing job
+                if (salary and not existing["salary"]) or (work_mode and not existing["work_mode"]):
+                    conn.execute(
+                        "UPDATE jobs SET salary = COALESCE(NULLIF(salary, ''), ?), "
+                        "work_mode = COALESCE(NULLIF(work_mode, ''), ?), updated_at = ? WHERE id = ?",
+                        (salary.strip(), work_mode.strip(), now, int(existing["id"])),
+                    )
                 return False, int(existing["id"])
             cur = conn.execute(
                 """
                 INSERT INTO jobs (
                     platform, external_id, title, company, location, url,
                     easy_apply, score, match_reason, status, notes,
-                    discovered_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', '', ?, ?)
+                    discovered_at, updated_at, salary, work_mode
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', '', ?, ?, ?, ?)
                 """,
                 (
                     platform,
@@ -130,6 +147,8 @@ class JobTracker:
                     match_reason,
                     now,
                     now,
+                    salary.strip(),
+                    work_mode.strip(),
                 ),
             )
             return True, int(cur.lastrowid)
@@ -153,6 +172,8 @@ class JobTracker:
             updated_at=str(row["updated_at"]),
             cv_used=str(row["cv_used"]) if "cv_used" in keys else "",
             applied_at=str(row["applied_at"]) if "applied_at" in keys else "",
+            salary=str(row["salary"]) if "salary" in keys else "",
+            work_mode=str(row["work_mode"]) if "work_mode" in keys else "",
         )
 
     def get_job(self, job_id: int) -> TrackedJob | None:
@@ -263,6 +284,8 @@ class JobTracker:
             "title",
             "company",
             "location",
+            "work_mode",
+            "salary",
             "url",
             "match_reason",
             "cv_used",
@@ -285,6 +308,8 @@ class JobTracker:
                         "title": j.title,
                         "company": j.company,
                         "location": j.location,
+                        "work_mode": j.work_mode,
+                        "salary": j.salary,
                         "url": j.url,
                         "match_reason": j.match_reason,
                         "cv_used": j.cv_used,

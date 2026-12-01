@@ -980,7 +980,7 @@
               <div class="card-body">
                 <div class="kv-stack" id="setupCvList"></div>
                 <div style="margin-top:12px; padding-top:12px; border-top:1px solid var(--border); display:flex; gap:8px; flex-wrap:wrap;">
-                  <input class="input" id="newCvKeyword" type="text" placeholder="Keyword (e.g. odoo, python)..." style="flex:1; min-width:150px;" />
+                  <input class="input" id="newCvKeyword" type="text" placeholder="Keyword (e.g. role or skill)..." style="flex:1; min-width:150px;" />
                   <button class="btn xs" onclick="triggerAddCvRule()">
                     <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
                     Add CV Rule
@@ -1002,6 +1002,10 @@
             <div class="card-body">
               <div class="form-grid">
                 <div class="form-field">
+                  <label class="form-label" for="qpCurrentSalary">Current Salary (IDR)</label>
+                  <input class="input" id="qpCurrentSalary" type="text" placeholder="e.g. 10000000" />
+                </div>
+                <div class="form-field">
                   <label class="form-label" for="qpSalary">Expected Salary (IDR)</label>
                   <input class="input" id="qpSalary" type="text" placeholder="e.g. 15000000" />
                 </div>
@@ -1015,15 +1019,15 @@
                 </div>
                 <div class="form-field span-2">
                   <label class="form-label" for="qpKeywords">Search Keywords (comma-separated)</label>
-                  <input class="input" id="qpKeywords" type="text" placeholder="Odoo Developer, Python Developer, Backend Engineer" />
+                  <input class="input" id="qpKeywords" type="text" placeholder="e.g. Customer Service, Translator, Content Creator" />
+                </div>
+                <div class="form-field span-2">
+                  <label class="form-label" for="qpBlocked">Blocked Companies (comma-separated)</label>
+                  <input class="input" id="qpBlocked" type="text" placeholder="company-a, company-b" />
                 </div>
                 <div class="form-field">
                   <label class="form-label" for="qpLocations">Locations (comma-separated)</label>
-                  <input class="input" id="qpLocations" type="text" placeholder="Indonesia, Remote, Singapore" />
-                </div>
-                <div class="form-field span-3">
-                  <label class="form-label" for="qpBlocked">Blocked Companies (comma-separated)</label>
-                  <input class="input" id="qpBlocked" type="text" placeholder="doodex, ..." />
+                  <input class="input" id="qpLocations" type="text" placeholder="Indonesia, Remote, Yogyakarta" />
                 </div>
               </div>
             </div>
@@ -1101,11 +1105,8 @@
         <section class="view" id="view-queue">
           <div class="card">
             <div class="preset-row">
-              <div class="preset-group" style="align-items:center;">
+              <div class="preset-group" id="presetGroup" style="align-items:center;">
                 <button class="preset-btn active" onclick="applyPreset('all', this)">All</button>
-                <button class="preset-btn" onclick="applyPreset('odoo', this)">Odoo Only</button>
-                <button class="preset-btn" onclick="applyPreset('python', this)">Python / Backend</button>
-                <button class="preset-btn" onclick="applyPreset('remote_jogja', this)">Remote &amp; Jogja</button>
                 <span id="shownCount" style="font-family:var(--font-mono); font-size:11.5px; color:var(--muted); margin-left:4px;"></span>
               </div>
               <div style="display:flex; align-items:center; gap:6px;" id="bulkBar">
@@ -1133,6 +1134,16 @@
                 <option value="kalibrr">Kalibrr</option>
                 <option value="indeed">Indeed</option>
               </select>
+              <select class="select" id="filterWorkMode" onchange="loadJobs()">
+                <option value="">All work modes</option>
+                <option value="remote">Remote / WFH</option>
+                <option value="hybrid">Hybrid</option>
+                <option value="onsite">Onsite / WFO</option>
+              </select>
+              <label class="plat-chip" style="height:32px; font-size:12px; padding:0 10px;">
+                <input type="checkbox" id="filterHasSalary" onchange="loadJobs()" />
+                Has salary
+              </label>
               <div class="search-wrap">
                 <svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
                 <input class="input" type="text" id="filterQuery" placeholder="Filter by title, company, or location..." oninput="loadJobs()" />
@@ -1315,15 +1326,17 @@
       document.getElementById('dailyGoalText').textContent = `${appliedToday} / ${dailyGoal}`;
       document.getElementById('dailyGoalFill').style.width = goalPct + '%';
 
-      // Populate Quick Profile Form once
+      // Populate Quick Profile Form & dynamic presets once
       if (!quickFormLoaded && p.full_name) {
         quickFormLoaded = true;
+        document.getElementById('qpCurrentSalary').value = p.current_salary_idr || '';
         document.getElementById('qpSalary').value = p.expected_salary_idr || '';
         document.getElementById('qpNotice').value = p.notice_period_days || '';
         document.getElementById('qpExp').value = p.years_of_experience || '';
         document.getElementById('qpKeywords').value = (p.keywords || []).join(', ');
         document.getElementById('qpLocations').value = (p.locations || []).join(', ');
         document.getElementById('qpBlocked').value = (p.exclude_companies || []).join(', ');
+        renderDynamicPresets(p.keywords || []);
       }
 
       const bClass = st.cdp_alive ? 'ok' : 'warn';
@@ -1447,7 +1460,8 @@
           ['Cover Note', act.cover_note || p.cover_note],
           ['Exp (yrs)', p.years_of_experience],
           ['Notice', p.notice_period_days],
-          ['Salary', p.expected_salary_idr],
+          ['Current Salary', p.current_salary_idr],
+          ['Expected Salary', p.expected_salary_idr],
         ].filter(([, v]) => Boolean(v));
         document.getElementById('dockCopyBar').innerHTML =
           '<span style="font-size:11.5px; color:var(--muted); margin-right:2px;">Copy:</span>' +
@@ -1496,6 +1510,22 @@
         .map(t => `<span class="tag">${esc(t)}</span>`).join('');
     }
 
+    function renderDynamicPresets(keywords) {
+      const grp = document.getElementById('presetGroup');
+      if (!grp) return;
+      const items = [['all', 'All']];
+      for (const kw of (keywords || []).slice(0, 4)) {
+        const key = 'kw:' + kw.toLowerCase();
+        items.push([key, kw]);
+      }
+      items.push(['remote', 'Remote']);
+      grp.innerHTML =
+        items.map(([val, lbl]) =>
+          `<button class="preset-btn ${currentPreset === val ? 'active' : ''}" onclick="applyPreset(${esc(JSON.stringify(val))}, this)">${esc(lbl)}</button>`
+        ).join('') +
+        '<span id="shownCount" style="font-family:var(--font-mono); font-size:11.5px; color:var(--muted); margin-left:4px;"></span>';
+    }
+
     function applyPreset(preset, btn) {
       currentPreset = preset;
       document.querySelectorAll('.preset-btn').forEach(el => el.classList.remove('active'));
@@ -1505,9 +1535,13 @@
 
     function matchesPreset(j) {
       const hay = `${j.title} ${j.company} ${j.location} ${j.match_reason}`.toLowerCase();
-      if (currentPreset === 'odoo') return hay.includes('odoo') || hay.includes('erp');
-      if (currentPreset === 'python') return hay.includes('python') || hay.includes('backend') || hay.includes('back-end');
-      if (currentPreset === 'remote_jogja') return /remote|wfh|yogyakarta|jogja|sleman/.test(hay);
+      if (currentPreset === 'remote') return /remote|wfh|work from home/.test(hay);
+      if (currentPreset.startsWith('kw:')) {
+        const phrase = currentPreset.slice(3).trim();
+        if (!phrase) return true;
+        const firstWord = phrase.split(/\s+/)[0];
+        return hay.includes(phrase) || (firstWord.length >= 3 && hay.includes(firstWord));
+      }
       return true;
     }
 
@@ -1565,7 +1599,19 @@
 
       const data = await api('/api/jobs?' + params.toString());
       const body = document.getElementById('jobsBody');
-      const jobs = (data.jobs || []).filter(matchesPreset);
+      const modeFilter = document.getElementById('filterWorkMode').value;
+      const salaryOnly = document.getElementById('filterHasSalary').checked;
+      const jobs = (data.jobs || []).filter(j => {
+        if (!matchesPreset(j)) return false;
+        if (modeFilter) {
+          const mode = (j.work_mode || '').toLowerCase();
+          const locLow = `${j.location} ${j.title}`.toLowerCase();
+          if (modeFilter === 'remote' && mode !== 'remote' && !/remote|wfh/.test(locLow)) return false;
+          if (modeFilter !== 'remote' && mode !== modeFilter) return false;
+        }
+        if (salaryOnly && !(j.salary && j.salary.trim())) return false;
+        return true;
+      });
       renderedJobs = jobs;
       const sc = document.getElementById('shownCount');
       if (sc) sc.textContent = `${jobs.length} shown`;
@@ -1587,6 +1633,8 @@
       const maxScore = Math.max(10, ...jobs.map(j => j.score || 0));
       body.innerHTML = jobs.map((j, idx) => {
         const pct = Math.min(100, Math.round(((j.score || 0) / maxScore) * 100));
+        const salMeta = j.salary ? `<span class="tag cv">${esc(j.salary)}</span>` : '';
+        const modeMeta = j.work_mode ? `<span class="tag" style="border-color:var(--accent-border); color:var(--accent);">${esc(j.work_mode)}</span>` : '';
         const cvMeta = j.cv_used ? `<span class="tag cv">${esc(j.cv_used)}</span>` : '';
         const noteMeta = j.notes ? `<div class="job-meta" style="color:var(--ink-2);">${esc(j.notes)}</div>` : '';
         return `
@@ -1603,7 +1651,7 @@
               <a class="job-title" href="${esc(j.url)}" target="_blank">${esc(j.title)}</a>
               <div class="job-meta">${esc(j.company)} · ${esc(j.location)}</div>
               ${noteMeta}
-              <div class="tags">${renderMatchTags(j.match_reason)}${cvMeta}</div>
+              <div class="tags">${salMeta}${modeMeta}${renderMatchTags(j.match_reason)}${cvMeta}</div>
             </td>
             <td><span class="tag">${esc(j.platform)}</span></td>
             <td><span class="badge ${esc(j.status)}">${esc(j.status)}</span></td>
@@ -1794,6 +1842,7 @@
         method: 'POST',
         headers: {'Content-Type':'application/json'},
         body: JSON.stringify({
+          current_salary_idr: document.getElementById('qpCurrentSalary').value.trim(),
           expected_salary_idr: document.getElementById('qpSalary').value.trim(),
           notice_period_days: document.getElementById('qpNotice').value.trim(),
           years_of_experience: document.getElementById('qpExp').value.trim(),

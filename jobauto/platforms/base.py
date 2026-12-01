@@ -187,10 +187,21 @@ def prefill_common_fields(page: Page, config: AppConfig, job_title: str = "") ->
             except Exception:
                 continue
 
-    # Combine screening answers with standard candidate fields
-    qa_map: dict[str, str] = dict(config.screening_answers)
+    # Combine screening answers with standard candidate fields (current salary checked before generic salary)
+    qa_map: dict[str, str] = {}
+    if cand.current_salary_idr:
+        qa_map["current salary"] = cand.current_salary_idr
+        qa_map["present salary"] = cand.current_salary_idr
+        qa_map["gaji saat ini"] = cand.current_salary_idr
+        qa_map["gaji sekarang"] = cand.current_salary_idr
+    if cand.expected_salary_idr:
+        qa_map["expected salary"] = cand.expected_salary_idr
+        qa_map["desired salary"] = cand.expected_salary_idr
+        qa_map["gaji yang diharapkan"] = cand.expected_salary_idr
+    qa_map.update(config.screening_answers)
     if cand.expected_salary_idr and "salary" not in qa_map:
         qa_map["salary"] = cand.expected_salary_idr
+        qa_map["gaji"] = cand.expected_salary_idr
     if cand.notice_period_days and "notice" not in qa_map:
         qa_map["notice"] = cand.notice_period_days
     if cand.years_of_experience and "experience" not in qa_map:

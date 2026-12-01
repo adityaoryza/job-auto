@@ -5,6 +5,7 @@
 
 # Personal profile, resumes, tracker DB, and evidence
 profile.json
+profiles/
 resumes/
 *.pdf
 *.docx

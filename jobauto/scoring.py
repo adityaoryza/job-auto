@@ -14,6 +14,39 @@ class MatchResult:
     reason: str
 
 
+SALARY_RE = re.compile(
+    r"(?:(?:idr|rp\.?|sgd|usd|eur|\$|€)\s*[\d.,]+(?:\s*(?:jt|juta|rb|ribu|k|m|mio))?"
+    r"(?:\s*[-–—to/]+\s*(?:idr|rp\.?|sgd|usd|eur|\$|€)?\s*[\d.,]+(?:\s*(?:jt|juta|rb|ribu|k|m|mio))?)?"
+    r"(?:\s*(?:/\s*(?:bln|bulan|mo|month|yr|year)|per\s*(?:bulan|month|year)))?)",
+    re.IGNORECASE,
+)
+
+
+def extract_salary(text: str) -> str:
+    """Extract a clean salary range or amount from job card text, if present."""
+    if not text:
+        return ""
+    for match in SALARY_RE.finditer(text):
+        val = " ".join(match.group(0).split()).strip(" -–—/")
+        # Must contain at least one digit and avoid tiny false numbers like '$1'
+        digits = re.sub(r"\D", "", val)
+        if len(digits) >= 2:
+            return val[:48]
+    return ""
+
+
+def extract_work_mode(location: str, snippet: str = "") -> str:
+    """Classify work arrangement as 'remote', 'hybrid', 'onsite', or ''."""
+    combined = f"{location} {snippet}".lower()
+    if re.search(r"\b(remote|wfh|work from home|kerja dari rumah)\b", combined):
+        return "remote"
+    if re.search(r"\b(hybrid|hibrida)\b", combined):
+        return "hybrid"
+    if re.search(r"\b(on-?site|onsite|wfo|work from office|di kantor)\b", combined):
+        return "onsite"
+    return ""
+
+
 def _contains_term(text: str, term: str) -> bool:
     """Match term using word boundaries for alphanumeric edges to prevent false positives (e.g. erp in eRpay)."""
     cleaned = term.strip().lower()

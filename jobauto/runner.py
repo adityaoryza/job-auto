@@ -8,7 +8,7 @@ from pathlib import Path
 from .browser import open_context, resolve_cdp_url
 from .config import EVIDENCE_DIR, AppConfig
 from .platforms import get_adapter
-from .scoring import evaluate_job
+from .scoring import evaluate_job, extract_salary, extract_work_mode
 from .session import auth_path
 from .tracker import JobTracker, TrackedJob
 
@@ -106,6 +106,8 @@ def run_search(
                                     easy_apply=item.easy_apply,
                                     score=match.score,
                                     match_reason=match.reason,
+                                    salary=extract_salary(item.snippet),
+                                    work_mode=extract_work_mode(item.location, item.snippet),
                                 )
                                 if is_new:
                                     new_count += 1

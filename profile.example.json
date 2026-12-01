@@ -15,6 +15,7 @@
       "erp": "/path/to/job-auto/resumes/cv-odoo.pdf"
     },
     "years_of_experience": "3",
+    "current_salary_idr": "10000000",
     "expected_salary_idr": "15000000",
     "notice_period_days": "30",
     "work_authorization": "Yes",
