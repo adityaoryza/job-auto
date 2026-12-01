@@ -4,6 +4,14 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.2] - 2026-12-01
+
+### Fixed
+- **Profile & Filter Save-Sync Bugs**:
+  - Removed the stale hidden `qpBlocked` field from `Save Profile & Settings` so saving Candidate Profile no longer wipes out `Blocked Companies`.
+  - Auto-committed any pending text typed in `Exclude Title Keywords` / `Blocked Companies` inputs (e.g. typing `Doodex` and clicking `Save Filters` directly) and auto-saved immediately on every `Add` / `Block` / `×` chip click.
+  - Stopped `Save Filters` and `Save Telegram/AI` from resetting `quickFormLoaded` and overwriting unsaved edits in the Candidate Profile card.
+
 ## [2.2.1] - 2026-12-01
 
 ### Fixed

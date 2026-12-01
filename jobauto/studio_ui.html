@@ -613,7 +613,6 @@
                   <input id="qpNotice" type="text" placeholder="e.g. 30"
                     class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none dark:border-zinc-700 dark:bg-zinc-950" />
                 </div>
-                <input id="qpBlocked" type="hidden" />
                 <div class="flex flex-col gap-1 sm:col-span-2 lg:col-span-3">
                   <label for="qpCoverNote" class="text-xs font-medium text-zinc-600 dark:text-zinc-300" data-i18n="lbl_covernote">Default Cover Note</label>
                   <textarea id="qpCoverNote" rows="2" placeholder="Short introduction for job applications..." data-i18n-ph="ph_covernote"
@@ -2615,7 +2614,6 @@
         document.getElementById('qpExp').value = p.years_of_experience || '';
         document.getElementById('qpKeywords').value = (p.keywords || []).join(', ');
         document.getElementById('qpLocations').value = (p.locations || []).join(', ');
-        document.getElementById('qpBlocked').value = (p.exclude_companies || []).join(', ');
         visualExcludeKws = [...(p.exclude_title_keywords || [])];
         visualBlockedComps = [...(p.exclude_companies || [])];
         document.getElementById('fltMinScore').value = p.min_score !== undefined ? p.min_score : 1;
@@ -3678,7 +3676,6 @@
           years_of_experience: document.getElementById('qpExp').value.trim(),
           keywords: splitList('qpKeywords'),
           locations: splitList('qpLocations'),
-          exclude_companies: splitList('qpBlocked'),
         }),
       });
       if (res.ok) {
@@ -3738,24 +3735,31 @@
       }
     }
 
-    function addExcludeKwChip() {
-      const inp = document.getElementById('addExcludeKwInput');
-      const items = inp.value.split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
-      items.forEach(k => { if (!visualExcludeKws.includes(k)) visualExcludeKws.push(k); });
-      inp.value = '';
+    function _flushPendingFilterInputs() {
+      const kwInp = document.getElementById('addExcludeKwInput');
+      if (kwInp && kwInp.value.trim()) {
+        kwInp.value.split(',').map(s => s.trim().toLowerCase()).filter(Boolean).forEach(k => {
+          if (!visualExcludeKws.includes(k)) visualExcludeKws.push(k);
+        });
+        kwInp.value = '';
+      }
+      const compInp = document.getElementById('addBlockedCompInput');
+      if (compInp && compInp.value.trim()) {
+        compInp.value.split(',').map(s => s.trim().toLowerCase()).filter(Boolean).forEach(c => {
+          if (!visualBlockedComps.includes(c)) visualBlockedComps.push(c);
+        });
+        compInp.value = '';
+      }
       renderFilterChips();
     }
-    function removeExcludeKwChip(idx) { visualExcludeKws.splice(idx, 1); renderFilterChips(); }
-    function addBlockedCompChip() {
-      const inp = document.getElementById('addBlockedCompInput');
-      const items = inp.value.split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
-      items.forEach(c => { if (!visualBlockedComps.includes(c)) visualBlockedComps.push(c); });
-      inp.value = '';
-      renderFilterChips();
-    }
-    function removeBlockedCompChip(idx) { visualBlockedComps.splice(idx, 1); renderFilterChips(); }
 
-    async function saveVisualFilters() {
+    function addExcludeKwChip() { _flushPendingFilterInputs(); saveVisualFilters(true); }
+    function removeExcludeKwChip(idx) { visualExcludeKws.splice(idx, 1); renderFilterChips(); saveVisualFilters(true); }
+    function addBlockedCompChip() { _flushPendingFilterInputs(); saveVisualFilters(true); }
+    function removeBlockedCompChip(idx) { visualBlockedComps.splice(idx, 1); renderFilterChips(); saveVisualFilters(true); }
+
+    async function saveVisualFilters(silent = false) {
+      _flushPendingFilterInputs();
       const minScore = Number(document.getElementById('fltMinScore').value || '1');
       const res = await api('/api/profile/filters', {
         method: 'POST',
@@ -3766,8 +3770,12 @@
           min_score: minScore,
         }),
       });
-      if (res.ok) { quickFormLoaded = false; toast('Filters & blacklist saved'); await refreshAll(); }
-      else toast(res.error || 'Failed to save filters', 'error');
+      if (res.ok) {
+        toast(silent ? 'Blacklist updated & saved' : 'Filters & blacklist saved');
+        await loadJobs();
+      } else {
+        toast(res.error || 'Failed to save filters', 'error');
+      }
     }
 
     async function saveIntegrations() {
@@ -3789,7 +3797,7 @@
           },
         }),
       });
-      if (res.ok) { quickFormLoaded = false; toast('AI & Telegram settings saved'); await loadStatus(); }
+      if (res.ok) { toast('AI & Telegram settings saved'); await loadStatus(); }
       else toast(res.error || 'Save failed', 'error');
     }
 
