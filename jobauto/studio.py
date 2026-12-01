@@ -420,7 +420,7 @@ class StudioState:
                     self.log("info", "Menjalankan pencarian di mode headless bawaan (background).")
                 else:
                     mode_txt = f"{workers} tab paralel" if workers > 1 else "1 tab serial"
-                    vis_txt = "headless background" if spawned_headless else ("headed" if use_headed else "CDP aktif")
+                    vis_txt = "background minimized" if spawned_headless else ("headed" if use_headed else "CDP aktif")
                     self.log("info", f"Terhubung ke browser ({vis_txt}) · {mode_txt}")
                 if within or early:
                     parts = []
@@ -498,6 +498,10 @@ class StudioState:
                                                 break
                                             except Exception as exc:
                                                 last_exc = exc
+                                                exc_low = str(exc).lower()
+                                                # Never retry CAPTCHA / anti-bot / login gates
+                                                if any(k in exc_low for k in ("captcha", "verification", "login required")):
+                                                    break
                                                 if attempt == 0 and not self.stop_event.is_set():
                                                     self.log("warn", f"{label}: retry sekali setelah timeout/error ringan...")
                                                     try:
@@ -690,7 +694,7 @@ class StudioState:
                     raise RuntimeError(
                         "Chrome tidak bisa dijalankan. Pastikan Google Chrome terinstall dan kamu sudah login sekali lewat tombol Chrome."
                     )
-                vis_txt = "headless background" if spawned_headless else ("headed" if use_headed else "CDP aktif")
+                vis_txt = "background minimized" if spawned_headless else ("headed" if use_headed else "CDP aktif")
                 self.log("info", f"Memulai Sync Portal & Gmail ({vis_txt})...")
 
                 cfg = load_config(self.config_path) if self.config_path.is_file() else None

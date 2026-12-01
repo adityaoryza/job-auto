@@ -203,30 +203,31 @@ def launch_windows_browser(
         str(exe_path),
         f"--remote-debugging-port={target_port}",
         f"--user-data-dir={user_data_dir}",
+        "--no-first-run",
+        "--no-default-browser-check",
     ]
-    if headless:
-        cmd.extend([
-            "--headless=new",
-            "--disable-gpu",
-            "--window-size=1366,900",
-            "--no-first-run",
-            "--no-default-browser-check",
-        ])
     popen_kwargs: dict[str, object] = {
         "stdout": subprocess.DEVNULL,
         "stderr": subprocess.DEVNULL,
     }
+    if headless:
+        # Use a real normal Chrome window started minimized (SW_SHOWMINNOACTIVE) so it never
+        # steals focus or covers the screen, while remaining a normal user browser (avoiding
+        # HeadlessChrome blocks on job boards and letting the user click taskbar if login/CAPTCHA appears).
+        cmd.append("--start-minimized")
+        if IS_WINDOWS:
+            si = subprocess.STARTUPINFO()  # type: ignore[attr-defined]
+            si.dwFlags |= subprocess.STARTF_USESHOWWINDOW  # type: ignore[attr-defined]
+            si.wShowWindow = 7  # SW_SHOWMINNOACTIVE (minimized, never steals focus)
+            popen_kwargs["startupinfo"] = si
     if IS_WINDOWS:
-        flags = 0x00000008 | 0x00000200  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
-        if headless:
-            flags |= WIN_NO_WINDOW
-        popen_kwargs["creationflags"] = flags
+        popen_kwargs["creationflags"] = 0x00000008 | 0x00000200  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
     else:
         popen_kwargs["start_new_session"] = True
 
     subprocess.Popen(cmd, **popen_kwargs)
 
-    mode_str = "headless background" if headless else "headed"
+    mode_str = "minimized background" if headless else "headed"
     print(f"Launching {key.title()} ({mode_str}, profile: {user_data_dir})...")
     for _ in range(24):
         time.sleep(0.5)

@@ -4,6 +4,14 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.2] - 2026-12-01
+
+### Added
+- **Periodic Auto-Update Check (Every 15 Minutes)**: Studio now periodically checks GitHub Releases every 15 minutes in the background (rate-limit-free) so the `Update available` banner pops up automatically even when left open all day.
+
+### Fixed
+- **Background Minimized Chrome (Fixes Headless CAPTCHA Blocks)**: Replaced `--headless=new` with a real normal Chrome window launched minimized (`--start-minimized` + `SW_SHOWMINNOACTIVE` — never steals focus or covers your screen) so sites like Indeed, Dealls, and Glints don't immediately gate `HeadlessChrome`, and if a site ever asks for verification/login you can click the minimized Chrome icon directly. Also stops immediately without retrying when a CAPTCHA is detected.
+
 ## [1.6.1] - 2026-12-01
 
 ### Improved
