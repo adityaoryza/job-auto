@@ -752,6 +752,265 @@ class TestTrackerAndStudioApi(unittest.TestCase):
         recs_stopped, _ = _scrape_linkedin(fake_page2, stop_event=stop_ev)
         self.assertEqual(len(recs_stopped), 0)
 
+    def test_all_portals_pagination_jobstreet_glints_dealls_kalibrr_indeed_gmail(self) -> None:
+        from jobauto.sync_status import (
+            _scrape_dealls,
+            _scrape_glints,
+            _scrape_indeed,
+            _scrape_jobstreet,
+            _scrape_kalibrr,
+            scrape_gmail_hr_updates,
+        )
+        from jobauto.tracker import TrackedJob
+
+        class _Btn:
+            def __init__(self, visible: bool, text: str = "", on_click=None, cls: str = "disabled:opacity-50") -> None:
+                self._visible = visible
+                self._text = text
+                self._on_click = on_click
+                self._cls = cls
+
+            @property
+            def first(self):
+                return self
+
+            def nth(self, _i: int):
+                return self
+
+            def count(self) -> int:
+                return 1 if self._visible else 0
+
+            def is_visible(self) -> bool:
+                return self._visible
+
+            def is_enabled(self) -> bool:
+                return True
+
+            def get_attribute(self, name: str) -> str:
+                return self._cls if name == "class" else ""
+
+            def inner_text(self) -> str:
+                return self._text
+
+            def scroll_into_view_if_needed(self, timeout: int = 2000) -> None:
+                pass
+
+            def click(self, timeout: int = 3500) -> None:
+                if self._on_click:
+                    self._on_click()
+
+        # 1. JobStreet: 4 pages x 25 = 100 jobs with Tailwind disabled:* class on Next button
+        class _JsPage:
+            url = "https://id.jobstreet.com/id/my-activity/applied-jobs"
+            p = 0
+
+            def goto(self, u, **_kw):
+                self.url = u
+
+            def wait_for_timeout(self, _ms):
+                pass
+
+            def locator(self, sel, has_text=None):
+                if self.p < 3 and ("Berikutnya" in sel or "Next" in sel):
+                    return _Btn(True, "Berikutnya", on_click=lambda: setattr(self, "p", self.p + 1))
+                return _Btn(False)
+
+            def evaluate(self, script):
+                if "scrollTo" in script:
+                    return None
+                base = self.p * 25
+                return [
+                    {
+                        "href": f"/job/{5000 + base + i}",
+                        "lines": ["Posisi pekerjaan", f"Backend Dev {base + i}", "Perusahaan", f"PT Maju {base + i}", "Applied 1d ago"],
+                    }
+                    for i in range(25)
+                ]
+
+        js_recs, _ = _scrape_jobstreet(_JsPage())
+        self.assertEqual(len(js_recs), 100)
+
+        # 2. Glints: 6 pages x 25 = 150 jobs, with numbered buttons collapsing after page 3 (must use Next arrow!)
+        class _GlintsPage:
+            url = "https://glints.com/id/user/applications"
+            p = 0
+
+            def goto(self, u, **_kw):
+                self.url = u
+
+            def wait_for_timeout(self, _ms):
+                pass
+
+            def locator(self, sel, has_text=None):
+                if has_text is not None:
+                    pat = getattr(has_text, "pattern", "")
+                    nxt_num = self.p + 2
+                    if nxt_num <= 3 and pat == f"^{nxt_num}$":
+                        return _Btn(True, str(nxt_num), on_click=lambda: setattr(self, "p", self.p + 1))
+                    return _Btn(False)
+                if self.p < 5 and "Next" in sel:
+                    return _Btn(True, "Next", on_click=lambda: setattr(self, "p", self.p + 1))
+                return _Btn(False)
+
+            def evaluate(self, script):
+                if "scrollTo" in script:
+                    return None
+                base = self.p * 25
+                return [
+                    {
+                        "href": f"/id/user/applications/gl-{base + i}",
+                        "lines": [f"Fullstack {base + i}", f"Glints Co {base + i}", "1 Des 2026", "In Review"],
+                    }
+                    for i in range(25)
+                ]
+
+        gl_recs, _ = _scrape_glints(_GlintsPage())
+        self.assertEqual(len(gl_recs), 150)
+
+        # 3. Dealls: 3 rounds of "Muat lebih banyak" appending cards + stops cleanly when no more changes
+        class _DeallsPage:
+            url = "https://dealls.com/loker/applied"
+            loaded = 1
+
+            def goto(self, u, **_kw):
+                self.url = u
+
+            def wait_for_timeout(self, _ms):
+                pass
+
+            def locator(self, sel, has_text=None):
+                if self.loaded < 3 and "Muat lebih banyak" in sel:
+                    return _Btn(True, "Muat lebih banyak", on_click=lambda: setattr(self, "loaded", self.loaded + 1))
+                return _Btn(False)
+
+            def evaluate(self, script):
+                if "scrollTo" in script:
+                    return None
+                if "scrollHeight" in script:
+                    return [self.loaded * 1000, self.loaded * 500]
+                blocks = []
+                for i in range(self.loaded * 10):
+                    blocks.append(f"Application Review\nOdoo Dev {i}\nPT Dealls {i}\nJakarta\nLihat Kemajuan Lamaran\n1 Des 2026")
+                return "\n".join(blocks)
+
+        de_recs, _ = _scrape_dealls(_DeallsPage())
+        self.assertEqual(len(de_recs), 30)
+
+        # 4. Kalibrr: ACTIVE + INACTIVE tabs with Load More
+        class _KalibrrPage:
+            url = "https://jobseeker.kalibrr.com/candidate/applications"
+            tab = "ACTIVE"
+            loaded = {"ACTIVE": 1, "INACTIVE": 1}
+
+            def goto(self, u, **_kw):
+                self.url = u
+
+            def wait_for_timeout(self, _ms):
+                pass
+
+            def locator(self, sel, has_text=None):
+                if has_text is not None and "INACTIVE" in getattr(has_text, "pattern", ""):
+                    return _Btn(True, "INACTIVE", on_click=lambda: setattr(self, "tab", "INACTIVE"))
+                if "Load More" in sel and self.loaded[self.tab] < 2:
+                    def _more():
+                        self.loaded[self.tab] += 1
+                    return _Btn(True, "Load More", on_click=_more)
+                return _Btn(False)
+
+            def evaluate(self, script):
+                if "scrollTo" in script:
+                    return None
+                n = self.loaded[self.tab] * 5
+                if "scrollHeight" in script:
+                    return [n * 200, n * 100]
+                blocks = []
+                for i in range(n):
+                    blocks.append(f"{self.tab} Role {i}\nMESSAGE\nmore_vert\nPT Kalibrr {self.tab} {i}\nIn Review\nApplied 3 days ago")
+                return "\n".join(blocks)
+
+        ka_recs, _ = _scrape_kalibrr(_KalibrrPage())
+        self.assertEqual(len(ka_recs), 20)
+
+        # 5. Indeed: Show more loading 3 batches = 30 jobs
+        class _IndeedPage:
+            url = "https://myjobs.indeed.com/applied"
+            batches = 1
+
+            def goto(self, u, **_kw):
+                self.url = u
+
+            def wait_for_timeout(self, _ms):
+                pass
+
+            def locator(self, sel, has_text=None):
+                if "Show more" in sel and self.batches < 3:
+                    return _Btn(True, "Show more", on_click=lambda: setattr(self, "batches", self.batches + 1))
+                return _Btn(False)
+
+            def evaluate(self, script):
+                if "scrollTo" in script:
+                    return None
+                return [
+                    {
+                        "href": f"https://id.indeed.com/viewjob?jk=ind{i:04d}",
+                        "title": f"Python Dev {i}",
+                        "lines": ["Applied", f"Python Dev {i}", f"Indeed Corp {i}", "Jakarta", "Applied on Indeed on Nov 28"],
+                    }
+                    for i in range(self.batches * 10)
+                ]
+
+        in_recs, _ = _scrape_indeed(_IndeedPage())
+        self.assertEqual(len(in_recs), 30)
+
+        # 6. Gmail: 2 pages via 'Older' button matching active job on page 2
+        class _GmailPage:
+            url = "https://mail.google.com/mail/u/0/#search/test"
+            p = 0
+
+            def goto(self, u, **_kw):
+                self.url = u
+
+            def wait_for_selector(self, _sel, timeout=9000):
+                pass
+
+            def wait_for_timeout(self, _ms):
+                pass
+
+            def locator(self, sel, has_text=None):
+                if self.p == 0 and "Older" in sel:
+                    return _Btn(True, "Older", on_click=lambda: setattr(self, "p", 1))
+                return _Btn(False)
+
+            def evaluate(self, _script):
+                if self.p == 0:
+                    return [{"sender": "HRD", "subject": "Interview Invitation - Unrelated Co", "snippet": "schedule a call"}]
+                return [{"sender": "Talent Team", "subject": "Interview Invitation at Sociolla", "snippet": "We would like to schedule an interview"}]
+
+        active = [
+            TrackedJob(
+                id=1,
+                platform="linkedin",
+                external_id="123",
+                title="Odoo Developer",
+                company="Sociolla",
+                location="Jakarta",
+                url="https://www.linkedin.com/jobs/view/123/",
+                salary="",
+                work_mode="onsite",
+                score=8,
+                match_reason="",
+                status="applied",
+                easy_apply=True,
+                notes="",
+                discovered_at="2026-12-01T00:00:00+00:00",
+                updated_at="2026-12-01T00:00:00+00:00",
+            )
+        ]
+        gm_recs, gm_note = scrape_gmail_hr_updates(_GmailPage(), active)
+        self.assertEqual(len(gm_recs), 1)
+        self.assertEqual(gm_recs[0].mapped_status, "interview")
+        self.assertIn("2 email HR dipindai", gm_note)
+
 
 if __name__ == "__main__":
     unittest.main()

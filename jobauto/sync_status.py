@@ -540,6 +540,7 @@ def _advance_linkedin_page(page: Any, next_page_num: int, prev_sig: tuple[Any, .
         page,
         (
             "button.artdeco-pagination__button--next",
+            "li.artdeco-pagination__indicator--number.active + li button",
             "button[aria-label*='View next page' i]",
             "button[aria-label*='Next' i]",
             "a[aria-label*='Next' i]",
@@ -983,7 +984,11 @@ def _scrape_dealls(
 
     def _parse_body(body_text: str) -> int:
         added_n = 0
-        chunks = body_text.split("Lihat Kemajuan Lamaran")
+        chunks = re.split(
+            r"Lihat Kemajuan Lamaran|View Application Progress|See Application Progress",
+            body_text,
+            flags=re.I,
+        )
         for idx_ch, raw_chunk in enumerate(chunks[:-1]):
             next_timeline = chunks[idx_ch + 1][:260] if idx_ch + 1 < len(chunks) else ""
             app_iso = parse_applied_date_iso(next_timeline)
@@ -1066,13 +1071,9 @@ def _scrape_dealls(
             timeout_ms=4500 if clicked else 1800,
             poll_ms=350,
         )
-        if not changed and not clicked and added_n == 0:
+        if not changed:
             stagnant += 1
-            if stagnant >= 2:
-                break
-        elif not changed and not clicked:
-            stagnant += 1
-            if stagnant >= 2:
+            if stagnant >= 2 or (not clicked and added_n == 0 and rnd > 0):
                 break
         else:
             stagnant = 0
@@ -1183,7 +1184,7 @@ def _scrape_kalibrr(
                 timeout_ms=4500 if clicked else 1600,
                 poll_ms=350,
             )
-            if not changed and not clicked:
+            if not changed:
                 stagnant += 1
                 if stagnant >= 2:
                     break
@@ -1305,30 +1306,20 @@ def _scrape_indeed(
                 "button:has-text('Next')",
             ),
         )
+        def _in_sig() -> tuple[Any, ...]:
+            i2 = _read_indeed()
+            return (
+                len(i2),
+                str(i2[0].get("href") or "") if i2 else "",
+                str(i2[-1].get("href") or "") if i2 else "",
+            )
+
         if not clicked:
             # Check if scrolling loaded more items automatically
-            changed = _wait_for_dom_change(
-                page,
-                lambda: (
-                    len(_read_indeed()),
-                    str(_read_indeed()[0].get("href") or "") if _read_indeed() else "",
-                    str(_read_indeed()[-1].get("href") or "") if _read_indeed() else "",
-                ),
-                page_sig,
-                timeout_ms=1500,
-                poll_ms=400,
-            )
+            changed = _wait_for_dom_change(page, _in_sig, page_sig, timeout_ms=1500, poll_ms=400)
             if not changed:
                 break
         else:
-            def _in_sig() -> tuple[Any, ...]:
-                i2 = _read_indeed()
-                return (
-                    len(i2),
-                    str(i2[0].get("href") or "") if i2 else "",
-                    str(i2[-1].get("href") or "") if i2 else "",
-                )
-
             if not _wait_for_dom_change(page, _in_sig, page_sig, timeout_ms=7000, poll_ms=350):
                 break
 

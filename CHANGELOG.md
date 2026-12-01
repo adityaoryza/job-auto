@@ -4,6 +4,15 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.8.5] - 2026-12-01
+
+### Fixed
+- **Pagination & Loop Robustness Across All Portals**:
+  - **LinkedIn**: Added active-page next-sibling selector (`li.artdeco-pagination__indicator--number.active + li button`) for language-agnostic pagination.
+  - **Dealls & Kalibrr**: Fixed potential infinite loop when a pagination/load-more click produces no DOM change; added English card splitter support (`View Application Progress`) for Dealls.
+  - **Indeed**: Reduced DOM evaluation calls per poll tick from 3–5x to 1x for faster, cleaner pagination.
+  - Added full multi-portal pagination regression tests covering LinkedIn (250 jobs / 25 pages), JobStreet (100 jobs / 4 pages), Glints (150 jobs / 6 pages including collapsed `...` pagination), Dealls, Kalibrr (`ACTIVE` + `INACTIVE`), Indeed, and Gmail `Older` pagination.
+
 ## [1.8.4] - 2026-12-01
 
 ### Fixed
