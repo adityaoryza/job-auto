@@ -1430,7 +1430,7 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                 if website:
                     note_lines.append(f"Website: {website}")
                 note_lines.append(f"DM: {full_msg[:300]}")
-                job_id, _ = tracker.upsert_job(
+                _, job_id = tracker.upsert_job(
                     platform="linkedin",
                     external_id=ext_id,
                     title=final_title,
@@ -1445,8 +1445,19 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                     description=full_msg[:1500],
                 )
                 target_status = "interview" if category == "interview" else ("offer" if category == "offer" else "shortlisted")
-                tracker.set_status(job_id, target_status, notes=" | ".join(note_lines)[:500])
+                tracker.update_status(job_id, target_status, notes=" | ".join(note_lines)[:500])
                 tracker.update_job_details(job_id, hr_name=hr_label[:120])
+                # Mark this reachout as tracked in the persisted JSON list too
+                ro_list = state.load_reachouts()
+                ro_id = str(body.get("id") or "")
+                changed = False
+                for ro in ro_list:
+                    if (ro_id and ro.get("id") == ro_id) or (ro.get("sender") == sender and ro.get("url") == url):
+                        ro["tracked_job_id"] = job_id
+                        ro["tracked_status"] = target_status
+                        changed = True
+                if changed:
+                    state.save_reachouts(ro_list)
                 state.log("ok", f"Reach-out LinkedIn ({final_title} @ {final_company}) ditambahkan ke Job Tracker (#{job_id}, {target_status}).")
                 self._send_json({"ok": True, "job_id": job_id, "status": target_status, "title": final_title, "company": final_company})
                 return

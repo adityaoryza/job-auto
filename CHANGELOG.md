@@ -4,6 +4,11 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.8.2] - 2026-12-01
+
+### Fixed
+- **`+ Track` Button on LinkedIn HR Reach-Outs**: Fixed two bugs in `POST /api/reachouts/import` (`upsert_job()` tuple order `(is_new, job_id)` and calling `tracker.update_status()` instead of non-existent `set_status()`). Tracked reach-outs now immediately appear in the Job Tracker Kanban board (`Shortlisted` / `Interview`), toast confirmation, and turn into a clickable green **`✓ Tracked #ID`** button that opens the Job Detail Drawer.
+
 ## [1.8.1] - 2026-12-01
 
 ### Added

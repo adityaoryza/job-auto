@@ -350,6 +350,27 @@ class TestTrackerAndStudioApi(unittest.TestCase):
                     headers={"Content-Type": "application/json"},
                 )
                 self.assertTrue(json.loads(urllib.request.urlopen(req_unb).read().decode())["ok"])
+
+                # Test POST /api/reachouts/import end-to-end
+                req_ro = urllib.request.Request(
+                    f"http://127.0.0.1:{port}/api/reachouts/import",
+                    data=json.dumps({
+                        "sender": "Rachel Odelia",
+                        "company": "Sociolla",
+                        "role": "Odoo Developer",
+                        "location": "Puri, West Jakarta",
+                        "work_mode": "onsite",
+                        "category": "reachout",
+                        "url": "https://www.linkedin.com/messaging/thread/2-test/",
+                        "full_message": "Hi, looking for Odoo Developer at Sociolla.",
+                    }).encode(),
+                    headers={"Content-Type": "application/json"},
+                )
+                ro_res = json.loads(urllib.request.urlopen(req_ro).read().decode())
+                self.assertTrue(ro_res["ok"])
+                self.assertGreater(int(ro_res["job_id"]), 0)
+                self.assertEqual(ro_res["status"], "shortlisted")
+                self.assertEqual(ro_res["company"], "Sociolla")
             finally:
                 srv.shutdown()
                 srv.server_close()

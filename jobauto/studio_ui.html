@@ -146,7 +146,7 @@
             JA</div>
           <span class="text-sm font-semibold tracking-tight">Job-Auto</span>
         </div>
-        <button id="verBadge" onclick="manualCheckUpdate()" title="Click to check for updates" data-i18n-title="ver_tip" class="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-500 transition hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-700">v1.8.1</button>
+        <button id="verBadge" onclick="manualCheckUpdate()" title="Click to check for updates" data-i18n-title="ver_tip" class="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-500 transition hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-700">v1.8.2</button>
       </div>
       <div id="updateBanner"
         class="hidden flex-col gap-1.5 rounded-lg border border-blue-200 bg-blue-50 p-2.5 text-xs dark:border-blue-800 dark:bg-blue-950/60">
@@ -1724,6 +1724,7 @@
         ro_cat_rejected: 'Closed',
         ro_open_chat: 'Open Chat',
         ro_add_track: '+ Track',
+        ro_tracked: 'Tracked',
         ro_added: 'Added "{sender}" to Job Tracker ({status})',
         ro_hr_profile: 'HR Profile',
         ro_company: 'Company',
@@ -1953,6 +1954,7 @@
         ro_cat_rejected: 'Ditutup',
         ro_open_chat: 'Buka Chat',
         ro_add_track: '+ Lacak',
+        ro_tracked: 'Dilacak',
         ro_added: '"{sender}" ditambahkan ke Pelacak Lamaran ({status})',
         ro_hr_profile: 'Profil HR',
         ro_company: 'Perusahaan',
@@ -3822,7 +3824,9 @@
                 </div>
                 <div class="flex items-center gap-1.5">
                   <a href="${esc(m.url)}" target="_blank" class="rounded border border-zinc-300 bg-white px-2 py-0.5 text-[10.5px] font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">${esc(t('ro_open_chat'))}</a>
-                  <button onclick="importReachout(${idx})" class="rounded bg-blue-600 px-2 py-0.5 text-[10.5px] font-medium text-white hover:bg-blue-700">${esc(t('ro_add_track'))}</button>
+                  ${m.tracked_job_id
+                    ? `<button onclick="openJobDetail(${Number(m.tracked_job_id)})" class="rounded border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">✓ ${esc(t('ro_tracked'))} #${Number(m.tracked_job_id)}</button>`
+                    : `<button onclick="importReachout(${idx}, this)" class="rounded bg-blue-600 px-2 py-0.5 text-[10.5px] font-medium text-white hover:bg-blue-700">${esc(t('ro_add_track'))}</button>`}
                 </div>
               </div>
             </div>
@@ -3831,19 +3835,28 @@
       }).join('');
     }
 
-    async function importReachout(idx) {
+    async function importReachout(idx, btnEl) {
       const m = reachoutsCache[idx];
       if (!m) return;
-      const res = await api('/api/reachouts/import', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(m),
-      });
-      if (res.ok) {
-        toast(t('ro_added', { sender: res.company || m.sender, status: res.status }));
-        await refreshAll();
-      } else {
-        toast(res.error || 'Import failed', 'error');
+      if (btnEl) { btnEl.disabled = true; btnEl.textContent = '...'; }
+      try {
+        const res = await api('/api/reachouts/import', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(m),
+        });
+        if (res && res.ok) {
+          m.tracked_job_id = res.job_id;
+          m.tracked_status = res.status;
+          toast(t('ro_added', { sender: res.company || m.sender, status: res.status }));
+          await refreshAll();
+        } else {
+          toast((res && (res.error || res.message)) || 'Import failed', 'error');
+          if (btnEl) { btnEl.disabled = false; btnEl.textContent = t('ro_add_track'); }
+        }
+      } catch (err) {
+        toast('Import failed: ' + (err && err.message ? err.message : String(err)), 'error');
+        if (btnEl) { btnEl.disabled = false; btnEl.textContent = t('ro_add_track'); }
       }
     }
 
