@@ -4,6 +4,11 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.1] - 2026-12-01
+
+### Fixed
+- **Open All External Links Inside the Logged-In Job-Auto Chrome**: Added `POST /api/browser/open-url` and a global link interceptor so clicking `Open Job`, `Find HR`, `Reply HR Chat ↗`, `Follow-Up HR ↗`, `Open URL`, or any job link opens directly inside the same logged-in Job-Auto Chrome CDP window instead of the OS default browser (eliminating repeated logins).
+
 ## [2.2.0] - 2026-12-01
 
 ### Added

@@ -1185,6 +1185,17 @@ class TestTrackerAndStudioApi(unittest.TestCase):
                     body = json.loads(resp.read().decode("utf-8"))
                 self.assertTrue(body.get("ok"))
                 self.assertIsNone(st2.active_apply)
+
+                # /api/browser/open-url rejects non-http URLs cleanly
+                bad_req = urllib.request.Request(
+                    f"http://127.0.0.1:{port}/api/browser/open-url",
+                    data=json.dumps({"url": "javascript:alert(1)"}).encode("utf-8"),
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with self.assertRaises(urllib.error.HTTPError) as ctx_err:
+                    urllib.request.urlopen(bad_req, timeout=5)
+                self.assertEqual(ctx_err.exception.code, 400)
             finally:
                 srv.shutdown()
                 srv.server_close()
