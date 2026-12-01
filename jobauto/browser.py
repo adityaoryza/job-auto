@@ -269,6 +269,33 @@ def stop_headless_cdp(browser: str = "chrome") -> None:
     _stop_debug_profile(str(cfg["profile"]))
 
 
+def check_environment_requirements() -> dict[str, bool]:
+    """Check whether Chrome/Brave is installed and whether a Job-Auto debug profile has been initialized."""
+    chrome_ok = _find_browser_exe("chrome") is not None
+    brave_ok = _find_browser_exe("brave") is not None
+    profile_init = False
+    for bname in ("chrome", "brave"):
+        prof = str(BROWSER_DEFAULTS[bname]["profile"])
+        if IS_WINDOWS:
+            base = Path(os.environ.get("USERPROFILE") or str(Path.home()))
+            if (base / prof / "Default").is_dir():
+                profile_init = True
+                break
+        else:
+            win_dir = _get_windows_user_dir(prof)
+            if win_dir.startswith("C:\\"):
+                wsl_path = Path("/mnt/c/" + win_dir[3:].replace("\\", "/"))
+                if (wsl_path / "Default").is_dir():
+                    profile_init = True
+                    break
+    return {
+        "chrome_installed": chrome_ok,
+        "brave_installed": brave_ok,
+        "browser_installed": chrome_ok or brave_ok,
+        "browser_profile_initialized": profile_init,
+    }
+
+
 def launch_windows_brave(port: int = 9223, profile_name: str = "brave-job-auto") -> str:
     return launch_windows_browser("brave", port=port, profile_name=profile_name)
 

@@ -93,7 +93,45 @@ class LinkedInAdapter(BaseAdapter):
                 cards = loc
                 break
         if cards is None:
-            return []
+            # Resilient fallback: extract directly from job links if LinkedIn renamed list item classes
+            try:
+                raw_items = page.evaluate(
+                    """(limit) => {
+                        const out = [];
+                        const seen = new Set();
+                        for (const a of document.querySelectorAll("a[href*='/jobs/view/']")) {
+                            const href = a.getAttribute('href') || '';
+                            const m = href.match(/\\/jobs\\/view\\/(\\d+)/);
+                            if (!m || seen.has(m[1])) continue;
+                            seen.add(m[1]);
+                            const card = a.closest('li, [data-job-id], [data-occludable-job-id], article, div') || a.parentElement;
+                            const txt = ((card && card.innerText) || a.innerText || '').trim();
+                            const lines = txt.split(/\\n+/).map(s => s.trim()).filter(Boolean);
+                            const title = (a.innerText || lines[0] || '').trim().split('\\n')[0].trim();
+                            const company = lines.length > 1 ? lines[1] : '';
+                            const loc = lines.length > 2 ? lines[2] : '';
+                            if (title) out.push({ id: m[1], title, company, loc, txt: txt.slice(0, 300) });
+                            if (out.length >= limit) break;
+                        }
+                        return out;
+                    }""",
+                    max_results,
+                )
+                return [
+                    JobListing(
+                        platform=self.name,
+                        external_id=str(it["id"]),
+                        title=str(it["title"]),
+                        company=str(it.get("company") or "Unknown"),
+                        location=str(it.get("loc") or location),
+                        url=f"https://www.linkedin.com/jobs/view/{it['id']}/",
+                        easy_apply=("easy apply" in str(it.get("txt", "")).lower()) or easy_apply_only,
+                        snippet=str(it.get("txt") or ""),
+                    )
+                    for it in (raw_items or [])
+                ]
+            except Exception:
+                return []
 
         results: list[JobListing] = []
         total = min(cards.count(), max_results)

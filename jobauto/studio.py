@@ -25,6 +25,7 @@ from .ai_helper import analyze_skill_gap, generate_application_text
 from .backup import export_workspace_zip, import_workspace_zip
 from .browser import (
     DEFAULT_CDP_URL,
+    check_environment_requirements,
     detect_active_browser,
     ensure_task_cdp,
     is_cdp_alive,
@@ -350,6 +351,13 @@ class StudioState:
             }
             for j in tracker.list_upcoming_interviews(limit=6)
         ]
+        env_req = check_environment_requirements()
+        cv_uploaded = bool(any(r.get("exists") for r in resumes_status))
+        profile_ready = bool(
+            profile_summary.get("full_name")
+            and profile_summary.get("email")
+            and profile_summary.get("keywords")
+        )
         with self.lock:
             return {
                 "version": APP_VERSION,
@@ -365,6 +373,16 @@ class StudioState:
                 "available_profiles": self.list_profiles(),
                 "profile": profile_summary,
                 "resumes": resumes_status,
+                "requirements": {
+                    "chrome_installed": env_req["chrome_installed"],
+                    "brave_installed": env_req["brave_installed"],
+                    "browser_installed": env_req["browser_installed"],
+                    "browser_profile_initialized": env_req["browser_profile_initialized"],
+                    "cdp_alive": cdp_alive,
+                    "cv_uploaded": cv_uploaded,
+                    "profile_ready": profile_ready,
+                    "has_data": bool(stats.get("total", 0) > 0),
+                },
                 "stats": stats,
                 "upcoming_interviews": upcoming,
                 "platforms": sorted(ADAPTERS),

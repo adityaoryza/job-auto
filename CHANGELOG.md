@@ -4,6 +4,16 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.7.0] - 2026-12-01
+
+### Added
+- **100% Pure English (`EN`) & Pure Bahasa Indonesia (`ID`) UI Language Switcher**: Eliminated all mixed Indonesian/English copy across Studio UI and added a 1-click **`EN` / `ID`** toggle in the sidebar footer (persisted in `localStorage`) covering all navigation tabs, forms, modals, filters, Kanban columns, tooltips, and checklists.
+- **First-Time Setup & Requirements Checklist Banner**: Automatically appears for fresh installations and verifies all 4 real prerequisites live: (1) Chrome/Brave installed & CDP readiness, (2) CV PDF uploaded & Candidate Profile complete, (3) One-Time Sign In to all Job Portals & Gmail inside Job-Auto Chrome (`Open Login Tabs` + `I've Signed In`), and (4) First Job Search or Portal Sync. Auto-hides once complete and can be reopened anytime from `01 · Browser & Profile`.
+
+### Fixed
+- **Duplicate Setup Cards Removed**: Cleaned up duplicated configuration cards in `01 · Browser & Profile` so every DOM ID is unique.
+- **Resilient LinkedIn Search Extraction**: Added a DOM link-based fallback extractor in `LinkedInAdapter` so LinkedIn searches still capture job cards even if LinkedIn renames `<li>` container classes.
+
 ## [1.6.2] - 2026-12-01
 
 ### Added
