@@ -1,0 +1,162 @@
+"""Automatic version check and 1-click self-updater (Windows EXE & Git installs)."""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+import urllib.request
+import zipfile
+from pathlib import Path
+from typing import Any
+
+from . import APP_VERSION, GITHUB_REPO
+from .config import IS_FROZEN, ROOT_DIR
+
+_CACHE: dict[str, Any] = {"ts": 0.0, "data": None}
+CACHE_TTL_SEC = 900  # 15 minutes
+
+
+def _parse_ver(v: str) -> tuple[int, ...]:
+    clean = v.strip().lstrip("vV").split("-")[0]
+    parts: list[int] = []
+    for p in clean.split("."):
+        try:
+            parts.append(int(p))
+        except ValueError:
+            parts.append(0)
+    return tuple(parts)
+
+
+def check_for_update(*, force: bool = False) -> dict[str, Any]:
+    """Query GitHub Releases for a newer version (cached for 15m)."""
+    now = time.time()
+    if not force and _CACHE["data"] is not None and (now - float(_CACHE["ts"])) < CACHE_TTL_SEC:
+        return dict(_CACHE["data"])
+
+    api_url = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
+    req = urllib.request.Request(
+        api_url,
+        headers={"Accept": "application/vnd.github+json", "User-Agent": f"JobAutoStudio/{APP_VERSION}"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        latest_tag = str(payload.get("tag_name") or "").strip()
+        latest_ver = latest_tag.lstrip("vV")
+        has_update = bool(latest_ver) and _parse_ver(latest_ver) > _parse_ver(APP_VERSION)
+
+        win_asset_url = ""
+        for asset in payload.get("assets") or []:
+            name = str(asset.get("name") or "")
+            if name.lower().endswith(".zip") and "windows" in name.lower():
+                win_asset_url = str(asset.get("browser_download_url") or "")
+                break
+
+        result = {
+            "ok": True,
+            "current_version": APP_VERSION,
+            "latest_version": latest_ver or APP_VERSION,
+            "has_update": has_update,
+            "release_url": str(payload.get("html_url") or f"https://github.com/{GITHUB_REPO}/releases"),
+            "download_url": win_asset_url,
+            "mode": "exe" if IS_FROZEN else ("git" if (ROOT_DIR / ".git").is_dir() else "source"),
+        }
+    except Exception as exc:
+        result = {
+            "ok": False,
+            "current_version": APP_VERSION,
+            "latest_version": APP_VERSION,
+            "has_update": False,
+            "error": str(exc),
+            "mode": "exe" if IS_FROZEN else ("git" if (ROOT_DIR / ".git").is_dir() else "source"),
+        }
+
+    _CACHE["ts"] = now
+    _CACHE["data"] = result
+    return dict(result)
+
+
+def install_update() -> tuple[bool, str]:
+    """Perform 1-click update:
+
+    - On packaged Windows .exe: downloads latest ZIP via Python (no browser Mark-of-the-Web!),
+      stages it, spawns a hidden updater batch script that replaces program files while keeping
+      profile.json / resumes/ / data/ intact, and restarts JobAutoStudio.exe automatically.
+    - On git clone: runs `git pull --ff-only origin main`.
+    """
+    info = check_for_update(force=True)
+
+    # 1. Git repository mode (WSL / developer setup)
+    if not IS_FROZEN and (ROOT_DIR / ".git").is_dir():
+        try:
+            out = subprocess.check_output(
+                ["git", "pull", "--ff-only", "origin", "main"],
+                cwd=str(ROOT_DIR),
+                stderr=subprocess.STDOUT,
+                text=True,
+                timeout=30,
+            ).strip()
+            _CACHE["data"] = None
+            return True, f"Git updated: {out.splitlines()[-1] if out else 'OK'}. Restart Studio to reload backend."
+        except Exception as exc:
+            return False, f"Git pull failed: {exc}"
+
+    # 2. Packaged Windows .exe mode
+    if IS_FROZEN and sys.platform == "win32":
+        dl_url = str(info.get("download_url") or "")
+        if not dl_url:
+            return False, "Asset ZIP Windows belum tersedia atau repo masih Private."
+
+        staging = ROOT_DIR / "_update_staging"
+        zip_path = staging / "update.zip"
+        extract_dir = staging / "extracted"
+        try:
+            if staging.exists():
+                shutil.rmtree(staging, ignore_errors=True)
+            extract_dir.mkdir(parents=True, exist_ok=True)
+
+            req = urllib.request.Request(dl_url, headers={"User-Agent": f"JobAutoStudio/{APP_VERSION}"})
+            with urllib.request.urlopen(req, timeout=120) as resp, zip_path.open("wb") as out_f:
+                shutil.copyfileobj(resp, out_f)
+
+            with zipfile.ZipFile(zip_path, "r") as zf:
+                zf.extractall(extract_dir)
+
+            # Locate extracted JobAutoStudio folder containing JobAutoStudio.exe
+            src_dir = extract_dir / "JobAutoStudio"
+            if not (src_dir / "JobAutoStudio.exe").is_file():
+                found = list(extract_dir.rglob("JobAutoStudio.exe"))
+                if not found:
+                    return False, "File JobAutoStudio.exe tidak ditemukan di dalam paket update."
+                src_dir = found[0].parent
+
+            # Write hidden helper script to swap binaries after current process exits and relaunch
+            bat_path = ROOT_DIR / "_apply_update.bat"
+            exe_target = ROOT_DIR / "JobAutoStudio.exe"
+            pid = os.getpid()
+            bat_content = (
+                "@echo off\r\n"
+                f"timeout /t 2 /nobreak >nul\r\n"
+                f"taskkill /PID {pid} /F >nul 2>&1\r\n"
+                f"timeout /t 1 /nobreak >nul\r\n"
+                f'xcopy "{src_dir}\\*" "{ROOT_DIR}\\" /E /Y /Q >nul\r\n'
+                f'rmdir /S /Q "{staging}" >nul 2>&1\r\n'
+                f'start "" "{exe_target}"\r\n'
+                f'del "%~f0"\r\n'
+            )
+            bat_path.write_text(bat_content, encoding="utf-8")
+
+            subprocess.Popen(
+                ["cmd.exe", "/c", str(bat_path)],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                creationflags=0x08000000 | 0x00000008,  # CREATE_NO_WINDOW | DETACHED_PROCESS
+            )
+            return True, "RESTARTING"
+        except Exception as exc:
+            return False, f"Gagal mengunduh/memasang update: {exc}"
+
+    return False, f"Silakan unduh rilis terbaru di {info.get('release_url', '')}"

@@ -18,6 +18,7 @@ from jobauto.platforms.ats import _parse_ats_url, _unwrap_ddg_href
 from jobauto.scoring import evaluate_job, extract_salary, extract_work_mode
 from jobauto.studio import StudioState, make_handler
 from jobauto.tracker import JobTracker, role_company_fingerprint
+from jobauto.updater import _parse_ver
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 EXAMPLE_CONFIG = REPO_ROOT / "profile.example.json"
@@ -45,13 +46,13 @@ class TestConfigAndScoring(unittest.TestCase):
         self.assertEqual(tech_prof["screening_answers"]["gpa"], "3.90")
 
         cs_cv = """
-        Widha Sample
-        widha@example.com | +628112233445 | linkedin.com/in/widha | Yogyakarta, Indonesia
+        Sarah Example
+        sarah@example.com | +628112233445 | linkedin.com/in/sarahexample | Yogyakarta, Indonesia
         Graduate in English Education with experience as Customer Service Agent at Concentrix,
         English to Indonesian translation, teaching assistant, and content creation for social media.
         """
-        cs_prof = build_profile_from_cv_text(cs_cv, resume_path="resumes/widha.pdf")
-        self.assertEqual(cs_prof["candidate"]["full_name"], "Widha Sample")
+        cs_prof = build_profile_from_cv_text(cs_cv, resume_path="resumes/sarah.pdf")
+        self.assertEqual(cs_prof["candidate"]["full_name"], "Sarah Example")
         kws = cs_prof["search"]["keywords"]
         self.assertTrue(any(k in kws for k in ("Customer Service", "English Translator", "English Teacher")))
         # Non-tech profile automatically excludes developer/programmer noise
@@ -87,6 +88,7 @@ class TestConfigAndScoring(unittest.TestCase):
         self.assertEqual(extract_work_mode("Jakarta", "Work from home / Remote"), "remote")
         self.assertEqual(extract_work_mode("Jakarta (Hybrid)", ""), "hybrid")
         self.assertEqual(extract_work_mode("Yogyakarta", "Onsite WFO"), "onsite")
+        self.assertGreater(_parse_ver("v1.2.1"), _parse_ver("1.2.0"))
 
 
 class TestPlatformUrls(unittest.TestCase):

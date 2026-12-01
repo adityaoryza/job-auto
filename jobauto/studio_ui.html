@@ -75,7 +75,13 @@
           <div class="grid h-6 w-6 place-items-center rounded-md bg-zinc-950 text-[11px] font-bold tracking-tight text-white dark:bg-white dark:text-zinc-950">JA</div>
           <span class="text-sm font-semibold tracking-tight">Job-Auto</span>
         </div>
-        <span class="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">studio</span>
+        <button id="verBadge" onclick="manualCheckUpdate()" title="Click to check for updates" class="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-500 transition hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-700">v1.2.0</button>
+      </div>
+      <div id="updateBanner" class="hidden flex-col gap-1.5 rounded-lg border border-blue-200 bg-blue-50 p-2.5 text-xs dark:border-blue-800 dark:bg-blue-950/60">
+        <div class="flex items-center justify-between font-semibold text-blue-800 dark:text-blue-200">
+          <span id="updateBannerTitle">New update available</span>
+        </div>
+        <button id="btnInstallUpdate" onclick="installAppUpdate()" class="h-7 w-full rounded-md bg-blue-600 px-2.5 text-xs font-medium text-white hover:bg-blue-700">Update &amp; Restart</button>
       </div>
 
       <!-- Workflow Nav -->
@@ -156,7 +162,7 @@
               <div id="railUserName" class="truncate text-[12.5px] font-semibold leading-tight">Loading...</div>
               <div id="railUserEmail" class="truncate text-[11px] leading-tight text-zinc-500">—</div>
             </div>
-            <svg id="railSwitchIcon" class="ico ico-sm hidden text-zinc-400" viewBox="0 0 24 24"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg>
+            <svg id="railSwitchIcon" class="ico ico-sm text-zinc-400" viewBox="0 0 24 24"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg>
           </button>
         </div>
 
@@ -592,6 +598,35 @@
     </div>
   </div>
 
+  <!-- NEW PROFILE MODAL -->
+  <div id="newProfileModal" onclick="if(event.target===this) closeNewProfileModal()" class="fixed inset-0 z-50 hidden place-items-center bg-zinc-950/50 p-4 backdrop-blur-[2px]">
+    <div class="w-full max-w-md overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xl dark:border-zinc-800 dark:bg-zinc-900">
+      <div class="flex items-center justify-between border-b border-zinc-200 px-5 py-3.5 dark:border-zinc-800">
+        <div>
+          <h2 class="text-sm font-semibold">Add New Profile</h2>
+          <p class="text-xs text-zinc-500">Buat profil terpisah (database sendiri) &amp; auto-setup dari PDF CV.</p>
+        </div>
+        <button onclick="closeNewProfileModal()" class="inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800">
+          <svg class="ico" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="flex flex-col gap-3.5 p-5">
+        <div class="flex flex-col gap-1">
+          <label for="npNameInput" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Profile / Candidate Name</label>
+          <input id="npNameInput" type="text" placeholder="e.g. Second Profile / Remote Global" class="h-9 rounded-md border border-zinc-300 bg-white px-3 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+        </div>
+        <div class="flex flex-col gap-1">
+          <label for="npCvInput" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">CV PDF (optional — auto-fills profile &amp; keywords)</label>
+          <input id="npCvInput" type="file" accept=".pdf,.doc,.docx" class="text-xs text-zinc-600 file:mr-3 file:rounded-md file:border-0 file:bg-zinc-100 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-zinc-800 hover:file:bg-zinc-200 dark:text-zinc-300 dark:file:bg-zinc-800 dark:file:text-zinc-200" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 border-t border-zinc-200 px-5 py-3 dark:border-zinc-800">
+        <button onclick="closeNewProfileModal()" class="h-8 rounded-md border border-zinc-300 bg-white px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">Cancel</button>
+        <button id="btnCreateProfile" onclick="createNewProfile()" class="h-8 rounded-md bg-blue-600 px-3.5 text-xs font-medium text-white hover:bg-blue-700">Create &amp; Switch</button>
+      </div>
+    </div>
+  </div>
+
   <!-- DAILY GOAL MODAL -->
   <div id="goalModal" onclick="if(event.target===this) closeGoalModal()" class="fixed inset-0 z-50 hidden place-items-center bg-zinc-950/50 p-4 backdrop-blur-[2px]">
     <div class="w-full max-w-sm overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xl dark:border-zinc-800 dark:bg-zinc-900">
@@ -769,24 +804,30 @@
       document.getElementById('railUserName').textContent = fullName;
       document.getElementById('railUserEmail').textContent = p.email || 'Edit profile.json';
 
-      // Account switcher popover
-      const avail = st.available_profiles || [];
-      const hasMulti = avail.length > 1;
-      document.getElementById('railSwitchIcon').classList.toggle('hidden', !hasMulti);
-      const menu = document.getElementById('accountMenu');
-      if (hasMulti) {
-        menu.innerHTML = avail.map(pr => {
-          const isAct = pr.id === st.active_profile_id;
-          const ini = (pr.label || pr.id).split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
-          return `<button onclick="switchProfile(${esc(JSON.stringify(pr.id))})" class="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-xs ${isAct ? 'bg-zinc-100 font-semibold dark:bg-zinc-800' : 'hover:bg-zinc-100 dark:hover:bg-zinc-800'}">
-            <span class="flex min-w-0 items-center gap-2">
-              <span class="grid h-5 w-5 shrink-0 place-items-center rounded bg-zinc-200 text-[10px] font-bold dark:bg-zinc-700">${esc(ini)}</span>
-              <span class="truncate">${esc(pr.label)}</span>
-            </span>
-            ${isAct ? '<svg class="ico ico-sm text-blue-600" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>' : ''}
-          </button>`;
-        }).join('');
+      if (st.version) {
+        document.getElementById('verBadge').textContent = 'v' + st.version;
       }
+
+      // Account switcher popover (always clickable + '+ Add New Profile' button)
+      const avail = st.available_profiles || [];
+      const menu = document.getElementById('accountMenu');
+      menu.innerHTML = avail.map(pr => {
+        const isAct = pr.id === st.active_profile_id;
+        const ini = (pr.label || pr.id).split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
+        return `<button onclick="switchProfile(${esc(JSON.stringify(pr.id))})" class="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-xs ${isAct ? 'bg-zinc-100 font-semibold dark:bg-zinc-800' : 'hover:bg-zinc-100 dark:hover:bg-zinc-800'}">
+          <span class="flex min-w-0 items-center gap-2">
+            <span class="grid h-5 w-5 shrink-0 place-items-center rounded bg-zinc-200 text-[10px] font-bold dark:bg-zinc-700">${esc(ini)}</span>
+            <span class="truncate">${esc(pr.label)}</span>
+          </span>
+          ${isAct ? '<svg class="ico ico-sm text-blue-600" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>' : ''}
+        </button>`;
+      }).join('') + `
+        <div class="my-0.5 border-t border-zinc-200 dark:border-zinc-800"></div>
+        <button onclick="openNewProfileModal()" class="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs font-medium text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-950/50">
+          <svg class="ico ico-sm" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          <span>Add New Profile</span>
+        </button>
+      `;
 
       // Daily Goal
       const appliedToday = s.applied_today || 0;
@@ -1482,6 +1523,87 @@
       await refreshAll();
     }
 
+    function openNewProfileModal() {
+      closeAccountMenu();
+      document.getElementById('npNameInput').value = '';
+      document.getElementById('npCvInput').value = '';
+      const m = document.getElementById('newProfileModal');
+      m.classList.remove('hidden'); m.classList.add('grid');
+      setTimeout(() => document.getElementById('npNameInput').focus(), 30);
+    }
+    function closeNewProfileModal() {
+      const m = document.getElementById('newProfileModal');
+      m.classList.add('hidden'); m.classList.remove('grid');
+    }
+    async function createNewProfile() {
+      const label = document.getElementById('npNameInput').value.trim();
+      const fileInp = document.getElementById('npCvInput');
+      const file = fileInp.files && fileInp.files[0];
+      if (!label && !file) { toast('Enter a profile name or select a CV PDF', 'error'); return; }
+
+      const btn = document.getElementById('btnCreateProfile');
+      btn.disabled = true;
+      let b64 = '', fname = '';
+      if (file) {
+        fname = file.name;
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        let bin = '';
+        for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+        b64 = btoa(bin);
+      }
+      const res = await api('/api/profile/create', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ label, cv_filename: fname, cv_base64: b64 }),
+      });
+      btn.disabled = false;
+      if (!res.ok) { toast(res.error || res.message || 'Failed to create profile', 'error'); return; }
+      closeNewProfileModal();
+      quickFormLoaded = false;
+      currentPreset = 'all';
+      clearSelection();
+      toast(`Created & switched to ${res.message}`);
+      setView('setup');
+      await refreshAll();
+    }
+
+    async function checkUpdateQuiet(force = false) {
+      try {
+        const u = await api('/api/update/check' + (force ? '?force=1' : ''));
+        const banner = document.getElementById('updateBanner');
+        if (u.has_update) {
+          banner.classList.remove('hidden');
+          banner.classList.add('flex');
+          document.getElementById('updateBannerTitle').textContent = `Update v${u.latest_version} available`;
+        } else {
+          banner.classList.add('hidden');
+          banner.classList.remove('flex');
+          if (force) toast(u.ok ? `Up to date (v${u.current_version})` : 'Could not check updates (repo may be private)');
+        }
+      } catch {}
+    }
+
+    function manualCheckUpdate() { checkUpdateQuiet(true); }
+
+    async function installAppUpdate() {
+      const btn = document.getElementById('btnInstallUpdate');
+      btn.disabled = true;
+      btn.textContent = 'Downloading update...';
+      const res = await api('/api/update/install', { method: 'POST', headers: {'Content-Type':'application/json'}, body: '{}' });
+      if (res.ok && res.message === 'RESTARTING') {
+        toast('Installing update & restarting app...');
+      } else if (res.ok) {
+        toast(res.message);
+        btn.disabled = false;
+        btn.textContent = 'Update & Restart';
+        checkUpdateQuiet(true);
+      } else {
+        toast(res.message || 'Update failed', 'error');
+        btn.disabled = false;
+        btn.textContent = 'Update & Restart';
+      }
+    }
+
     function changeDailyGoal() {
       const inp = document.getElementById('goalInput');
       inp.value = String(dailyGoal);
@@ -1570,7 +1692,7 @@
     }
 
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') { closeProfileModal(); closeResetModal(); closeGoalModal(); closeSidebar(); closeAccountMenu(); return; }
+      if (e.key === 'Escape') { closeProfileModal(); closeResetModal(); closeGoalModal(); closeNewProfileModal(); closeSidebar(); closeAccountMenu(); return; }
       const tag = (e.target && e.target.tagName || '').toLowerCase();
       if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
       if (currentView !== 'queue' || !renderedJobs.length) return;
@@ -1593,6 +1715,7 @@
 
     setView('queue');
     refreshAll();
+    checkUpdateQuiet(false);
     setInterval(loadStatus, 2500);
   </script>
 </body>

@@ -19,14 +19,16 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
+from . import APP_VERSION
 from .browser import DEFAULT_CDP_URL, detect_active_browser, is_cdp_alive, launch_windows_browser, open_context, resolve_cdp_url
-from .config import BUNDLE_DIR, DATA_DIR, DEFAULT_DB_PATH, DEFAULT_PROFILE_PATH, EVIDENCE_DIR, ROOT_DIR, ensure_default_profile, load_config
+from .config import BUNDLE_DIR, DATA_DIR, DEFAULT_DB_PATH, DEFAULT_PROFILE_PATH, EXAMPLE_PROFILE_PATH, EVIDENCE_DIR, ROOT_DIR, ensure_default_profile, load_config
 from .cv_parser import build_profile_from_cv_text, extract_pdf_text
 from .platforms import ADAPTERS, get_adapter
 from .platforms.base import prefill_common_fields, scan_jd_highlights
 from .scoring import evaluate_job, extract_salary, extract_work_mode
 from .session import auth_path
 from .tracker import VALID_STATUSES, JobTracker
+from .updater import check_for_update, install_update
 
 UI_HTML_PATH = BUNDLE_DIR / "jobauto" / "studio_ui.html"
 if not UI_HTML_PATH.is_file():
@@ -148,6 +150,58 @@ class StudioState:
         self.log("ok", f"Pindah ke profil: {target['label']} ({profile_id})")
         return True, target["label"]
 
+    def create_profile(
+        self,
+        label: str,
+        *,
+        cv_filename: str = "",
+        cv_base64: str = "",
+    ) -> tuple[bool, str, str]:
+        with self.lock:
+            if self.busy:
+                return False, f"Sedang berjalan: {self.current_task}", ""
+        slug = re.sub(r"[^a-z0-9]+", "-", label.lower()).strip("-") or f"profile-{int(time.time())}"
+        if slug == "default":
+            slug = "profile-custom"
+        profiles_dir = ROOT_DIR / "profiles"
+        profiles_dir.mkdir(parents=True, exist_ok=True)
+        target_cfg = profiles_dir / f"{slug}.json"
+        if target_cfg.exists():
+            return False, f"Profil '{slug}' sudah ada.", ""
+
+        base_cfg: dict[str, Any] = {}
+        if EXAMPLE_PROFILE_PATH.is_file():
+            base_cfg = json.loads(EXAMPLE_PROFILE_PATH.read_text(encoding="utf-8"))
+        cand = base_cfg.setdefault("candidate", {})
+        cand["full_name"] = label.strip()
+        if label.strip():
+            parts = label.strip().split()
+            cand["first_name"] = parts[0]
+            cand["last_name"] = " ".join(parts[1:])
+
+        if cv_base64.strip():
+            safe_cv = re.sub(r"[^a-zA-Z0-9._-]+", "-", Path(cv_filename or f"{slug}.pdf").name).strip("-") or f"{slug}.pdf"
+            resumes_dir = ROOT_DIR / "resumes"
+            resumes_dir.mkdir(parents=True, exist_ok=True)
+            dest = resumes_dir / f"{slug}-{safe_cv}"
+            dest.write_bytes(base64.b64decode(cv_base64))
+            cand["resume_path"] = str(dest)
+            if dest.suffix.lower() == ".pdf":
+                txt = extract_pdf_text(dest)
+                if txt.strip():
+                    base_cfg = build_profile_from_cv_text(txt, resume_path=str(dest), existing_profile=base_cfg)
+                    if label.strip() and not base_cfg["candidate"].get("full_name"):
+                        base_cfg["candidate"]["full_name"] = label.strip()
+
+        target_cfg.write_text(json.dumps(base_cfg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        with self.lock:
+            self.config_path = target_cfg
+            self.db_path = DATA_DIR / f"{slug}.db"
+            self.active_apply = None
+        final_name = base_cfg.get("candidate", {}).get("full_name") or label
+        self.log("ok", f"Profil baru '{final_name}' ({slug}) dibuat & diaktifkan.")
+        return True, str(final_name), slug
+
     def snapshot_status(self) -> dict[str, Any]:
         tracker = self.tracker()
         stats = tracker.stats()
@@ -212,6 +266,7 @@ class StudioState:
             target_cdp = detected_url or self.cdp_url or DEFAULT_CDP_URL
         with self.lock:
             return {
+                "version": APP_VERSION,
                 "busy": self.busy,
                 "current_task": self.current_task,
                 "progress": self.progress,
@@ -603,6 +658,11 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                 self._send_json(state.tracker().analytics())
                 return
 
+            if path == "/api/update/check":
+                force = (qs.get("force", ["0"])[0] or "0") == "1"
+                self._send_json(check_for_update(force=force))
+                return
+
             if path == "/api/profile":
                 if not state.config_path.is_file():
                     self._send_json({"error": "profile.json not found"}, HTTPStatus.NOT_FOUND)
@@ -817,6 +877,22 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                     self._send_json({"ok": True})
                 except Exception as exc:
                     self._send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
+                return
+
+            if path == "/api/update/install":
+                ok, msg = install_update()
+                self._send_json({"ok": ok, "message": msg}, HTTPStatus.OK if ok else HTTPStatus.BAD_REQUEST)
+                return
+
+            if path == "/api/profile/create":
+                label = str(body.get("label") or "").strip()
+                cv_name = str(body.get("cv_filename") or "").strip()
+                cv_b64 = str(body.get("cv_base64") or "").strip()
+                if not label and not cv_b64:
+                    self._send_json({"ok": False, "error": "Isi nama profil atau pilih file CV PDF."}, HTTPStatus.BAD_REQUEST)
+                    return
+                ok, msg, pid = state.create_profile(label or Path(cv_name).stem, cv_filename=cv_name, cv_base64=cv_b64)
+                self._send_json({"ok": ok, "message": msg, "profile_id": pid}, HTTPStatus.OK if ok else HTTPStatus.BAD_REQUEST)
                 return
 
             if path == "/api/profile/switch":
