@@ -1264,6 +1264,7 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                 html = UI_HTML_PATH.read_text(encoding="utf-8").replace("__APP_VERSION__", APP_VERSION).encode("utf-8")
                 self.send_response(HTTPStatus.OK)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Cache-Control", "no-cache")
                 self.send_header("Content-Length", str(len(html)))
                 self.end_headers()
                 self.wfile.write(html)
@@ -1273,7 +1274,7 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                 css = UI_CSS_PATH.read_bytes() if UI_CSS_PATH.is_file() else b""
                 self.send_response(HTTPStatus.OK)
                 self.send_header("Content-Type", "text/css; charset=utf-8")
-                self.send_header("Cache-Control", "public, max-age=3600")
+                self.send_header("Cache-Control", "no-cache")
                 self.send_header("Content-Length", str(len(css)))
                 self.end_headers()
                 self.wfile.write(css)

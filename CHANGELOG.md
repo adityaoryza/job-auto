@@ -4,6 +4,14 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.9.2] - 2026-12-01
+
+### Changed
+- **Distilled UI & Progressive Disclosure Across Setup, Search, and Queue**:
+  - **Setup & Profile**: Distilled 7 sprawling cards (~30 simultaneous inputs) into a compact Browser + CV top row, 6 core Candidate Profile fields upfront (`Full Name`, `Email`, `Phone`, `Target Roles`, `Locations`, `Expected Salary`), and clean collapsible accordions for secondary pre-fill fields, `Filters & Blacklist`, and `Optional Integrations & Backup` (eliminating duplicate `Blocked Companies` inputs).
+  - **Search & Queue**: Consolidated Search into one primary action bar with collapsible advanced scan options; streamlined Queue into a single filter row with contextual row actions (hiding `Prepare` and noisy icon clutter on already-processed/rejected jobs); collapsed `Activity Log` by default while keeping the live 1-line status preview.
+- **Dark Mode Contrast & CSS Cache-Busting Fix**: Added `?v=__APP_VERSION__` + `Cache-Control: no-cache` on `/studio.css` so app updates never load stale cached stylesheets (fixing white stage pills in Dark Mode), unified all primary action buttons to crisp monochrome, and enforced dark surface/border styles across all inputs, selects, and badges.
+
 ## [1.9.1] - 2026-12-01
 
 ### Changed
