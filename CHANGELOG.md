@@ -4,6 +4,11 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.3] - 2026-12-01
+
+### Fixed
+- **Seamless `Update & Restart` (Zero `ERR_CONNECTION_REFUSED`)**: Fixed Chrome/Edge `--user-data-dir` singleton handoff race where restarting `JobAutoStudio.exe` while the old window was still open caused the new server to exit prematurely; the old window now closes cleanly and the new server stays alive via UI heartbeat.
+
 ## [1.4.2] - 2026-12-01
 
 ### Added

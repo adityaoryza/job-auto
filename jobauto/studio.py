@@ -59,6 +59,7 @@ class StudioState:
         self.last_alert: dict[str, Any] | None = None
         self.last_sync_summary: dict[str, Any] | None = None
         self.auto_sync_after_watch: bool = True
+        self.last_client_ping: float = 0.0
         self._cv_text_cache: dict[tuple[str, float], str] = {}
 
     def get_cv_text(self, cfg: Any, job_title: str = "") -> str:
@@ -928,6 +929,7 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
             qs = parse_qs(parsed.query)
 
             if path == "/" or path == "/index.html":
+                state.last_client_ping = time.time()
                 html = UI_HTML_PATH.read_bytes()
                 self.send_response(HTTPStatus.OK)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -937,6 +939,7 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                 return
 
             if path == "/api/status":
+                state.last_client_ping = time.time()
                 self._send_json(state.snapshot_status())
                 return
 
@@ -1707,6 +1710,7 @@ def run_desktop_app(
                 pass
             shell_dir = f"C:\\Users\\{win_user}\\AppData\\Local\\JobAutoStudioWindow"
 
+        t0 = time.monotonic()
         proc = subprocess.Popen(
             [
                 str(shell_exe),
@@ -1721,6 +1725,19 @@ def run_desktop_app(
         )
         try:
             proc.wait()
+            # Chrome/Edge singleton handoff: if another app window was already open on the same
+            # --user-data-dir (e.g. during Update & Restart), the launcher process exits in <4s
+            # while the new window is still loading. Keep the server alive until the UI stops pinging.
+            if (time.monotonic() - t0) < 4.0:
+                deadline = time.time() + 25.0
+                while True:
+                    time.sleep(1.5)
+                    now = time.time()
+                    if state.last_client_ping > 0:
+                        if (now - state.last_client_ping) > 12.0:
+                            break
+                    elif now > deadline:
+                        break
         except KeyboardInterrupt:
             pass
         finally:
