@@ -26,11 +26,12 @@ from .backup import export_workspace_zip, import_workspace_zip
 from .browser import DEFAULT_CDP_URL, detect_active_browser, is_cdp_alive, launch_windows_browser, open_context, resolve_cdp_url
 from .config import BUNDLE_DIR, DATA_DIR, DEFAULT_DB_PATH, DEFAULT_PROFILE_PATH, EXAMPLE_PROFILE_PATH, EVIDENCE_DIR, ROOT_DIR, ensure_default_profile, load_config
 from .cv_parser import build_profile_from_cv_text, extract_pdf_text
-from .notifications import notify_new_jobs_telegram, send_telegram_message
+from .notifications import notify_new_jobs_telegram, notify_status_updates_telegram, send_telegram_message
 from .platforms import ADAPTERS, get_adapter
 from .platforms.base import prefill_common_fields, scan_jd_highlights
 from .scoring import evaluate_job, evaluate_salary_target, extract_salary, extract_work_mode
 from .session import auth_path
+from .sync_status import SYNCABLE_PORTALS, scrape_gmail_hr_updates, scrape_portal_applications
 from .tracker import VALID_STATUSES, JobTracker
 from .updater import check_for_update, install_update
 
@@ -56,6 +57,8 @@ class StudioState:
         self.next_watch_ts: float = 0.0
         self.alert_seq: int = 0
         self.last_alert: dict[str, Any] | None = None
+        self.last_sync_summary: dict[str, Any] | None = None
+        self.auto_sync_after_watch: bool = True
         self._cv_text_cache: dict[tuple[str, float], str] = {}
 
     def get_cv_text(self, cfg: Any, job_title: str = "") -> str:
@@ -101,6 +104,7 @@ class StudioState:
                         plats,
                         posted_within_minutes=max(60, mins * 2),
                         early_applicant_only=True,
+                        then_sync=self.auto_sync_after_watch,
                     )
 
         threading.Thread(target=_loop, daemon=True).start()
@@ -325,6 +329,8 @@ class StudioState:
                 "stats": stats,
                 "upcoming_interviews": upcoming,
                 "platforms": sorted(ADAPTERS),
+                "syncable_portals": list(SYNCABLE_PORTALS),
+                "last_sync_summary": self.last_sync_summary,
                 "auto_watch_minutes": self.auto_watch_minutes,
                 "next_watch_in_sec": max(0, int(self.next_watch_ts - time.time())) if self.auto_watch_minutes > 0 else 0,
                 "last_alert": self.last_alert,
@@ -347,6 +353,7 @@ class StudioState:
         posted_within_minutes: int | None = None,
         early_applicant_only: bool = False,
         parallel_workers: int = 3,
+        then_sync: bool = False,
     ) -> tuple[bool, str]:
         with self.lock:
             if self.busy:
@@ -584,9 +591,156 @@ class StudioState:
                     self.current_task = ""
                     self.progress = None
                     self.stop_event.clear()
+                if then_sync and not self.stop_event.is_set() and resolve_cdp_url(self.cdp_url):
+                    self.log("info", "Auto-watch melanjutkan Sync Status portal & Gmail...")
+                    self.start_sync_status(list(SYNCABLE_PORTALS), include_gmail=True, import_missing=True)
 
         threading.Thread(target=_worker, daemon=True).start()
         return True, "Search started"
+
+    def start_sync_status(
+        self,
+        portals: list[str],
+        *,
+        include_gmail: bool = True,
+        import_missing: bool = True,
+    ) -> tuple[bool, str]:
+        clean_portals = [p.lower().strip() for p in portals if p.lower().strip() in SYNCABLE_PORTALS]
+        if not clean_portals and not include_gmail:
+            return False, "Pilih minimal 1 portal atau Gmail untuk disinkronkan."
+        active_cdp = resolve_cdp_url(self.cdp_url)
+        if not active_cdp:
+            return False, "Browser Chrome/Brave CDP belum aktif. Klik 'Launch Chrome' dulu supaya bisa cek halaman lamaran yang sudah login."
+
+        with self.lock:
+            if self.busy:
+                return False, f"Already running: {self.current_task}"
+            self.busy = True
+            self.stop_event.clear()
+            targets_desc = [*clean_portals, *(["gmail"] if include_gmail else [])]
+            self.current_task = f"Syncing status ({', '.join(targets_desc)})"
+            total_steps = len(targets_desc)
+            self.progress = {"done": 0, "total": total_steps}
+
+        def _worker() -> None:
+            try:
+                from playwright.sync_api import sync_playwright
+
+                cfg = load_config(self.config_path) if self.config_path.is_file() else None
+                tracker = self.tracker()
+                all_records: list[Any] = []
+                rec_lock = threading.Lock()
+                done_steps = {"n": 0}
+
+                def _sync_one_portal(plat: str) -> None:
+                    if self.stop_event.is_set():
+                        return
+                    try:
+                        with sync_playwright() as p:
+                            with open_context(p, headless=False, slow_mo=0, cdp_url=active_cdp) as (ctx, is_cdp):
+                                page = ctx.new_page()
+                                try:
+                                    recs, note = scrape_portal_applications(page, plat)
+                                    with rec_lock:
+                                        all_records.extend(recs)
+                                    self.log("info", f"Sync {note}")
+                                finally:
+                                    if is_cdp:
+                                        try:
+                                            if len(ctx.pages) > 1:
+                                                page.close(run_before_unload=False)
+                                        except Exception:
+                                            pass
+                    except Exception as exc:
+                        msg = str(exc).splitlines()[0]
+                        self.log("warn", f"Sync {plat} dilewati: {msg}")
+                    finally:
+                        with rec_lock:
+                            done_steps["n"] += 1
+                            dn = done_steps["n"]
+                        with self.lock:
+                            self.progress = {"done": dn, "total": total_steps}
+
+                if clean_portals:
+                    max_w = min(3, len(clean_portals))
+                    with ThreadPoolExecutor(max_workers=max_w) as pool:
+                        futs = [pool.submit(_sync_one_portal, pl) for pl in clean_portals]
+                        for fut in as_completed(futs):
+                            fut.result()
+
+                # Reconcile portal results first so newly imported 'applied' jobs can also be matched in Gmail!
+                summary = tracker.apply_portal_sync(all_records, import_missing=import_missing)
+
+                if include_gmail and not self.stop_event.is_set():
+                    try:
+                        active_jobs = [
+                            j for j in tracker.list_jobs(limit=500) if j.status in ("applied", "interview", "shortlisted")
+                        ]
+                        with sync_playwright() as p:
+                            with open_context(p, headless=False, slow_mo=0, cdp_url=active_cdp) as (ctx, is_cdp):
+                                page = ctx.new_page()
+                                try:
+                                    g_recs, g_note = scrape_gmail_hr_updates(page, active_jobs)
+                                    self.log("info", f"Sync {g_note}")
+                                finally:
+                                    if is_cdp:
+                                        try:
+                                            if len(ctx.pages) > 1:
+                                                page.close(run_before_unload=False)
+                                        except Exception:
+                                            pass
+                        if g_recs:
+                            g_sum = tracker.apply_portal_sync(g_recs, import_missing=False)
+                            summary["checked"] = int(summary["checked"]) + int(g_sum["checked"])
+                            summary["updated"] = int(summary["updated"]) + int(g_sum["updated"])
+                            summary["promoted"] = [*summary["promoted"], *g_sum["promoted"]]
+                    except Exception as exc:
+                        self.log("warn", f"Sync gmail dilewati: {str(exc).splitlines()[0]}")
+                    finally:
+                        with rec_lock:
+                            done_steps["n"] += 1
+                            dn = done_steps["n"]
+                        with self.lock:
+                            self.progress = {"done": dn, "total": total_steps}
+
+                summary["synced_at"] = datetime.datetime.now().strftime("%H:%M:%S")
+                with self.lock:
+                    self.last_sync_summary = summary
+
+                promoted = list(summary.get("promoted") or [])
+                for pr in promoted:
+                    self.log(
+                        "ok",
+                        f"Status berubah otomatis: #{pr['job_id']} {pr['title']} ({pr['company']}) "
+                        f"{pr['old_status']} -> {pr['new_status']} [{pr['portal_stage']}]",
+                    )
+
+                if promoted and cfg and cfg.telegram.get("enabled"):
+                    tg_ok, tg_msg = notify_status_updates_telegram(
+                        cfg.telegram,
+                        promoted,
+                        profile_name=cfg.candidate.full_name,
+                    )
+                    if tg_ok:
+                        self.log("ok", "Notifikasi perubahan status terkirim ke Telegram.")
+                    elif "No stage changes" not in tg_msg:
+                        self.log("warn", tg_msg)
+
+                self.log(
+                    "ok",
+                    f"Sync selesai: {summary['checked']} dicek, {summary['updated']} diperbarui, {summary['imported']} lamaran baru di-import.",
+                )
+            except Exception as exc:
+                self.log("error", f"Sync status gagal: {exc}")
+            finally:
+                with self.lock:
+                    self.busy = False
+                    self.current_task = ""
+                    self.progress = None
+                    self.stop_event.clear()
+
+        threading.Thread(target=_worker, daemon=True).start()
+        return True, "Syncing status..."
 
     def start_prepare_apply(self, job_id: int) -> tuple[bool, str]:
         tracker = self.tracker()
@@ -843,6 +997,8 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                             "interview_at": j.interview_at,
                             "interview_link": j.interview_link,
                             "hr_name": j.hr_name,
+                            "portal_stage": j.portal_stage,
+                            "last_synced_at": j.last_synced_at,
                             "has_description": bool(j.description),
                             "discovered_at": j.discovered_at,
                         }
@@ -900,6 +1056,8 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                             "interview_at": j.interview_at,
                             "interview_link": j.interview_link,
                             "hr_name": j.hr_name,
+                            "portal_stage": j.portal_stage,
+                            "last_synced_at": j.last_synced_at,
                             "skill_gap": gap,
                         },
                     }
@@ -1005,6 +1163,18 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                     job_id = queued[0].id
                 ok, msg = state.start_prepare_apply(int(job_id))
                 self._send_json({"ok": ok, "message": msg, "job_id": int(job_id)}, HTTPStatus.OK if ok else HTTPStatus.CONFLICT)
+                return
+
+            if path == "/api/sync/status":
+                portals = [str(p).lower() for p in (body.get("portals") or list(SYNCABLE_PORTALS))]
+                include_gmail = bool(body.get("include_gmail", True))
+                import_missing = bool(body.get("import_missing", True))
+                ok, msg = state.start_sync_status(
+                    portals,
+                    include_gmail=include_gmail,
+                    import_missing=import_missing,
+                )
+                self._send_json({"ok": ok, "message": msg}, HTTPStatus.OK if ok else HTTPStatus.CONFLICT)
                 return
 
             if path == "/api/search/stop":

@@ -71,3 +71,32 @@ def notify_new_jobs_telegram(
     if len(qualified) > 6:
         lines.append(f"<i>+{len(qualified) - 6} more in Job-Auto Studio</i>")
     return send_telegram_message(token, chat_id, "\n".join(lines))
+
+
+def notify_status_updates_telegram(
+    tg_cfg: dict[str, Any],
+    promoted: list[dict[str, Any]],
+    *,
+    profile_name: str = "",
+) -> tuple[bool, str]:
+    """Send a Telegram alert when Portal/Gmail Sync detects Interview, Offer, or Rejection updates."""
+    if not tg_cfg or not tg_cfg.get("enabled") or not promoted:
+        return False, "No updates or Telegram disabled"
+    token = str(tg_cfg.get("bot_token") or "").strip()
+    chat_id = str(tg_cfg.get("chat_id") or "").strip()
+    if not token or not chat_id:
+        return False, "Telegram credentials missing"
+
+    important = [p for p in promoted if p.get("new_status") in ("interview", "offer", "rejected")]
+    if not important:
+        return False, "No stage changes to notify"
+
+    header = "<b>Job-Auto Status Sync</b>" + (f" ({html.escape(profile_name)})" if profile_name else "")
+    lines = [f"{header} — <b>{len(important)}</b> update(s):"]
+    for p in important[:8]:
+        st = str(p.get("new_status") or "").upper()
+        title = html.escape(str(p.get("title") or ""))
+        comp = html.escape(str(p.get("company") or ""))
+        stage = html.escape(str(p.get("portal_stage") or st))
+        lines.append(f"• <b>[{st}]</b> {title} — <i>{comp}</i> ({stage})")
+    return send_telegram_message(token, chat_id, "\n".join(lines))

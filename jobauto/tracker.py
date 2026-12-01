@@ -40,6 +40,8 @@ class TrackedJob:
     interview_at: str = ""
     interview_link: str = ""
     hr_name: str = ""
+    portal_stage: str = ""
+    last_synced_at: str = ""
 
 
 def normalize_url(url: str) -> str:
@@ -112,6 +114,8 @@ class JobTracker:
                     interview_at TEXT NOT NULL DEFAULT '',
                     interview_link TEXT NOT NULL DEFAULT '',
                     hr_name TEXT NOT NULL DEFAULT '',
+                    portal_stage TEXT NOT NULL DEFAULT '',
+                    last_synced_at TEXT NOT NULL DEFAULT '',
                     UNIQUE(platform, external_id)
                 )
                 """
@@ -127,6 +131,8 @@ class JobTracker:
                 "interview_at",
                 "interview_link",
                 "hr_name",
+                "portal_stage",
+                "last_synced_at",
             ):
                 if col_name not in existing_cols:
                     conn.execute(f"ALTER TABLE jobs ADD COLUMN {col_name} TEXT NOT NULL DEFAULT ''")
@@ -223,6 +229,8 @@ class JobTracker:
             interview_at=str(row["interview_at"]) if "interview_at" in keys else "",
             interview_link=str(row["interview_link"]) if "interview_link" in keys else "",
             hr_name=str(row["hr_name"]) if "hr_name" in keys else "",
+            portal_stage=str(row["portal_stage"]) if "portal_stage" in keys else "",
+            last_synced_at=str(row["last_synced_at"]) if "last_synced_at" in keys else "",
         )
 
     def get_job(self, job_id: int) -> TrackedJob | None:
@@ -434,6 +442,136 @@ class JobTracker:
         params.append(job_id)
         with self._connect() as conn:
             conn.execute(f"UPDATE jobs SET {', '.join(fields)} WHERE id = ?", params)
+
+    def apply_portal_sync(
+        self,
+        records: list[object],
+        *,
+        import_missing: bool = True,
+    ) -> dict[str, object]:
+        """Reconcile synced portal/Gmail application statuses into SQLite without ever downgrading stages."""
+        stage_rank = {"new": 0, "shortlisted": 1, "skipped": 1, "failed": 1, "applied": 2, "interview": 3, "offer": 4}
+        now = _utc_now()
+        updated = 0
+        imported = 0
+        promoted: list[dict[str, object]] = []
+
+        with self._connect() as conn:
+            rows = conn.execute("SELECT * FROM jobs").fetchall()
+            all_jobs = [self._row_to_job(r) for r in rows]
+            by_url = {normalize_url(j.url): j for j in all_jobs}
+            by_ext = {(j.platform, j.external_id): j for j in all_jobs if j.external_id}
+            by_fp: dict[str, TrackedJob] = {}
+            for j in all_jobs:
+                fp = role_company_fingerprint(j.title, j.company)
+                if fp and (fp not in by_fp or stage_rank.get(j.status, 0) > stage_rank.get(by_fp[fp].status, 0)):
+                    by_fp[fp] = j
+
+            for rec in records:
+                plat = str(getattr(rec, "platform", "")).lower().strip()
+                title = str(getattr(rec, "title", "")).strip()
+                company = str(getattr(rec, "company", "")).strip()
+                url = normalize_url(str(getattr(rec, "url", "")).strip())
+                ext_id = str(getattr(rec, "external_id", "")).strip()
+                new_st = str(getattr(rec, "mapped_status", "applied")).strip().lower()
+                stage_lbl = str(getattr(rec, "stage_label", "")).strip()[:80]
+                src = str(getattr(rec, "source", "portal")).strip()
+                if new_st not in VALID_STATUSES:
+                    new_st = "applied"
+
+                fp = role_company_fingerprint(title, company)
+                existing = by_url.get(url) or (by_ext.get((plat, ext_id)) if ext_id else None) or (by_fp.get(fp) if fp else None)
+
+                if existing:
+                    old_st = existing.status
+                    target_st = old_st
+                    if new_st == "rejected":
+                        if old_st not in ("offer", "rejected"):
+                            target_st = "rejected"
+                    elif stage_rank.get(new_st, 0) > stage_rank.get(old_st, 0):
+                        target_st = new_st
+
+                    changed_stage = target_st != old_st
+                    changed_label = bool(stage_lbl and stage_lbl != existing.portal_stage)
+                    if changed_stage or changed_label:
+                        conn.execute(
+                            """
+                            UPDATE jobs
+                            SET status = ?,
+                                portal_stage = CASE WHEN ? != '' THEN ? ELSE portal_stage END,
+                                applied_at = CASE WHEN ? IN ('applied','interview','offer','rejected') AND applied_at = '' THEN ? ELSE applied_at END,
+                                last_synced_at = ?,
+                                updated_at = ?
+                            WHERE id = ?
+                            """,
+                            (target_st, stage_lbl, stage_lbl, target_st, now, now, now, existing.id),
+                        )
+                        existing.status = target_st
+                        if stage_lbl:
+                            existing.portal_stage = stage_lbl
+                        updated += 1
+                        if changed_stage:
+                            promoted.append(
+                                {
+                                    "job_id": existing.id,
+                                    "title": existing.title,
+                                    "company": existing.company,
+                                    "platform": existing.platform,
+                                    "old_status": old_st,
+                                    "new_status": target_st,
+                                    "portal_stage": stage_lbl,
+                                    "source": src,
+                                }
+                            )
+                elif import_missing and src == "portal" and title and company and url:
+                    cur = conn.execute(
+                        """
+                        INSERT OR IGNORE INTO jobs (
+                            platform, external_id, title, company, location, url,
+                            easy_apply, score, match_reason, status, notes,
+                            discovered_at, updated_at, applied_at, portal_stage, last_synced_at
+                        ) VALUES (?, ?, ?, ?, '', ?, 0, 5, 'synced from portal', ?, '', ?, ?, ?, ?, ?)
+                        """,
+                        (
+                            plat,
+                            ext_id or url,
+                            title,
+                            company,
+                            url,
+                            new_st,
+                            now,
+                            now,
+                            now,
+                            stage_lbl,
+                            now,
+                        ),
+                    )
+                    if cur.rowcount and cur.lastrowid:
+                        imported += 1
+                        new_job = TrackedJob(
+                            id=int(cur.lastrowid),
+                            platform=plat,
+                            external_id=ext_id or url,
+                            title=title,
+                            company=company,
+                            location="",
+                            url=url,
+                            easy_apply=False,
+                            score=5,
+                            match_reason="synced from portal",
+                            status=new_st,
+                            notes="",
+                            discovered_at=now,
+                            updated_at=now,
+                            applied_at=now,
+                            portal_stage=stage_lbl,
+                            last_synced_at=now,
+                        )
+                        by_url[url] = new_job
+                        if fp:
+                            by_fp[fp] = new_job
+
+        return {"checked": len(records), "updated": updated, "imported": imported, "promoted": promoted}
 
     def list_upcoming_interviews(self, limit: int = 10) -> list[TrackedJob]:
         with self._connect() as conn:

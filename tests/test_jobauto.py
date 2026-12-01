@@ -416,6 +416,96 @@ class TestTrackerAndStudioApi(unittest.TestCase):
                 self.assertTrue((ad_p / "resumes" / "cv.pdf").is_file())
                 self.assertTrue((ad_p / "data" / "jobs.db").is_file())
 
+    def test_v140_portal_and_gmail_status_sync(self) -> None:
+        from jobauto.sync_status import SyncedApplication, classify_portal_status, match_email_to_jobs
+
+        # Status classification rules (including tricky rejection phrasing)
+        self.assertEqual(classify_portal_status("Application viewed")[0], "applied")
+        self.assertEqual(classify_portal_status("Application viewed")[1], "Viewed by HR")
+        self.assertEqual(classify_portal_status("Resume downloaded")[1], "Resume downloaded")
+        self.assertEqual(classify_portal_status("Undangan Interview Technical Test")[0], "interview")
+        self.assertEqual(classify_portal_status("Not selected for interview")[0], "rejected")
+        self.assertEqual(classify_portal_status("Unlikely to progress")[0], "rejected")
+        self.assertEqual(classify_portal_status("Job Offer Letter")[0], "offer")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tr = JobTracker(Path(tmp) / "sync.db")
+            _, j_app = tr.upsert_job(
+                platform="linkedin",
+                external_id="555",
+                title="Senior Python Engineer",
+                company="PT Nusantara Cloud",
+                location="Remote",
+                url="https://www.linkedin.com/jobs/view/555",
+                score=10,
+            )
+            tr.update_status(j_app, "applied")
+
+            _, j_offer = tr.upsert_job(
+                platform="glints",
+                external_id="777",
+                title="Odoo Lead",
+                company="BrightERP",
+                location="Jakarta",
+                url="https://glints.com/id/opportunities/jobs/777",
+                score=12,
+            )
+            tr.update_status(j_offer, "offer")
+
+            # Sync promotes j_app -> interview, does NOT downgrade j_offer, and auto-imports external mobile apply
+            recs = [
+                SyncedApplication(
+                    platform="linkedin",
+                    title="Senior Python Engineer",
+                    company="Nusantara Cloud",
+                    url="https://www.linkedin.com/jobs/view/555",
+                    raw_status="Interviewing",
+                    mapped_status="interview",
+                    stage_label="Interviewing",
+                    external_id="555",
+                ),
+                SyncedApplication(
+                    platform="glints",
+                    title="Odoo Lead",
+                    company="BrightERP",
+                    url="https://glints.com/id/opportunities/jobs/777",
+                    raw_status="In Review",
+                    mapped_status="applied",
+                    stage_label="In Review",
+                    external_id="777",
+                ),
+                SyncedApplication(
+                    platform="jobstreet",
+                    title="Backend Developer",
+                    company="AppliedFromPhone Corp",
+                    url="https://id.jobstreet.com/job/8888",
+                    raw_status="Viewed by employer",
+                    mapped_status="applied",
+                    stage_label="Viewed by HR",
+                    external_id="8888",
+                ),
+            ]
+            res = tr.apply_portal_sync(recs, import_missing=True)
+            self.assertEqual(res["imported"], 1)
+            self.assertEqual(tr.get_job(j_app).status, "interview")
+            self.assertEqual(tr.get_job(j_app).portal_stage, "Interviewing")
+            # Offer must NEVER be downgraded back to applied
+            self.assertEqual(tr.get_job(j_offer).status, "offer")
+
+            # Gmail matching test
+            active = tr.list_jobs(limit=50)
+            email_recs = match_email_to_jobs(
+                "talent@appliedfromphone.com",
+                "Undangan Interview - AppliedFromPhone Corp",
+                "Halo, kami ingin menjadwalkan wawancara teknis minggu ini.",
+                active,
+            )
+            self.assertEqual(len(email_recs), 1)
+            self.assertEqual(email_recs[0].mapped_status, "interview")
+            res_g = tr.apply_portal_sync(email_recs, import_missing=False)
+            self.assertEqual(len(res_g["promoted"]), 1)
+            self.assertEqual(res_g["promoted"][0]["new_status"], "interview")
+
 
 if __name__ == "__main__":
     unittest.main()

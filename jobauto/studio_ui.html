@@ -1,13 +1,17 @@
 <!doctype html>
 <html lang="id">
+
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Job-Auto Studio</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2309090b'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='%23ffffff' font-family='system-ui,sans-serif' font-weight='700' font-size='14'%3EJA%3C/text%3E%3C/svg%3E" />
+  <link rel="icon" type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2309090b'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='%23ffffff' font-family='system-ui,sans-serif' font-weight='700' font-size='14'%3EJA%3C/text%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -23,8 +27,15 @@
     };
   </script>
   <style>
-    * { scrollbar-width: thin; scrollbar-color: #d4d4d8 transparent; }
-    .dark * { scrollbar-color: #3f3f46 transparent; }
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: #d4d4d8 transparent;
+    }
+
+    .dark * {
+      scrollbar-color: #3f3f46 transparent;
+    }
+
     input[type="checkbox"] {
       appearance: none;
       -webkit-appearance: none;
@@ -39,8 +50,16 @@
       flex-shrink: 0;
       transition: all 0.12s ease;
     }
-    .dark input[type="checkbox"] { border-color: #52525b; background: #18181b; }
-    input[type="checkbox"]:hover { border-color: #2563eb; }
+
+    .dark input[type="checkbox"] {
+      border-color: #52525b;
+      background: #18181b;
+    }
+
+    input[type="checkbox"]:hover {
+      border-color: #2563eb;
+    }
+
     input[type="checkbox"]:checked {
       background-color: #2563eb;
       border-color: #2563eb;
@@ -49,6 +68,7 @@
       background-position: center;
       background-repeat: no-repeat;
     }
+
     select.ui-select {
       appearance: none;
       -webkit-appearance: none;
@@ -58,38 +78,68 @@
       background-position: right 8px center;
       background-size: 14px 14px;
     }
-    svg.ico { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
-    svg.ico-sm { width: 13.5px; height: 13.5px; }
+
+    svg.ico {
+      width: 15px;
+      height: 15px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.75;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex-shrink: 0;
+    }
+
+    svg.ico-sm {
+      width: 13.5px;
+      height: 13.5px;
+    }
   </style>
 </head>
-<body class="bg-zinc-50 text-zinc-950 dark:bg-zinc-950 dark:text-zinc-100 font-sans text-[13.5px] antialiased overflow-x-hidden">
+
+<body
+  class="bg-zinc-50 text-zinc-950 dark:bg-zinc-950 dark:text-zinc-100 font-sans text-[13.5px] antialiased overflow-x-hidden">
   <!-- Mobile / Half-Screen Drawer Backdrop -->
-  <div id="sidebarBackdrop" onclick="closeSidebar()" class="fixed inset-0 z-30 hidden bg-zinc-950/40 backdrop-blur-[2px] xl:hidden"></div>
+  <div id="sidebarBackdrop" onclick="closeSidebar()"
+    class="fixed inset-0 z-30 hidden bg-zinc-950/40 backdrop-blur-[2px] xl:hidden"></div>
 
   <div class="min-h-screen xl:grid xl:grid-cols-[252px_minmax(0,1fr)]">
     <!-- SIDEBAR (Fixed on >=1280px, Slide-over drawer on <1280px half-screen/mobile) -->
-    <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 flex w-[252px] -translate-x-full flex-col gap-4 overflow-y-auto border-r border-zinc-200 bg-white px-3 py-3.5 transition-transform duration-200 dark:border-zinc-800 dark:bg-zinc-900 xl:sticky xl:top-0 xl:h-screen xl:translate-x-0">
+    <aside id="sidebar"
+      class="fixed inset-y-0 left-0 z-40 flex w-[252px] -translate-x-full flex-col gap-4 overflow-y-auto border-r border-zinc-200 bg-white px-3 py-3.5 transition-transform duration-200 dark:border-zinc-800 dark:bg-zinc-900 xl:sticky xl:top-0 xl:h-screen xl:translate-x-0">
       <!-- Brand -->
       <div class="flex items-center justify-between px-2 py-0.5">
         <div class="flex items-center gap-2">
-          <div class="grid h-6 w-6 place-items-center rounded-md bg-zinc-950 text-[11px] font-bold tracking-tight text-white dark:bg-white dark:text-zinc-950">JA</div>
+          <div
+            class="grid h-6 w-6 place-items-center rounded-md bg-zinc-950 text-[11px] font-bold tracking-tight text-white dark:bg-white dark:text-zinc-950">
+            JA</div>
           <span class="text-sm font-semibold tracking-tight">Job-Auto</span>
         </div>
-        <button id="verBadge" onclick="manualCheckUpdate()" title="Click to check for updates" class="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-500 transition hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-700">v1.3.0</button>
+        <button id="verBadge" onclick="manualCheckUpdate()" title="Click to check for updates"
+          class="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-500 transition hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-700">v1.4.0</button>
       </div>
-      <div id="updateBanner" class="hidden flex-col gap-1.5 rounded-lg border border-blue-200 bg-blue-50 p-2.5 text-xs dark:border-blue-800 dark:bg-blue-950/60">
+      <div id="updateBanner"
+        class="hidden flex-col gap-1.5 rounded-lg border border-blue-200 bg-blue-50 p-2.5 text-xs dark:border-blue-800 dark:bg-blue-950/60">
         <div class="flex items-center justify-between font-semibold text-blue-800 dark:text-blue-200">
           <span id="updateBannerTitle">New update available</span>
         </div>
-        <button id="btnInstallUpdate" onclick="installAppUpdate()" class="h-7 w-full rounded-md bg-blue-600 px-2.5 text-xs font-medium text-white hover:bg-blue-700">Update &amp; Restart</button>
+        <button id="btnInstallUpdate" onclick="installAppUpdate()"
+          class="h-7 w-full rounded-md bg-blue-600 px-2.5 text-xs font-medium text-white hover:bg-blue-700">Update &amp;
+          Restart</button>
       </div>
 
       <!-- Workflow Nav -->
       <div>
-        <div class="mb-1.5 px-2 text-[10.5px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">Workflow</div>
+        <div class="mb-1.5 px-2 text-[10.5px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+          Workflow</div>
         <div class="flex flex-col gap-0.5">
-          <button id="nav-setup" onclick="setView('setup')" class="nav-btn group flex w-full items-start gap-2.5 rounded-lg border border-transparent px-2.5 py-2 text-left transition hover:bg-zinc-100 dark:hover:bg-zinc-800/70">
-            <svg class="ico mt-0.5 text-zinc-400 group-hover:text-zinc-700 dark:group-hover:text-zinc-200" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 20h8M12 18v2"/></svg>
+          <button id="nav-setup" onclick="setView('setup')"
+            class="nav-btn group flex w-full items-start gap-2.5 rounded-lg border border-transparent px-2.5 py-2 text-left transition hover:bg-zinc-100 dark:hover:bg-zinc-800/70">
+            <svg class="ico mt-0.5 text-zinc-400 group-hover:text-zinc-700 dark:group-hover:text-zinc-200"
+              viewBox="0 0 24 24">
+              <rect x="3" y="4" width="18" height="14" rx="2" />
+              <path d="M8 20h8M12 18v2" />
+            </svg>
             <div class="min-w-0 flex-1">
               <div class="flex items-center justify-between gap-1 text-[13px] font-medium">
                 <span>Browser &amp; Profile</span>
@@ -99,8 +149,13 @@
             </div>
           </button>
 
-          <button id="nav-search" onclick="setView('search')" class="nav-btn group flex w-full items-start gap-2.5 rounded-lg border border-transparent px-2.5 py-2 text-left transition hover:bg-zinc-100 dark:hover:bg-zinc-800/70">
-            <svg class="ico mt-0.5 text-zinc-400 group-hover:text-zinc-700 dark:group-hover:text-zinc-200" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <button id="nav-search" onclick="setView('search')"
+            class="nav-btn group flex w-full items-start gap-2.5 rounded-lg border border-transparent px-2.5 py-2 text-left transition hover:bg-zinc-100 dark:hover:bg-zinc-800/70">
+            <svg class="ico mt-0.5 text-zinc-400 group-hover:text-zinc-700 dark:group-hover:text-zinc-200"
+              viewBox="0 0 24 24">
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" />
+            </svg>
             <div class="min-w-0 flex-1">
               <div class="flex items-center justify-between gap-1 text-[13px] font-medium">
                 <span>Search Jobs</span>
@@ -110,8 +165,13 @@
             </div>
           </button>
 
-          <button id="nav-queue" onclick="setView('queue')" class="nav-btn group flex w-full items-start gap-2.5 rounded-lg border border-transparent px-2.5 py-2 text-left transition hover:bg-zinc-100 dark:hover:bg-zinc-800/70">
-            <svg class="ico mt-0.5 text-zinc-400 group-hover:text-zinc-700 dark:group-hover:text-zinc-200" viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          <button id="nav-queue" onclick="setView('queue')"
+            class="nav-btn group flex w-full items-start gap-2.5 rounded-lg border border-transparent px-2.5 py-2 text-left transition hover:bg-zinc-100 dark:hover:bg-zinc-800/70">
+            <svg class="ico mt-0.5 text-zinc-400 group-hover:text-zinc-700 dark:group-hover:text-zinc-200"
+              viewBox="0 0 24 24">
+              <path d="M9 11l3 3L22 4" />
+              <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+            </svg>
             <div class="min-w-0 flex-1">
               <div class="flex items-center justify-between gap-1 text-[13px] font-medium">
                 <span>Queue &amp; Apply</span>
@@ -121,8 +181,14 @@
             </div>
           </button>
 
-          <button id="nav-tracker" onclick="setView('tracker')" class="nav-btn group flex w-full items-start gap-2.5 rounded-lg border border-transparent px-2.5 py-2 text-left transition hover:bg-zinc-100 dark:hover:bg-zinc-800/70">
-            <svg class="ico mt-0.5 text-zinc-400 group-hover:text-zinc-700 dark:group-hover:text-zinc-200" viewBox="0 0 24 24"><rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="11" rx="1"/><rect x="17" y="4" width="4" height="14" rx="1"/></svg>
+          <button id="nav-tracker" onclick="setView('tracker')"
+            class="nav-btn group flex w-full items-start gap-2.5 rounded-lg border border-transparent px-2.5 py-2 text-left transition hover:bg-zinc-100 dark:hover:bg-zinc-800/70">
+            <svg class="ico mt-0.5 text-zinc-400 group-hover:text-zinc-700 dark:group-hover:text-zinc-200"
+              viewBox="0 0 24 24">
+              <rect x="3" y="4" width="5" height="16" rx="1" />
+              <rect x="10" y="4" width="5" height="11" rx="1" />
+              <rect x="17" y="4" width="4" height="14" rx="1" />
+            </svg>
             <div class="min-w-0 flex-1">
               <div class="flex items-center justify-between gap-1 text-[13px] font-medium">
                 <span>Job Tracker</span>
@@ -132,8 +198,15 @@
             </div>
           </button>
 
-          <button id="nav-insights" onclick="setView('insights')" class="nav-btn group flex w-full items-start gap-2.5 rounded-lg border border-transparent px-2.5 py-2 text-left transition hover:bg-zinc-100 dark:hover:bg-zinc-800/70">
-            <svg class="ico mt-0.5 text-zinc-400 group-hover:text-zinc-700 dark:group-hover:text-zinc-200" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 16v-4"/><path d="M12 16V8"/><path d="M17 16v-6"/></svg>
+          <button id="nav-insights" onclick="setView('insights')"
+            class="nav-btn group flex w-full items-start gap-2.5 rounded-lg border border-transparent px-2.5 py-2 text-left transition hover:bg-zinc-100 dark:hover:bg-zinc-800/70">
+            <svg class="ico mt-0.5 text-zinc-400 group-hover:text-zinc-700 dark:group-hover:text-zinc-200"
+              viewBox="0 0 24 24">
+              <path d="M3 3v18h18" />
+              <path d="M7 16v-4" />
+              <path d="M12 16V8" />
+              <path d="M17 16v-6" />
+            </svg>
             <div class="min-w-0 flex-1">
               <div class="flex items-center justify-between gap-1 text-[13px] font-medium">
                 <span>Insights</span>
@@ -147,44 +220,65 @@
 
       <!-- Pipeline -->
       <div>
-        <div class="mb-1.5 px-2 text-[10.5px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">Pipeline</div>
+        <div class="mb-1.5 px-2 text-[10.5px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+          Pipeline</div>
         <div id="pipelineList" class="flex flex-col gap-0.5"></div>
       </div>
 
       <!-- Sidebar Footer -->
       <div class="mt-auto flex flex-col gap-2 border-t border-zinc-200 pt-3 dark:border-zinc-800">
         <!-- Daily Goal -->
-        <button onclick="changeDailyGoal()" class="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-2 text-left transition hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-950/60 dark:hover:border-zinc-700" title="Click to change daily target">
+        <button onclick="changeDailyGoal()"
+          class="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-2 text-left transition hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-950/60 dark:hover:border-zinc-700"
+          title="Click to change daily target">
           <div class="flex items-center justify-between text-[11.5px]">
             <span class="font-medium text-zinc-500">Daily Goal</span>
-            <span id="dailyGoalText" class="font-mono font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">0 / 15</span>
+            <span id="dailyGoalText" class="font-mono font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">0 /
+              15</span>
           </div>
           <div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
-            <div id="dailyGoalFill" class="h-full rounded-full bg-emerald-600 transition-all duration-300" style="width:0%"></div>
+            <div id="dailyGoalFill" class="h-full rounded-full bg-emerald-600 transition-all duration-300"
+              style="width:0%"></div>
           </div>
         </button>
 
         <!-- Account Switcher (Drop-Up Popover) -->
         <div class="relative" id="accountWrap">
-          <div id="accountMenu" class="absolute inset-x-0 bottom-[calc(100%+6px)] z-50 hidden flex-col gap-0.5 rounded-lg border border-zinc-200 bg-white p-1 shadow-lg dark:border-zinc-700 dark:bg-zinc-900"></div>
-          <button id="accountBtn" onclick="toggleAccountMenu()" class="flex w-full items-center gap-2.5 rounded-lg border border-zinc-200 bg-zinc-50 px-2 py-1.5 text-left transition hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-950/60 dark:hover:border-zinc-700">
-            <span id="railUserAvatar" class="grid h-7 w-7 shrink-0 place-items-center rounded-md border border-zinc-200 bg-white text-[11px] font-bold text-zinc-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100">--</span>
+          <div id="accountMenu"
+            class="absolute inset-x-0 bottom-[calc(100%+6px)] z-50 hidden flex-col gap-0.5 rounded-lg border border-zinc-200 bg-white p-1 shadow-lg dark:border-zinc-700 dark:bg-zinc-900">
+          </div>
+          <button id="accountBtn" onclick="toggleAccountMenu()"
+            class="flex w-full items-center gap-2.5 rounded-lg border border-zinc-200 bg-zinc-50 px-2 py-1.5 text-left transition hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-950/60 dark:hover:border-zinc-700">
+            <span id="railUserAvatar"
+              class="grid h-7 w-7 shrink-0 place-items-center rounded-md border border-zinc-200 bg-white text-[11px] font-bold text-zinc-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100">--</span>
             <div class="min-w-0 flex-1">
               <div id="railUserName" class="truncate text-[12.5px] font-semibold leading-tight">Loading...</div>
               <div id="railUserEmail" class="truncate text-[11px] leading-tight text-zinc-500">—</div>
             </div>
-            <svg id="railSwitchIcon" class="ico ico-sm text-zinc-400" viewBox="0 0 24 24"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg>
+            <svg id="railSwitchIcon" class="ico ico-sm text-zinc-400" viewBox="0 0 24 24">
+              <path d="m7 15 5 5 5-5" />
+              <path d="m7 9 5-5 5 5" />
+            </svg>
           </button>
         </div>
 
         <!-- JSON + Theme -->
         <div class="flex gap-1.5">
-          <button onclick="openProfileModal()" class="inline-flex h-7 flex-1 items-center justify-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2 text-xs font-medium text-zinc-700 transition hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700">
-            <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>
+          <button onclick="openProfileModal()"
+            class="inline-flex h-7 flex-1 items-center justify-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2 text-xs font-medium text-zinc-700 transition hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700">
+            <svg class="ico ico-sm" viewBox="0 0 24 24">
+              <path d="M12 20h9" />
+              <path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z" />
+            </svg>
             Profile JSON
           </button>
-          <button onclick="toggleTheme()" title="Toggle theme" class="inline-flex h-7 w-7 items-center justify-center rounded-md border border-zinc-200 bg-white text-zinc-700 transition hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700">
-            <svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <button onclick="toggleTheme()" title="Toggle theme"
+            class="inline-flex h-7 w-7 items-center justify-center rounded-md border border-zinc-200 bg-white text-zinc-700 transition hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700">
+            <svg class="ico ico-sm" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="4" />
+              <path
+                d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+            </svg>
           </button>
         </div>
       </div>
@@ -193,29 +287,51 @@
     <!-- MAIN CONTENT -->
     <div class="flex min-w-0 flex-col">
       <!-- Topbar -->
-      <header class="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-zinc-200 bg-zinc-50/90 px-4 backdrop-blur-md dark:border-zinc-800 dark:bg-zinc-950/90 sm:px-6">
+      <header
+        class="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-zinc-200 bg-zinc-50/90 px-4 backdrop-blur-md dark:border-zinc-800 dark:bg-zinc-950/90 sm:px-6">
         <div class="flex min-w-0 items-center gap-2.5">
-          <button onclick="openSidebar()" aria-label="Open menu" class="inline-flex h-8 w-8 items-center justify-center rounded-md border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 xl:hidden">
-            <svg class="ico" viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+          <button onclick="openSidebar()" aria-label="Open menu"
+            class="inline-flex h-8 w-8 items-center justify-center rounded-md border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 xl:hidden">
+            <svg class="ico" viewBox="0 0 24 24">
+              <line x1="4" y1="6" x2="20" y2="6" />
+              <line x1="4" y1="12" x2="20" y2="12" />
+              <line x1="4" y1="18" x2="20" y2="18" />
+            </svg>
           </button>
           <h1 id="viewTitle" class="truncate text-sm font-semibold tracking-tight sm:text-[15px]">Queue &amp; Apply</h1>
-          <span class="hidden items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-2.5 py-0.5 text-[11.5px] font-medium text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 sm:inline-flex">
+          <span
+            class="hidden items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-2.5 py-0.5 text-[11.5px] font-medium text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 sm:inline-flex">
             <span id="taskDot" class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
             <span id="taskLabel" class="max-w-[220px] truncate">Ready</span>
           </span>
         </div>
 
         <div class="flex shrink-0 items-center gap-2">
-          <button id="topLaunchBtn" onclick="launchBrowser('chrome')" class="inline-flex h-8 items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-800 shadow-xs transition hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800">
-            <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><path d="M21.17 8H12"/><path d="M3.95 6.06 8.54 14"/><path d="M10.88 21.94 15.46 14"/></svg>
+          <button id="topLaunchBtn" onclick="launchBrowser('chrome')"
+            class="inline-flex h-8 items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-800 shadow-xs transition hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800">
+            <svg class="ico" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="9" />
+              <circle cx="12" cy="12" r="3.5" />
+              <path d="M21.17 8H12" />
+              <path d="M3.95 6.06 8.54 14" />
+              <path d="M10.88 21.94 15.46 14" />
+            </svg>
             <span class="hidden sm:inline">Launch Chrome</span>
           </button>
-          <a href="/api/export.csv" class="inline-flex h-8 items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-800 shadow-xs transition hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800">
-            <svg class="ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <a href="/api/export.csv"
+            class="inline-flex h-8 items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-800 shadow-xs transition hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800">
+            <svg class="ico" viewBox="0 0 24 24">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
             <span class="hidden md:inline">Export CSV</span>
           </a>
-          <button id="topApplyBtn" onclick="prepareApply(null)" class="inline-flex h-8 items-center gap-1.5 rounded-md bg-blue-600 px-3 text-xs font-medium text-white shadow-xs transition hover:bg-blue-700 disabled:opacity-50">
-            <svg class="ico" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+          <button id="topApplyBtn" onclick="prepareApply(null)"
+            class="inline-flex h-8 items-center gap-1.5 rounded-md bg-blue-600 px-3 text-xs font-medium text-white shadow-xs transition hover:bg-blue-700 disabled:opacity-50">
+            <svg class="ico" viewBox="0 0 24 24">
+              <polygon points="6 4 20 12 6 20 6 4" />
+            </svg>
             <span>Apply Next</span>
           </button>
         </div>
@@ -224,25 +340,39 @@
       <!-- Workspace Container -->
       <main class="mx-auto flex w-full max-w-[1440px] flex-col gap-4 p-4 pb-12 sm:p-6">
         <!-- STEP 4: ACTIVE REVIEW DOCK -->
-        <section id="applyDock" class="hidden flex-col gap-3 rounded-xl border border-blue-200 border-l-4 border-l-blue-600 bg-white p-4 shadow-sm dark:border-blue-900/60 dark:border-l-blue-500 dark:bg-zinc-900 sm:p-5">
+        <section id="applyDock"
+          class="hidden flex-col gap-3 rounded-xl border border-blue-200 border-l-4 border-l-blue-600 bg-white p-4 shadow-sm dark:border-blue-900/60 dark:border-l-blue-500 dark:bg-zinc-900 sm:p-5">
           <div class="flex flex-wrap items-start justify-between gap-2">
             <div class="min-w-0">
-              <div class="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400">Step 04 · Review &amp; Submit in Browser</div>
+              <div
+                class="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400">
+                Step 04 · Review &amp; Submit in Browser</div>
               <div id="dockTitle" class="mt-0.5 text-[15px] font-semibold tracking-tight">—</div>
               <div id="dockMeta" class="text-xs text-zinc-500 dark:text-zinc-400">—</div>
             </div>
-            <span id="dockBadge" class="inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold capitalize text-blue-700 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300">Ready</span>
+            <span id="dockBadge"
+              class="inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold capitalize text-blue-700 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300">Ready</span>
           </div>
-          <div id="dockStrip" class="flex flex-wrap gap-3 rounded-lg bg-zinc-100 px-3 py-2 text-xs text-zinc-700 dark:bg-zinc-800/80 dark:text-zinc-200"></div>
-          <div id="dockBlocker" class="hidden items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-300"></div>
+          <div id="dockStrip"
+            class="flex flex-wrap gap-3 rounded-lg bg-zinc-100 px-3 py-2 text-xs text-zinc-700 dark:bg-zinc-800/80 dark:text-zinc-200">
+          </div>
+          <div id="dockBlocker"
+            class="hidden items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-300">
+          </div>
           <div id="dockCopyBar" class="flex flex-wrap items-center gap-1.5"></div>
-          <div id="teachQaRow" class="hidden flex-wrap items-center gap-2 rounded-lg border border-zinc-200 bg-zinc-50 p-2 dark:border-zinc-800 dark:bg-zinc-950/60">
-            <input id="qaKeyInput" type="text" placeholder="Question keyword (e.g. timezone, english, visa)..." class="h-7 min-w-[160px] flex-1 rounded border border-zinc-300 bg-white px-2 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900" />
-            <input id="qaAnsInput" type="text" placeholder="Answer to auto-fill..." class="h-7 min-w-[140px] flex-1 rounded border border-zinc-300 bg-white px-2 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900" />
-            <button onclick="saveLearnedQa()" class="h-7 rounded bg-blue-600 px-2.5 text-xs font-medium text-white hover:bg-blue-700">Save &amp; Fill</button>
+          <div id="teachQaRow"
+            class="hidden flex-wrap items-center gap-2 rounded-lg border border-zinc-200 bg-zinc-50 p-2 dark:border-zinc-800 dark:bg-zinc-950/60">
+            <input id="qaKeyInput" type="text" placeholder="Question keyword (e.g. timezone, english, visa)..."
+              class="h-7 min-w-[160px] flex-1 rounded border border-zinc-300 bg-white px-2 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900" />
+            <input id="qaAnsInput" type="text" placeholder="Answer to auto-fill..."
+              class="h-7 min-w-[140px] flex-1 rounded border border-zinc-300 bg-white px-2 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900" />
+            <button onclick="saveLearnedQa()"
+              class="h-7 rounded bg-blue-600 px-2.5 text-xs font-medium text-white hover:bg-blue-700">Save &amp;
+              Fill</button>
           </div>
           <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <input id="dockNote" type="text" placeholder="Optional note (e.g. asked 15M, follow up Friday)..." class="h-8 flex-1 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 dark:border-zinc-700 dark:bg-zinc-950" />
+            <input id="dockNote" type="text" placeholder="Optional note (e.g. asked 15M, follow up Friday)..."
+              class="h-8 flex-1 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 dark:border-zinc-700 dark:bg-zinc-950" />
             <div id="dockActions" class="flex flex-wrap gap-1.5"></div>
           </div>
         </section>
@@ -252,125 +382,177 @@
           <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <!-- Browser Card -->
             <div class="rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
-              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-5 py-3.5 dark:border-zinc-800">
+              <div
+                class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-5 py-3.5 dark:border-zinc-800">
                 <div>
                   <h2 class="text-sm font-semibold">Browser Connection (CDP)</h2>
-                  <p class="text-xs text-zinc-500">Chrome (port 9222) atau Brave (port 9223) untuk login &amp; pre-fill.</p>
+                  <p class="text-xs text-zinc-500">Chrome (port 9222) atau Brave (port 9223) untuk login &amp; pre-fill.
+                  </p>
                 </div>
-                <span id="setupBrowserBadge" class="inline-flex items-center rounded-full border border-zinc-200 bg-zinc-100 px-2.5 py-0.5 text-[11px] font-semibold text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">Offline</span>
+                <span id="setupBrowserBadge"
+                  class="inline-flex items-center rounded-full border border-zinc-200 bg-zinc-100 px-2.5 py-0.5 text-[11px] font-semibold text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">Offline</span>
               </div>
               <div class="p-5">
-                <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 dark:border-zinc-800 dark:bg-zinc-950/60">
+                <div
+                  class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 dark:border-zinc-800 dark:bg-zinc-950/60">
                   <div class="min-w-0">
                     <div class="text-[13px] font-medium">Active Endpoint</div>
                     <div id="setupCdpUrl" class="truncate font-mono text-xs text-zinc-500">http://localhost:9222</div>
                   </div>
                   <div class="flex gap-1.5">
-                    <button onclick="launchBrowser('chrome')" class="h-7 rounded-md bg-blue-600 px-3 text-xs font-medium text-white hover:bg-blue-700">Chrome</button>
-                    <button onclick="launchBrowser('brave')" class="h-7 rounded-md border border-zinc-300 bg-white px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">Brave</button>
+                    <button onclick="launchBrowser('chrome')"
+                      class="h-7 rounded-md bg-blue-600 px-3 text-xs font-medium text-white hover:bg-blue-700">Chrome</button>
+                    <button onclick="launchBrowser('brave')"
+                      class="h-7 rounded-md border border-zinc-300 bg-white px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">Brave</button>
                   </div>
                 </div>
-                <p class="mt-3 text-xs text-zinc-500">Login sekali ke LinkedIn, JobStreet, Glints, Kalibrr, dan Indeed di browser tersebut. Session tersimpan permanen.</p>
+                <p class="mt-3 text-xs text-zinc-500">Login sekali ke LinkedIn, JobStreet, Glints, Kalibrr, dan Indeed
+                  di browser tersebut. Session tersimpan permanen.</p>
               </div>
             </div>
 
             <!-- CV Routing Card -->
             <div class="rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
-              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-5 py-3.5 dark:border-zinc-800">
+              <div
+                class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-5 py-3.5 dark:border-zinc-800">
                 <div>
                   <h2 class="text-sm font-semibold">CV Upload &amp; Auto-Profile</h2>
-                  <p class="text-xs text-zinc-500">Upload PDF CV kamu — data diri &amp; target lowongan otomatis menyesuaikan isi CV.</p>
+                  <p class="text-xs text-zinc-500">Upload PDF CV kamu — data diri &amp; target lowongan otomatis
+                    menyesuaikan isi CV.</p>
                 </div>
                 <div class="flex items-center gap-1.5">
-                  <button onclick="autoParseCurrentCv()" class="inline-flex h-7 items-center gap-1 rounded-md bg-blue-600 px-2.5 text-xs font-medium text-white hover:bg-blue-700" title="Baca ulang isi Default CV PDF dan isi profil & keyword otomatis">
+                  <button onclick="autoParseCurrentCv()"
+                    class="inline-flex h-7 items-center gap-1 rounded-md bg-blue-600 px-2.5 text-xs font-medium text-white hover:bg-blue-700"
+                    title="Baca ulang isi Default CV PDF dan isi profil & keyword otomatis">
                     Auto-Setup from CV
                   </button>
-                  <button onclick="openProfileModal()" class="inline-flex h-7 items-center gap-1 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">JSON</button>
+                  <button onclick="openProfileModal()"
+                    class="inline-flex h-7 items-center gap-1 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">JSON</button>
                 </div>
               </div>
               <div class="p-5">
                 <div id="setupCvList" class="flex flex-col gap-2"></div>
                 <div class="mt-3 flex flex-wrap gap-2 border-t border-zinc-200 pt-3 dark:border-zinc-800">
-                  <input id="newCvKeyword" type="text" placeholder="Keyword (e.g. role or skill)..." class="h-8 min-w-[140px] flex-1 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
-                  <button onclick="triggerAddCvRule()" class="inline-flex h-8 items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-3 text-xs font-medium text-zinc-800 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
-                    <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                  <input id="newCvKeyword" type="text" placeholder="Keyword (e.g. role or skill)..."
+                    class="h-8 min-w-[140px] flex-1 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+                  <button onclick="triggerAddCvRule()"
+                    class="inline-flex h-8 items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-3 text-xs font-medium text-zinc-800 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
+                    <svg class="ico ico-sm" viewBox="0 0 24 24">
+                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                      <polyline points="17 8 12 3 7 8" />
+                      <line x1="12" y1="3" x2="12" y2="15" />
+                    </svg>
                     Add CV Rule
                   </button>
                 </div>
-                <input type="file" id="hiddenCvFile" accept=".pdf,.doc,.docx" class="hidden" onchange="handleCvFileSelected(event)" />
+                <input type="file" id="hiddenCvFile" accept=".pdf,.doc,.docx" class="hidden"
+                  onchange="handleCvFileSelected(event)" />
               </div>
             </div>
           </div>
 
           <!-- Candidate Profile & Search Settings Card -->
           <div class="rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
-            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-5 py-3.5 dark:border-zinc-800">
+            <div
+              class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-5 py-3.5 dark:border-zinc-800">
               <div>
                 <h2 class="text-sm font-semibold">Candidate Profile &amp; Search Settings</h2>
-                <p class="text-xs text-zinc-500">Terisi otomatis saat upload CV PDF, dan bisa kamu sesuaikan kapan saja.</p>
+                <p class="text-xs text-zinc-500">Terisi otomatis saat upload CV PDF, dan bisa kamu sesuaikan kapan saja.
+                </p>
               </div>
-              <button onclick="saveQuickProfile()" class="h-8 rounded-md bg-blue-600 px-3.5 text-xs font-medium text-white hover:bg-blue-700">Save Profile &amp; Settings</button>
+              <button onclick="saveQuickProfile()"
+                class="h-8 rounded-md bg-blue-600 px-3.5 text-xs font-medium text-white hover:bg-blue-700">Save Profile
+                &amp; Settings</button>
             </div>
             <div class="grid grid-cols-1 gap-3.5 p-5 sm:grid-cols-2 lg:grid-cols-3">
               <div class="flex flex-col gap-1">
                 <label for="qpFullName" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Full Name</label>
-                <input id="qpFullName" type="text" placeholder="Nama lengkap" class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+                <input id="qpFullName" type="text" placeholder="Nama lengkap"
+                  class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
               </div>
               <div class="flex flex-col gap-1">
                 <label for="qpEmail" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Email</label>
-                <input id="qpEmail" type="email" placeholder="email@domain.com" class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+                <input id="qpEmail" type="email" placeholder="email@domain.com"
+                  class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
               </div>
               <div class="flex flex-col gap-1">
-                <label for="qpPhone" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Phone / WhatsApp</label>
-                <input id="qpPhone" type="text" placeholder="+62812..." class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+                <label for="qpPhone" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Phone /
+                  WhatsApp</label>
+                <input id="qpPhone" type="text" placeholder="+62812..."
+                  class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
               </div>
               <div class="flex flex-col gap-1">
                 <label for="qpCity" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">City</label>
-                <input id="qpCity" type="text" placeholder="e.g. Yogyakarta, Jakarta" class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+                <input id="qpCity" type="text" placeholder="e.g. Yogyakarta, Jakarta"
+                  class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
               </div>
               <div class="flex flex-col gap-1">
-                <label for="qpLinkedin" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">LinkedIn URL</label>
-                <input id="qpLinkedin" type="text" placeholder="https://www.linkedin.com/in/..." class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+                <label for="qpLinkedin" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">LinkedIn
+                  URL</label>
+                <input id="qpLinkedin" type="text" placeholder="https://www.linkedin.com/in/..."
+                  class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
               </div>
               <div class="flex flex-col gap-1">
-                <label for="qpPortfolio" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Portfolio / GitHub URL</label>
-                <input id="qpPortfolio" type="text" placeholder="https://..." class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+                <label for="qpPortfolio" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Portfolio / GitHub
+                  URL</label>
+                <input id="qpPortfolio" type="text" placeholder="https://..."
+                  class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
               </div>
               <div class="flex flex-col gap-1">
-                <label for="qpCurrentSalary" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Current Salary (IDR)</label>
-                <input id="qpCurrentSalary" type="text" inputmode="numeric" placeholder="e.g. 6.500.000" oninput="formatSalaryInput(this)" class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+                <label for="qpCurrentSalary" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Current Salary
+                  (IDR)</label>
+                <input id="qpCurrentSalary" type="text" inputmode="numeric" placeholder="e.g. 6.500.000"
+                  oninput="formatSalaryInput(this)"
+                  class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
               </div>
               <div class="flex flex-col gap-1 sm:col-span-2">
-                <label for="qpSalaryMin" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Expected Salary Range (IDR)</label>
+                <label for="qpSalaryMin" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Expected Salary
+                  Range (IDR)</label>
                 <div class="flex items-center gap-2">
-                  <input id="qpSalaryMin" type="text" inputmode="numeric" placeholder="Min (e.g. 8.000.000)" oninput="formatSalaryInput(this)" class="h-8 min-w-0 flex-1 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+                  <input id="qpSalaryMin" type="text" inputmode="numeric" placeholder="Min (e.g. 8.000.000)"
+                    oninput="formatSalaryInput(this)"
+                    class="h-8 min-w-0 flex-1 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
                   <span class="text-xs text-zinc-400">–</span>
-                  <input id="qpSalaryMax" type="text" inputmode="numeric" placeholder="Max (e.g. 12.000.000)" oninput="formatSalaryInput(this)" class="h-8 min-w-0 flex-1 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+                  <input id="qpSalaryMax" type="text" inputmode="numeric" placeholder="Max (e.g. 12.000.000)"
+                    oninput="formatSalaryInput(this)"
+                    class="h-8 min-w-0 flex-1 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
                 </div>
               </div>
               <div class="flex flex-col gap-1">
-                <label for="qpNotice" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Notice Period (days)</label>
-                <input id="qpNotice" type="text" placeholder="e.g. 30" class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+                <label for="qpNotice" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Notice Period
+                  (days)</label>
+                <input id="qpNotice" type="text" placeholder="e.g. 30"
+                  class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
               </div>
               <div class="flex flex-col gap-1">
-                <label for="qpExp" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Years of Experience</label>
-                <input id="qpExp" type="text" placeholder="e.g. 2" class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+                <label for="qpExp" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Years of
+                  Experience</label>
+                <input id="qpExp" type="text" placeholder="e.g. 2"
+                  class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
               </div>
               <div class="flex flex-col gap-1">
-                <label for="qpLocations" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Locations (comma-separated)</label>
-                <input id="qpLocations" type="text" placeholder="Yogyakarta, Indonesia, Remote" class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+                <label for="qpLocations" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Locations
+                  (comma-separated)</label>
+                <input id="qpLocations" type="text" placeholder="Yogyakarta, Indonesia, Remote"
+                  class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
               </div>
               <div class="flex flex-col gap-1 sm:col-span-2">
-                <label for="qpKeywords" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Target Roles / Search Keywords (comma-separated)</label>
-                <input id="qpKeywords" type="text" placeholder="Otomatis terisi dari CV..." class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+                <label for="qpKeywords" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Target Roles /
+                  Search Keywords (comma-separated)</label>
+                <input id="qpKeywords" type="text" placeholder="Otomatis terisi dari CV..."
+                  class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
               </div>
               <div class="flex flex-col gap-1">
-                <label for="qpBlocked" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Blocked Companies</label>
-                <input id="qpBlocked" type="text" placeholder="company-a, company-b" class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+                <label for="qpBlocked" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Blocked
+                  Companies</label>
+                <input id="qpBlocked" type="text" placeholder="company-a, company-b"
+                  class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
               </div>
               <div class="flex flex-col gap-1 sm:col-span-2 lg:col-span-3">
-                <label for="qpCoverNote" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Default Cover Note</label>
-                <textarea id="qpCoverNote" rows="2" placeholder="Ringkasan singkat untuk pesan lamaran..." class="rounded-md border border-zinc-300 bg-white p-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950"></textarea>
+                <label for="qpCoverNote" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Default Cover
+                  Note</label>
+                <textarea id="qpCoverNote" rows="2" placeholder="Ringkasan singkat untuk pesan lamaran..."
+                  class="rounded-md border border-zinc-300 bg-white p-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950"></textarea>
               </div>
             </div>
           </div>
@@ -379,12 +561,15 @@
           <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <!-- Visual Blacklist & Exclude Keywords -->
             <div class="rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
-              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-5 py-3.5 dark:border-zinc-800">
+              <div
+                class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-5 py-3.5 dark:border-zinc-800">
                 <div>
                   <h2 class="text-sm font-semibold">Filters &amp; Blacklist Manager</h2>
                   <p class="text-xs text-zinc-500">Kelola kata terlarang &amp; perusahaan diblokir tanpa edit JSON.</p>
                 </div>
-                <button onclick="saveVisualFilters()" class="h-7 rounded-md bg-blue-600 px-3 text-xs font-medium text-white hover:bg-blue-700">Save Filters</button>
+                <button onclick="saveVisualFilters()"
+                  class="h-7 rounded-md bg-blue-600 px-3 text-xs font-medium text-white hover:bg-blue-700">Save
+                  Filters</button>
               </div>
               <div class="flex flex-col gap-3.5 p-5">
                 <div>
@@ -392,21 +577,28 @@
                     <span class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Exclude Title Keywords</span>
                     <label class="inline-flex items-center gap-1.5 text-[11px] text-zinc-500">
                       <span>Min Score</span>
-                      <input id="fltMinScore" type="number" min="0" max="50" value="1" class="h-6 w-14 rounded border border-zinc-300 bg-white px-1.5 text-center font-mono text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+                      <input id="fltMinScore" type="number" min="0" max="50" value="1"
+                        class="h-6 w-14 rounded border border-zinc-300 bg-white px-1.5 text-center font-mono text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
                     </label>
                   </div>
                   <div id="excludeKwChips" class="mb-2 flex flex-wrap gap-1.5"></div>
                   <div class="flex gap-1.5">
-                    <input id="addExcludeKwInput" type="text" placeholder="e.g. intern, sales, telemarketing..." onkeydown="if(event.key==='Enter'){event.preventDefault();addExcludeKwChip();}" class="h-7 flex-1 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
-                    <button onclick="addExcludeKwChip()" class="h-7 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800">Add</button>
+                    <input id="addExcludeKwInput" type="text" placeholder="e.g. intern, sales, telemarketing..."
+                      onkeydown="if(event.key==='Enter'){event.preventDefault();addExcludeKwChip();}"
+                      class="h-7 flex-1 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+                    <button onclick="addExcludeKwChip()"
+                      class="h-7 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800">Add</button>
                   </div>
                 </div>
                 <div class="border-t border-zinc-200 pt-3 dark:border-zinc-800">
                   <div class="mb-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-300">Blocked Companies</div>
                   <div id="blockedCompChips" class="mb-2 flex flex-wrap gap-1.5"></div>
                   <div class="flex gap-1.5">
-                    <input id="addBlockedCompInput" type="text" placeholder="Company name to block..." onkeydown="if(event.key==='Enter'){event.preventDefault();addBlockedCompChip();}" class="h-7 flex-1 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
-                    <button onclick="addBlockedCompChip()" class="h-7 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800">Block</button>
+                    <input id="addBlockedCompInput" type="text" placeholder="Company name to block..."
+                      onkeydown="if(event.key==='Enter'){event.preventDefault();addBlockedCompChip();}"
+                      class="h-7 flex-1 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+                    <button onclick="addBlockedCompChip()"
+                      class="h-7 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800">Block</button>
                   </div>
                 </div>
               </div>
@@ -416,26 +608,42 @@
             <div class="rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
               <div class="border-b border-zinc-200 px-5 py-3.5 dark:border-zinc-800">
                 <h2 class="text-sm font-semibold">Backup &amp; Restore Workspace</h2>
-                <p class="text-xs text-zinc-500">Export / import semua profil, CV PDF, &amp; database lamaran dalam 1 file ZIP.</p>
+                <p class="text-xs text-zinc-500">Export / import semua profil, CV PDF, &amp; database lamaran dalam 1
+                  file ZIP.</p>
               </div>
               <div class="flex flex-col gap-3 p-5">
-                <div class="rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-xs text-zinc-600 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-300">
-                  <div class="font-medium text-zinc-800 dark:text-zinc-100">Persistent Data Folder (aman saat reinstall / update):</div>
+                <div
+                  class="rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-xs text-zinc-600 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-300">
+                  <div class="font-medium text-zinc-800 dark:text-zinc-100">Persistent Data Folder (aman saat reinstall
+                    / update):</div>
                   <div class="mt-1 flex items-center justify-between gap-2">
                     <code id="dataDirPath" class="truncate font-mono text-[11px] text-zinc-500">—</code>
-                    <button onclick="openDataFolder()" class="shrink-0 rounded border border-zinc-300 bg-white px-2 py-0.5 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">Open Folder</button>
+                    <button onclick="openDataFolder()"
+                      class="shrink-0 rounded border border-zinc-300 bg-white px-2 py-0.5 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">Open
+                      Folder</button>
                   </div>
                 </div>
                 <div class="flex flex-wrap gap-2">
-                  <a href="/api/backup/export" class="inline-flex h-8 items-center gap-1.5 rounded-md bg-blue-600 px-3.5 text-xs font-medium text-white hover:bg-blue-700">
-                    <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                  <a href="/api/backup/export"
+                    class="inline-flex h-8 items-center gap-1.5 rounded-md bg-blue-600 px-3.5 text-xs font-medium text-white hover:bg-blue-700">
+                    <svg class="ico ico-sm" viewBox="0 0 24 24">
+                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                      <polyline points="7 10 12 15 17 10" />
+                      <line x1="12" y1="15" x2="12" y2="3" />
+                    </svg>
                     <span>Download Backup ZIP</span>
                   </a>
-                  <button onclick="document.getElementById('backupZipInput').click()" class="inline-flex h-8 items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-3.5 text-xs font-medium text-zinc-800 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
-                    <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                  <button onclick="document.getElementById('backupZipInput').click()"
+                    class="inline-flex h-8 items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-3.5 text-xs font-medium text-zinc-800 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
+                    <svg class="ico ico-sm" viewBox="0 0 24 24">
+                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                      <polyline points="17 8 12 3 7 8" />
+                      <line x1="12" y1="3" x2="12" y2="15" />
+                    </svg>
                     <span>Restore from ZIP</span>
                   </button>
-                  <input id="backupZipInput" type="file" accept=".zip" class="hidden" onchange="handleBackupRestore(event)" />
+                  <input id="backupZipInput" type="file" accept=".zip" class="hidden"
+                    onchange="handleBackupRestore(event)" />
                 </div>
               </div>
             </div>
@@ -445,17 +653,21 @@
           <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <!-- AI Assistant Card -->
             <div class="rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
-              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-5 py-3.5 dark:border-zinc-800">
+              <div
+                class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-5 py-3.5 dark:border-zinc-800">
                 <div>
                   <h2 class="text-sm font-semibold">AI Writing Assistant (Optional BYOK)</h2>
-                  <p class="text-xs text-zinc-500">Default 100% gratis (Offline Template). Tambah API Key untuk hasil lebih personal.</p>
+                  <p class="text-xs text-zinc-500">Default 100% gratis (Offline Template). Tambah API Key untuk hasil
+                    lebih personal.</p>
                 </div>
-                <span id="aiKeyBadge" class="inline-flex items-center rounded-full border border-zinc-200 bg-zinc-100 px-2 py-0.5 text-[10.5px] font-semibold text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">Offline</span>
+                <span id="aiKeyBadge"
+                  class="inline-flex items-center rounded-full border border-zinc-200 bg-zinc-100 px-2 py-0.5 text-[10.5px] font-semibold text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">Offline</span>
               </div>
               <div class="grid grid-cols-1 gap-3 p-5 sm:grid-cols-2">
                 <div class="flex flex-col gap-1">
                   <label for="aiProvider" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Provider</label>
-                  <select id="aiProvider" class="ui-select h-8 rounded-md border border-zinc-300 bg-white pl-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950">
+                  <select id="aiProvider"
+                    class="ui-select h-8 rounded-md border border-zinc-300 bg-white pl-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950">
                     <option value="offline">Offline Smart Template (Free)</option>
                     <option value="gemini">Google Gemini (gemini-2.0-flash)</option>
                     <option value="openai">OpenAI / OpenRouter / Groq</option>
@@ -463,29 +675,39 @@
                   </select>
                 </div>
                 <div class="flex flex-col gap-1">
-                  <label for="aiModel" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Model (optional)</label>
-                  <input id="aiModel" type="text" placeholder="e.g. gemini-2.0-flash / gpt-4o-mini" class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+                  <label for="aiModel" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Model
+                    (optional)</label>
+                  <input id="aiModel" type="text" placeholder="e.g. gemini-2.0-flash / gpt-4o-mini"
+                    class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
                 </div>
                 <div class="flex flex-col gap-1">
-                  <label for="aiApiKey" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">API Key (stored locally only)</label>
-                  <input id="aiApiKey" type="password" placeholder="Leave blank to keep existing key" class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+                  <label for="aiApiKey" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">API Key (stored
+                    locally only)</label>
+                  <input id="aiApiKey" type="password" placeholder="Leave blank to keep existing key"
+                    class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
                 </div>
                 <div class="flex flex-col gap-1">
-                  <label for="aiBaseUrl" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Base URL (OpenAI-compat / Ollama)</label>
-                  <input id="aiBaseUrl" type="text" placeholder="Optional (e.g. http://127.0.0.1:11434)" class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+                  <label for="aiBaseUrl" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Base URL
+                    (OpenAI-compat / Ollama)</label>
+                  <input id="aiBaseUrl" type="text" placeholder="Optional (e.g. http://127.0.0.1:11434)"
+                    class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
                 </div>
                 <div class="flex justify-end sm:col-span-2">
-                  <button onclick="saveIntegrations()" class="h-8 rounded-md bg-blue-600 px-3.5 text-xs font-medium text-white hover:bg-blue-700">Save AI Settings</button>
+                  <button onclick="saveIntegrations()"
+                    class="h-8 rounded-md bg-blue-600 px-3.5 text-xs font-medium text-white hover:bg-blue-700">Save AI
+                    Settings</button>
                 </div>
               </div>
             </div>
 
             <!-- Telegram Alerts Card -->
             <div class="rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
-              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-5 py-3.5 dark:border-zinc-800">
+              <div
+                class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-5 py-3.5 dark:border-zinc-800">
                 <div>
                   <h2 class="text-sm font-semibold">Telegram Alerts (Auto-Watch)</h2>
-                  <p class="text-xs text-zinc-500">Kirim notif lowongan fresh skor tinggi langsung ke HP via Bot Telegram.</p>
+                  <p class="text-xs text-zinc-500">Kirim notif lowongan fresh skor tinggi langsung ke HP via Bot
+                    Telegram.</p>
                 </div>
                 <label class="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium">
                   <input type="checkbox" id="tgEnabled" />
@@ -494,20 +716,218 @@
               </div>
               <div class="grid grid-cols-1 gap-3 p-5 sm:grid-cols-2">
                 <div class="flex flex-col gap-1 sm:col-span-2">
-                  <label for="tgBotToken" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Bot Token (from @BotFather)</label>
-                  <input id="tgBotToken" type="password" placeholder="Leave blank to keep saved token" class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+                  <label for="tgBotToken" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Bot Token (from
+                    @BotFather)</label>
+                  <input id="tgBotToken" type="password" placeholder="Leave blank to keep saved token"
+                    class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
                 </div>
                 <div class="flex flex-col gap-1">
-                  <label for="tgChatId" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Chat ID (from @userinfobot)</label>
-                  <input id="tgChatId" type="text" placeholder="e.g. 123456789" class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+                  <label for="tgChatId" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Chat ID (from
+                    @userinfobot)</label>
+                  <input id="tgChatId" type="text" placeholder="e.g. 123456789"
+                    class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
                 </div>
                 <div class="flex flex-col gap-1">
-                  <label for="tgMinScore" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Alert Min Score</label>
-                  <input id="tgMinScore" type="number" min="1" max="50" value="6" class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 font-mono text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+                  <label for="tgMinScore" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Alert Min
+                    Score</label>
+                  <input id="tgMinScore" type="number" min="1" max="50" value="6"
+                    class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 font-mono text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
                 </div>
                 <div class="flex flex-wrap justify-end gap-2 sm:col-span-2">
-                  <button onclick="testTelegramAlert()" class="h-8 rounded-md border border-zinc-300 bg-white px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">Send Test</button>
-                  <button onclick="saveIntegrations()" class="h-8 rounded-md bg-blue-600 px-3.5 text-xs font-medium text-white hover:bg-blue-700">Save Telegram</button>
+                  <button onclick="testTelegramAlert()"
+                    class="h-8 rounded-md border border-zinc-300 bg-white px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">Send
+                    Test</button>
+                  <button onclick="saveIntegrations()"
+                    class="h-8 rounded-md bg-blue-600 px-3.5 text-xs font-medium text-white hover:bg-blue-700">Save
+                    Telegram</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Visual Filter & Blacklist Manager + Backup -->
+          <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <!-- Visual Blacklist & Exclude Keywords -->
+            <div class="rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
+              <div
+                class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-5 py-3.5 dark:border-zinc-800">
+                <div>
+                  <h2 class="text-sm font-semibold">Filters &amp; Blacklist Manager</h2>
+                  <p class="text-xs text-zinc-500">Kelola kata terlarang &amp; perusahaan diblokir tanpa edit JSON.</p>
+                </div>
+                <button onclick="saveVisualFilters()"
+                  class="h-7 rounded-md bg-blue-600 px-3 text-xs font-medium text-white hover:bg-blue-700">Save
+                  Filters</button>
+              </div>
+              <div class="flex flex-col gap-3.5 p-5">
+                <div>
+                  <div class="mb-1.5 flex items-center justify-between">
+                    <span class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Exclude Title Keywords</span>
+                    <label class="inline-flex items-center gap-1.5 text-[11px] text-zinc-500">
+                      <span>Min Score</span>
+                      <input id="fltMinScore" type="number" min="0" max="50" value="1"
+                        class="h-6 w-14 rounded border border-zinc-300 bg-white px-1.5 text-center font-mono text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+                    </label>
+                  </div>
+                  <div id="excludeKwChips" class="mb-2 flex flex-wrap gap-1.5"></div>
+                  <div class="flex gap-1.5">
+                    <input id="addExcludeKwInput" type="text" placeholder="e.g. intern, sales, telemarketing..."
+                      onkeydown="if(event.key==='Enter'){event.preventDefault();addExcludeKwChip();}"
+                      class="h-7 flex-1 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+                    <button onclick="addExcludeKwChip()"
+                      class="h-7 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800">Add</button>
+                  </div>
+                </div>
+                <div class="border-t border-zinc-200 pt-3 dark:border-zinc-800">
+                  <div class="mb-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-300">Blocked Companies</div>
+                  <div id="blockedCompChips" class="mb-2 flex flex-wrap gap-1.5"></div>
+                  <div class="flex gap-1.5">
+                    <input id="addBlockedCompInput" type="text" placeholder="Company name to block..."
+                      onkeydown="if(event.key==='Enter'){event.preventDefault();addBlockedCompChip();}"
+                      class="h-7 flex-1 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+                    <button onclick="addBlockedCompChip()"
+                      class="h-7 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800">Block</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 1-Click Backup & Restore -->
+            <div class="rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
+              <div class="border-b border-zinc-200 px-5 py-3.5 dark:border-zinc-800">
+                <h2 class="text-sm font-semibold">Backup &amp; Restore Workspace</h2>
+                <p class="text-xs text-zinc-500">Export / import semua profil, CV PDF, &amp; database lamaran dalam 1
+                  file ZIP.</p>
+              </div>
+              <div class="flex flex-col gap-3 p-5">
+                <div
+                  class="rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-xs text-zinc-600 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-300">
+                  <div class="font-medium text-zinc-800 dark:text-zinc-100">Persistent Data Folder (aman saat reinstall
+                    / update):</div>
+                  <div class="mt-1 flex items-center justify-between gap-2">
+                    <code id="dataDirPath" class="truncate font-mono text-[11px] text-zinc-500">—</code>
+                    <button onclick="openDataFolder()"
+                      class="shrink-0 rounded border border-zinc-300 bg-white px-2 py-0.5 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">Open
+                      Folder</button>
+                  </div>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  <a href="/api/backup/export"
+                    class="inline-flex h-8 items-center gap-1.5 rounded-md bg-blue-600 px-3.5 text-xs font-medium text-white hover:bg-blue-700">
+                    <svg class="ico ico-sm" viewBox="0 0 24 24">
+                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                      <polyline points="7 10 12 15 17 10" />
+                      <line x1="12" y1="15" x2="12" y2="3" />
+                    </svg>
+                    <span>Download Backup ZIP</span>
+                  </a>
+                  <button onclick="document.getElementById('backupZipInput').click()"
+                    class="inline-flex h-8 items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-3.5 text-xs font-medium text-zinc-800 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
+                    <svg class="ico ico-sm" viewBox="0 0 24 24">
+                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                      <polyline points="17 8 12 3 7 8" />
+                      <line x1="12" y1="3" x2="12" y2="15" />
+                    </svg>
+                    <span>Restore from ZIP</span>
+                  </button>
+                  <input id="backupZipInput" type="file" accept=".zip" class="hidden"
+                    onchange="handleBackupRestore(event)" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- AI Assistant (BYOK) & Telegram Alerts -->
+          <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <!-- AI Assistant Card -->
+            <div class="rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
+              <div
+                class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-5 py-3.5 dark:border-zinc-800">
+                <div>
+                  <h2 class="text-sm font-semibold">AI Writing Assistant (Optional BYOK)</h2>
+                  <p class="text-xs text-zinc-500">Default 100% gratis (Offline Template). Tambah API Key untuk hasil
+                    lebih personal.</p>
+                </div>
+                <span id="aiKeyBadge"
+                  class="inline-flex items-center rounded-full border border-zinc-200 bg-zinc-100 px-2 py-0.5 text-[10.5px] font-semibold text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">Offline</span>
+              </div>
+              <div class="grid grid-cols-1 gap-3 p-5 sm:grid-cols-2">
+                <div class="flex flex-col gap-1">
+                  <label for="aiProvider" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Provider</label>
+                  <select id="aiProvider"
+                    class="ui-select h-8 rounded-md border border-zinc-300 bg-white pl-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950">
+                    <option value="offline">Offline Smart Template (Free)</option>
+                    <option value="gemini">Google Gemini (gemini-2.0-flash)</option>
+                    <option value="openai">OpenAI / OpenRouter / Groq</option>
+                    <option value="ollama">Ollama (Local Free LLM)</option>
+                  </select>
+                </div>
+                <div class="flex flex-col gap-1">
+                  <label for="aiModel" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Model
+                    (optional)</label>
+                  <input id="aiModel" type="text" placeholder="e.g. gemini-2.0-flash / gpt-4o-mini"
+                    class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+                </div>
+                <div class="flex flex-col gap-1">
+                  <label for="aiApiKey" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">API Key (stored
+                    locally only)</label>
+                  <input id="aiApiKey" type="password" placeholder="Leave blank to keep existing key"
+                    class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+                </div>
+                <div class="flex flex-col gap-1">
+                  <label for="aiBaseUrl" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Base URL
+                    (OpenAI-compat / Ollama)</label>
+                  <input id="aiBaseUrl" type="text" placeholder="Optional (e.g. http://127.0.0.1:11434)"
+                    class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+                </div>
+                <div class="flex justify-end sm:col-span-2">
+                  <button onclick="saveIntegrations()"
+                    class="h-8 rounded-md bg-blue-600 px-3.5 text-xs font-medium text-white hover:bg-blue-700">Save AI
+                    Settings</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Telegram Alerts Card -->
+            <div class="rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
+              <div
+                class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-5 py-3.5 dark:border-zinc-800">
+                <div>
+                  <h2 class="text-sm font-semibold">Telegram Alerts (Auto-Watch)</h2>
+                  <p class="text-xs text-zinc-500">Kirim notif lowongan fresh skor tinggi langsung ke HP via Bot
+                    Telegram.</p>
+                </div>
+                <label class="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium">
+                  <input type="checkbox" id="tgEnabled" />
+                  <span>Enabled</span>
+                </label>
+              </div>
+              <div class="grid grid-cols-1 gap-3 p-5 sm:grid-cols-2">
+                <div class="flex flex-col gap-1 sm:col-span-2">
+                  <label for="tgBotToken" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Bot Token (from
+                    @BotFather)</label>
+                  <input id="tgBotToken" type="password" placeholder="Leave blank to keep saved token"
+                    class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+                </div>
+                <div class="flex flex-col gap-1">
+                  <label for="tgChatId" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Chat ID (from
+                    @userinfobot)</label>
+                  <input id="tgChatId" type="text" placeholder="e.g. 123456789"
+                    class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+                </div>
+                <div class="flex flex-col gap-1">
+                  <label for="tgMinScore" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Alert Min
+                    Score</label>
+                  <input id="tgMinScore" type="number" min="1" max="50" value="6"
+                    class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 font-mono text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+                </div>
+                <div class="flex flex-wrap justify-end gap-2 sm:col-span-2">
+                  <button onclick="testTelegramAlert()"
+                    class="h-8 rounded-md border border-zinc-300 bg-white px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">Send
+                    Test</button>
+                  <button onclick="saveIntegrations()"
+                    class="h-8 rounded-md bg-blue-600 px-3.5 text-xs font-medium text-white hover:bg-blue-700">Save
+                    Telegram</button>
                 </div>
               </div>
             </div>
@@ -517,21 +937,30 @@
         <!-- VIEW 02: SEARCH JOBS -->
         <section id="view-search" class="view hidden flex-col gap-4">
           <div class="rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
-            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-5 py-3.5 dark:border-zinc-800">
+            <div
+              class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-5 py-3.5 dark:border-zinc-800">
               <div>
                 <h2 class="text-sm font-semibold">Scan Job Boards</h2>
-                <p id="searchMetaDesc" class="text-xs text-zinc-500">Menggunakan keyword &amp; bobot CV dari profile.json</p>
+                <p id="searchMetaDesc" class="text-xs text-zinc-500">Menggunakan keyword &amp; bobot CV dari
+                  profile.json</p>
               </div>
-              <button onclick="toggleAllPlatforms()" class="h-7 rounded-md px-2.5 text-xs font-medium text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800">Toggle all</button>
+              <button onclick="toggleAllPlatforms()"
+                class="h-7 rounded-md px-2.5 text-xs font-medium text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800">Toggle
+                all</button>
             </div>
             <div class="flex flex-col gap-4 p-5">
               <div id="platformChecks" class="flex flex-wrap gap-2"></div>
 
-              <div class="flex flex-wrap items-center gap-3 rounded-lg border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-950/60">
+              <div
+                class="flex flex-wrap items-center gap-3 rounded-lg border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-950/60">
                 <label class="inline-flex items-center gap-2 text-xs text-zinc-700 dark:text-zinc-300">
-                  <svg class="ico ico-sm text-zinc-400" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
+                  <svg class="ico ico-sm text-zinc-400" viewBox="0 0 24 24">
+                    <circle cx="12" cy="12" r="9" />
+                    <polyline points="12 7 12 12 15 15" />
+                  </svg>
                   <span>Posted within</span>
-                  <select id="searchWithin" class="ui-select h-8 rounded-md border border-zinc-300 bg-white pl-2.5 text-xs text-zinc-800 outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
+                  <select id="searchWithin"
+                    class="ui-select h-8 rounded-md border border-zinc-300 bg-white pl-2.5 text-xs text-zinc-800 outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
                     <option value="">Any time</option>
                     <option value="30">Last 30 minutes</option>
                     <option value="60">Last 1 hour</option>
@@ -542,13 +971,15 @@
                     <option value="10080">Last 7 days</option>
                   </select>
                 </label>
-                <label class="inline-flex cursor-pointer items-center gap-2 rounded-md border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
+                <label
+                  class="inline-flex cursor-pointer items-center gap-2 rounded-md border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
                   <input type="checkbox" id="searchEarlyOnly" />
                   <span>Under 10 applicants (LinkedIn)</span>
                 </label>
                 <label class="inline-flex items-center gap-2 text-xs text-zinc-700 dark:text-zinc-300">
                   <span>Speed</span>
-                  <select id="searchWorkers" class="ui-select h-8 rounded-md border border-zinc-300 bg-white pl-2.5 text-xs text-zinc-800 outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
+                  <select id="searchWorkers"
+                    class="ui-select h-8 rounded-md border border-zinc-300 bg-white pl-2.5 text-xs text-zinc-800 outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
                     <option value="1">1 tab (Serial)</option>
                     <option value="2">2 tabs (Fast)</option>
                     <option value="3" selected>3 tabs (Turbo)</option>
@@ -557,42 +988,60 @@
                 </label>
                 <label class="inline-flex items-center gap-2 text-xs text-zinc-700 dark:text-zinc-300">
                   <span>Auto-watch</span>
-                  <select id="autoWatchSelect" onchange="updateAutoWatch(this.value)" class="ui-select h-8 rounded-md border border-zinc-300 bg-white pl-2.5 text-xs text-zinc-800 outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
+                  <select id="autoWatchSelect" onchange="updateAutoWatch(this.value)"
+                    class="ui-select h-8 rounded-md border border-zinc-300 bg-white pl-2.5 text-xs text-zinc-800 outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
                     <option value="0">Off</option>
                     <option value="30">Every 30m</option>
                     <option value="60">Every 60m</option>
                     <option value="120">Every 2h</option>
                   </select>
                 </label>
-                <button id="btnDesktopNotif" onclick="enableDesktopAlerts()" class="inline-flex h-8 items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
-                  <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                <button id="btnDesktopNotif" onclick="enableDesktopAlerts()"
+                  class="inline-flex h-8 items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
+                  <svg class="ico ico-sm" viewBox="0 0 24 24">
+                    <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                    <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                  </svg>
                   <span id="notifBtnLabel">Enable Alerts</span>
                 </button>
               </div>
 
-              <div id="searchProgressWrap" class="hidden rounded-lg border border-blue-200 bg-blue-50 p-3 dark:border-blue-900/60 dark:bg-blue-950/40">
+              <div id="searchProgressWrap"
+                class="hidden rounded-lg border border-blue-200 bg-blue-50 p-3 dark:border-blue-900/60 dark:bg-blue-950/40">
                 <div class="flex items-center justify-between text-xs font-semibold text-blue-700 dark:text-blue-300">
                   <span id="searchProgressLabel">Scanning...</span>
                   <span id="searchProgressCount" class="font-mono">0 / 0</span>
                 </div>
                 <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white dark:bg-zinc-800">
-                  <div id="searchProgressFill" class="h-full rounded-full bg-blue-600 transition-all duration-300" style="width:0%"></div>
+                  <div id="searchProgressFill" class="h-full rounded-full bg-blue-600 transition-all duration-300"
+                    style="width:0%"></div>
                 </div>
               </div>
 
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex flex-wrap gap-2">
-                  <button id="btnSearch" onclick="runSearch()" class="inline-flex h-8 items-center gap-1.5 rounded-md bg-blue-600 px-3.5 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50">
-                    <svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                  <button id="btnSearch" onclick="runSearch()"
+                    class="inline-flex h-8 items-center gap-1.5 rounded-md bg-blue-600 px-3.5 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50">
+                    <svg class="ico" viewBox="0 0 24 24">
+                      <circle cx="11" cy="11" r="7" />
+                      <path d="m20 20-3.5-3.5" />
+                    </svg>
                     Run Search
                   </button>
-                  <button id="btnStopSearch" onclick="stopSearch()" class="hidden h-8 items-center gap-1.5 rounded-md border border-red-200 bg-red-50 px-3 text-xs font-medium text-red-700 hover:bg-red-100 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300">
-                    <svg class="ico" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+                  <button id="btnStopSearch" onclick="stopSearch()"
+                    class="hidden h-8 items-center gap-1.5 rounded-md border border-red-200 bg-red-50 px-3 text-xs font-medium text-red-700 hover:bg-red-100 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300">
+                    <svg class="ico" viewBox="0 0 24 24">
+                      <rect x="6" y="6" width="12" height="12" rx="2" />
+                    </svg>
                     Stop Search
                   </button>
-                  <button onclick="setView('queue')" class="inline-flex h-8 items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">Open Queue</button>
+                  <button onclick="setView('queue')"
+                    class="inline-flex h-8 items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">Open
+                    Queue</button>
                 </div>
-                <button onclick="openResetModal()" class="inline-flex h-7 items-center gap-1.5 rounded-md border border-red-200 bg-red-50 px-2.5 text-xs font-medium text-red-700 hover:bg-red-100 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">Reset Database</button>
+                <button onclick="openResetModal()"
+                  class="inline-flex h-7 items-center gap-1.5 rounded-md border border-red-200 bg-red-50 px-2.5 text-xs font-medium text-red-700 hover:bg-red-100 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">Reset
+                  Database</button>
               </div>
             </div>
           </div>
@@ -601,33 +1050,47 @@
         <!-- VIEW 03: QUEUE & APPLY (Zero-overflow Responsive Card-List) -->
         <section id="view-queue" class="view flex flex-col gap-4">
           <!-- Upcoming Interviews Banner -->
-          <div id="upcomingInterviewsBanner" class="hidden flex-col gap-2 rounded-xl border border-indigo-200 bg-indigo-50/70 p-3.5 dark:border-indigo-900/60 dark:bg-indigo-950/30">
+          <div id="upcomingInterviewsBanner"
+            class="hidden flex-col gap-2 rounded-xl border border-indigo-200 bg-indigo-50/70 p-3.5 dark:border-indigo-900/60 dark:bg-indigo-950/30">
             <div class="flex items-center justify-between">
               <div class="flex items-center gap-2 text-xs font-semibold text-indigo-800 dark:text-indigo-300">
-                <svg class="ico ico-sm" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                <svg class="ico ico-sm" viewBox="0 0 24 24">
+                  <rect x="3" y="4" width="18" height="18" rx="2" />
+                  <line x1="16" y1="2" x2="16" y2="6" />
+                  <line x1="8" y1="2" x2="8" y2="6" />
+                  <line x1="3" y1="10" x2="21" y2="10" />
+                </svg>
                 <span>Upcoming Interviews</span>
               </div>
-              <button onclick="selectPipelineStatus('interview')" class="text-[11px] font-medium text-indigo-700 hover:underline dark:text-indigo-300">View all</button>
+              <button onclick="selectPipelineStatus('interview')"
+                class="text-[11px] font-medium text-indigo-700 hover:underline dark:text-indigo-300">View all</button>
             </div>
             <div id="upcomingInterviewsList" class="flex flex-wrap gap-2"></div>
           </div>
 
-          <div class="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
+          <div
+            class="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
             <!-- Dynamic Presets + Bulk Bar -->
-            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-4 py-2.5 dark:border-zinc-800">
+            <div
+              class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-4 py-2.5 dark:border-zinc-800">
               <div id="presetGroup" class="flex flex-wrap items-center gap-1.5">
-                <button class="preset-btn rounded-full bg-zinc-900 px-2.5 py-1 text-xs font-medium text-white dark:bg-white dark:text-zinc-900" onclick="applyPreset('all', this)">All</button>
+                <button
+                  class="preset-btn rounded-full bg-zinc-900 px-2.5 py-1 text-xs font-medium text-white dark:bg-white dark:text-zinc-900"
+                  onclick="applyPreset('all', this)">All</button>
                 <span id="shownCount" class="ml-1 font-mono text-[11.5px] text-zinc-400"></span>
               </div>
               <div id="bulkBar" class="flex items-center gap-1.5">
-                <span class="hidden font-mono text-[11px] text-zinc-400 md:inline">j/k move · p prepare · s skip · / search</span>
+                <span class="hidden font-mono text-[11px] text-zinc-400 md:inline">j/k move · p prepare · s skip · /
+                  search</span>
               </div>
             </div>
 
             <!-- Responsive Filter Grid (never overflows!) -->
-            <div class="flex flex-col gap-2 border-b border-zinc-200 bg-zinc-50/80 px-4 py-2.5 dark:border-zinc-800 dark:bg-zinc-950/40">
+            <div
+              class="flex flex-col gap-2 border-b border-zinc-200 bg-zinc-50/80 px-4 py-2.5 dark:border-zinc-800 dark:bg-zinc-950/40">
               <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-                <select id="filterStatus" onchange="loadJobs()" class="ui-select h-8 w-full rounded-md border border-zinc-300 bg-white pl-2.5 text-xs text-zinc-800 outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
+                <select id="filterStatus" onchange="loadJobs()"
+                  class="ui-select h-8 w-full rounded-md border border-zinc-300 bg-white pl-2.5 text-xs text-zinc-800 outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
                   <option value="">All statuses</option>
                   <option value="new" selected>New</option>
                   <option value="shortlisted">Shortlisted</option>
@@ -638,7 +1101,8 @@
                   <option value="skipped">Skipped</option>
                   <option value="failed">Failed</option>
                 </select>
-                <select id="filterPlatform" onchange="loadJobs()" class="ui-select h-8 w-full rounded-md border border-zinc-300 bg-white pl-2.5 text-xs text-zinc-800 outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
+                <select id="filterPlatform" onchange="loadJobs()"
+                  class="ui-select h-8 w-full rounded-md border border-zinc-300 bg-white pl-2.5 text-xs text-zinc-800 outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
                   <option value="">All platforms</option>
                   <option value="linkedin">LinkedIn</option>
                   <option value="jobstreet">JobStreet</option>
@@ -649,16 +1113,19 @@
                   <option value="ats">ATS (Greenhouse/Lever)</option>
                   <option value="remoteok">RemoteOK</option>
                 </select>
-                <select id="filterWorkMode" onchange="loadJobs()" class="ui-select h-8 w-full rounded-md border border-zinc-300 bg-white pl-2.5 text-xs text-zinc-800 outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
+                <select id="filterWorkMode" onchange="loadJobs()"
+                  class="ui-select h-8 w-full rounded-md border border-zinc-300 bg-white pl-2.5 text-xs text-zinc-800 outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
                   <option value="">All work modes</option>
                   <option value="remote">Remote / WFH</option>
                   <option value="hybrid">Hybrid</option>
                   <option value="onsite">Onsite / WFO</option>
                 </select>
-                <select id="filterLocation" onchange="loadJobs()" class="ui-select h-8 w-full rounded-md border border-zinc-300 bg-white pl-2.5 text-xs text-zinc-800 outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
+                <select id="filterLocation" onchange="loadJobs()"
+                  class="ui-select h-8 w-full rounded-md border border-zinc-300 bg-white pl-2.5 text-xs text-zinc-800 outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
                   <option value="">All locations</option>
                 </select>
-                <select id="sortJobs" onchange="onSortSelectChange()" class="ui-select h-8 w-full rounded-md border border-zinc-300 bg-white pl-2.5 text-xs text-zinc-800 outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
+                <select id="sortJobs" onchange="onSortSelectChange()"
+                  class="ui-select h-8 w-full rounded-md border border-zinc-300 bg-white pl-2.5 text-xs text-zinc-800 outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
                   <option value="score:desc">Sort: Best match</option>
                   <option value="salary:desc">Sort: Highest salary</option>
                   <option value="salary:asc">Sort: Lowest salary</option>
@@ -666,22 +1133,35 @@
                   <option value="title:asc">Sort: Title A–Z</option>
                   <option value="company:asc">Sort: Company A–Z</option>
                 </select>
-                <label class="inline-flex h-8 w-full cursor-pointer items-center justify-center gap-2 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
+                <label
+                  class="inline-flex h-8 w-full cursor-pointer items-center justify-center gap-2 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
                   <input type="checkbox" id="filterHasSalary" onchange="loadJobs()" />
                   <span>Has salary</span>
                 </label>
               </div>
               <div class="flex items-center gap-2">
                 <label class="inline-flex items-center gap-2 pl-0.5 text-xs text-zinc-500">
-                  <input type="checkbox" id="selectAllJobs" onchange="toggleSelectAllJobs(this.checked)" aria-label="Select all" />
+                  <input type="checkbox" id="selectAllJobs" onchange="toggleSelectAllJobs(this.checked)"
+                    aria-label="Select all" />
                 </label>
                 <div class="relative flex-1">
-                  <svg class="ico ico-sm pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-400" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-                  <input id="filterQuery" type="text" placeholder="Filter by title, company, or location..." oninput="loadJobs()" class="h-8 w-full rounded-md border border-zinc-300 bg-white pl-8 pr-3 text-xs outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 dark:border-zinc-700 dark:bg-zinc-900" />
+                  <svg class="ico ico-sm pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-400"
+                    viewBox="0 0 24 24">
+                    <circle cx="11" cy="11" r="7" />
+                    <path d="m20 20-3.5-3.5" />
+                  </svg>
+                  <input id="filterQuery" type="text" placeholder="Filter by title, company, or location..."
+                    oninput="loadJobs()"
+                    class="h-8 w-full rounded-md border border-zinc-300 bg-white pl-8 pr-3 text-xs outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 dark:border-zinc-700 dark:bg-zinc-900" />
                 </div>
-                <button onclick="resetQueueFilters()" class="h-8 rounded-md px-2.5 text-xs font-medium text-zinc-600 hover:bg-zinc-200/70 dark:text-zinc-300 dark:hover:bg-zinc-800">Clear</button>
-                <button onclick="refreshAll()" title="Refresh" class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
-                  <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+                <button onclick="resetQueueFilters()"
+                  class="h-8 rounded-md px-2.5 text-xs font-medium text-zinc-600 hover:bg-zinc-200/70 dark:text-zinc-300 dark:hover:bg-zinc-800">Clear</button>
+                <button onclick="refreshAll()" title="Refresh"
+                  class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
+                  <svg class="ico ico-sm" viewBox="0 0 24 24">
+                    <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                    <polyline points="21 3 21 9 15 9" />
+                  </svg>
                 </button>
               </div>
             </div>
@@ -695,18 +1175,55 @@
 
         <!-- VIEW 04: JOB TRACKER (Kanban Pipeline & Funnel Dashboard) -->
         <section id="view-tracker" class="view hidden flex-col gap-4">
+          <!-- Auto-Sync Portal & Gmail Status Bar -->
+          <div class="rounded-xl border border-zinc-200 bg-white p-4 shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div class="flex items-center gap-2">
+                  <h2 class="text-sm font-semibold">Auto-Sync Status Lamaran (Portal + Gmail)</h2>
+                  <span id="lastSyncBadge" class="hidden rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono text-[10.5px] font-medium text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">—</span>
+                </div>
+                <p class="mt-0.5 text-xs text-zinc-500">Cek otomatis halaman <em>My Applications</em> di tiap portal &amp; email balasan HR di Gmail via Chrome/Brave — otomatis pindah stage &amp; import lamaran baru. Juga jalan otomatis bersama Auto-Watch.</p>
+              </div>
+              <button id="btnSyncStatus" onclick="runPortalSync()" class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-blue-600 px-3.5 text-xs font-medium text-white shadow-xs transition hover:bg-blue-700 disabled:opacity-50">
+                <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+                <span>Sync All Portals + Gmail</span>
+              </button>
+            </div>
+            <div class="mt-3 flex flex-wrap items-center gap-2">
+              <div id="syncPortalChecks" class="flex flex-wrap items-center gap-1.5"></div>
+              <label class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium transition has-[:checked]:border-blue-300 has-[:checked]:bg-blue-50 has-[:checked]:text-blue-700 dark:border-zinc-700 dark:bg-zinc-800/70 dark:has-[:checked]:border-blue-800 dark:has-[:checked]:bg-blue-950/50 dark:has-[:checked]:text-blue-300">
+                <input type="checkbox" id="syncIncludeGmail" checked />
+                <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="4" fill="#EA4335"/><path fill="#fff" d="M4.5 7.5 12 13l7.5-5.5v9.5a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1v-9.5Zm15-1.5-7.5 5.4L4.5 6h15Z"/></svg>
+                <span>Gmail HR Inbox</span>
+              </label>
+              <label class="ml-auto inline-flex cursor-pointer items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-400">
+                <input type="checkbox" id="syncImportMissing" checked />
+                <span>Auto-import lamaran dari luar app</span>
+              </label>
+            </div>
+          </div>
+
           <!-- Funnel KPI Strip -->
           <div id="trackerKpiRow" class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"></div>
 
           <!-- Tracker Filter Toolbar -->
-          <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-white px-4 py-2.5 shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
+          <div
+            class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-white px-4 py-2.5 shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
             <div class="relative min-w-[200px] flex-1">
-              <svg class="ico ico-sm pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-400" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-              <input id="trackerQuery" type="text" placeholder="Filter tracked jobs by title, company, or note..." oninput="loadTrackerBoard()" class="h-8 w-full rounded-md border border-zinc-300 bg-white pl-8 pr-3 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+              <svg class="ico ico-sm pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-400"
+                viewBox="0 0 24 24">
+                <circle cx="11" cy="11" r="7" />
+                <path d="m20 20-3.5-3.5" />
+              </svg>
+              <input id="trackerQuery" type="text" placeholder="Filter tracked jobs by title, company, or note..."
+                oninput="loadTrackerBoard()"
+                class="h-8 w-full rounded-md border border-zinc-300 bg-white pl-8 pr-3 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
             </div>
             <div class="flex items-center gap-2 text-[11.5px] text-zinc-500">
               <span>Drag card antar kolom atau klik untuk detail &amp; jadwal interview</span>
-              <button onclick="loadTrackerBoard()" class="h-7 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">Refresh</button>
+              <button onclick="loadTrackerBoard()"
+                class="h-7 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">Refresh</button>
             </div>
           </div>
 
@@ -720,7 +1237,8 @@
             <div class="rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
               <div class="border-b border-zinc-200 px-5 py-3.5 dark:border-zinc-800">
                 <h2 class="text-sm font-semibold">Conversion by Resume (CV)</h2>
-                <p class="text-xs text-zinc-500">Perbandingan CV mana yang paling banyak menghasilkan Interview / Offer.</p>
+                <p class="text-xs text-zinc-500">Perbandingan CV mana yang paling banyak menghasilkan Interview / Offer.
+                </p>
               </div>
               <div id="insightsCvList" class="divide-y divide-zinc-200 dark:divide-zinc-800">
                 <div class="p-5 text-xs text-zinc-400">No applications recorded yet.</div>
@@ -740,133 +1258,196 @@
         </section>
 
         <!-- ACTIVITY LOG -->
-        <section class="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
-          <div onclick="toggleLogs()" class="flex cursor-pointer select-none items-center justify-between gap-2 px-4 py-2.5">
+        <section
+          class="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
+          <div onclick="toggleLogs()"
+            class="flex cursor-pointer select-none items-center justify-between gap-2 px-4 py-2.5">
             <div class="flex min-w-0 items-center gap-2">
-              <svg class="ico ico-sm text-zinc-400" viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+              <svg class="ico ico-sm text-zinc-400" viewBox="0 0 24 24">
+                <polyline points="4 17 10 11 4 5" />
+                <line x1="12" y1="19" x2="20" y2="19" />
+              </svg>
               <span class="text-xs font-semibold">Activity Log</span>
               <span id="lastLogPreview" class="truncate font-mono text-[11px] text-zinc-400">—</span>
             </div>
             <span id="logChevron" class="text-xs text-zinc-400">Hide</span>
           </div>
-          <div id="logBox" class="max-h-44 overflow-y-auto border-t border-zinc-200 bg-zinc-50 px-4 py-2.5 font-mono text-[11.5px] leading-relaxed dark:border-zinc-800 dark:bg-zinc-950/60"></div>
+          <div id="logBox"
+            class="max-h-44 overflow-y-auto border-t border-zinc-200 bg-zinc-50 px-4 py-2.5 font-mono text-[11.5px] leading-relaxed dark:border-zinc-800 dark:bg-zinc-950/60">
+          </div>
         </section>
       </main>
     </div>
   </div>
 
   <!-- PROFILE JSON MODAL -->
-  <div id="profileModal" onclick="if(event.target===this) closeProfileModal()" class="fixed inset-0 z-50 hidden place-items-center bg-zinc-950/50 p-4 backdrop-blur-[2px]">
-    <div class="w-full max-w-2xl overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xl dark:border-zinc-800 dark:bg-zinc-900">
+  <div id="profileModal" onclick="if(event.target===this) closeProfileModal()"
+    class="fixed inset-0 z-50 hidden place-items-center bg-zinc-950/50 p-4 backdrop-blur-[2px]">
+    <div
+      class="w-full max-w-2xl overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xl dark:border-zinc-800 dark:bg-zinc-900">
       <div class="flex items-center justify-between border-b border-zinc-200 px-5 py-3.5 dark:border-zinc-800">
         <div>
           <h2 class="text-sm font-semibold">Edit profile.json</h2>
           <p class="text-xs text-zinc-500">Disimpan langsung ke disk untuk search &amp; apply berikutnya.</p>
         </div>
-        <button onclick="closeProfileModal()" class="inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800">
-          <svg class="ico" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        <button onclick="closeProfileModal()"
+          class="inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800">
+          <svg class="ico" viewBox="0 0 24 24">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
         </button>
       </div>
-      <textarea id="profileEditor" spellcheck="false" class="h-96 w-full resize-y border-b border-zinc-200 bg-zinc-50 p-4 font-mono text-xs outline-none dark:border-zinc-800 dark:bg-zinc-950"></textarea>
+      <textarea id="profileEditor" spellcheck="false"
+        class="h-96 w-full resize-y border-b border-zinc-200 bg-zinc-50 p-4 font-mono text-xs outline-none dark:border-zinc-800 dark:bg-zinc-950"></textarea>
       <div class="flex justify-end gap-2 px-5 py-3">
-        <button onclick="closeProfileModal()" class="h-8 rounded-md border border-zinc-300 bg-white px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">Cancel</button>
-        <button onclick="saveProfile()" class="h-8 rounded-md bg-blue-600 px-3.5 text-xs font-medium text-white hover:bg-blue-700">Save changes</button>
+        <button onclick="closeProfileModal()"
+          class="h-8 rounded-md border border-zinc-300 bg-white px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">Cancel</button>
+        <button onclick="saveProfile()"
+          class="h-8 rounded-md bg-blue-600 px-3.5 text-xs font-medium text-white hover:bg-blue-700">Save
+          changes</button>
       </div>
     </div>
   </div>
 
   <!-- RESET CONFIRM MODAL -->
-  <div id="resetModal" onclick="if(event.target===this) closeResetModal()" class="fixed inset-0 z-50 hidden place-items-center bg-zinc-950/50 p-4 backdrop-blur-[2px]">
-    <div class="w-full max-w-sm overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xl dark:border-zinc-800 dark:bg-zinc-900">
+  <div id="resetModal" onclick="if(event.target===this) closeResetModal()"
+    class="fixed inset-0 z-50 hidden place-items-center bg-zinc-950/50 p-4 backdrop-blur-[2px]">
+    <div
+      class="w-full max-w-sm overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xl dark:border-zinc-800 dark:bg-zinc-900">
       <div class="border-b border-zinc-200 px-5 py-4 dark:border-zinc-800">
         <h2 class="text-sm font-semibold">Reset Job Database?</h2>
-        <p class="mt-1 text-xs text-zinc-500">Semua data lowongan di <code>data/jobs.db</code> akan dihapus permanen.</p>
+        <p class="mt-1 text-xs text-zinc-500">Semua data lowongan di <code>data/jobs.db</code> akan dihapus permanen.
+        </p>
       </div>
       <div class="flex justify-end gap-2 px-5 py-3">
-        <button onclick="closeResetModal()" class="h-8 rounded-md border border-zinc-300 bg-white px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">Cancel</button>
-        <button onclick="confirmResetDb()" class="h-8 rounded-md bg-red-600 px-3.5 text-xs font-medium text-white hover:bg-red-700">Yes, Reset</button>
+        <button onclick="closeResetModal()"
+          class="h-8 rounded-md border border-zinc-300 bg-white px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">Cancel</button>
+        <button onclick="confirmResetDb()"
+          class="h-8 rounded-md bg-red-600 px-3.5 text-xs font-medium text-white hover:bg-red-700">Yes, Reset</button>
       </div>
     </div>
   </div>
 
   <!-- NEW PROFILE MODAL -->
-  <div id="newProfileModal" onclick="if(event.target===this) closeNewProfileModal()" class="fixed inset-0 z-50 hidden place-items-center bg-zinc-950/50 p-4 backdrop-blur-[2px]">
-    <div class="w-full max-w-md overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xl dark:border-zinc-800 dark:bg-zinc-900">
+  <div id="newProfileModal" onclick="if(event.target===this) closeNewProfileModal()"
+    class="fixed inset-0 z-50 hidden place-items-center bg-zinc-950/50 p-4 backdrop-blur-[2px]">
+    <div
+      class="w-full max-w-md overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xl dark:border-zinc-800 dark:bg-zinc-900">
       <div class="flex items-center justify-between border-b border-zinc-200 px-5 py-3.5 dark:border-zinc-800">
         <div>
           <h2 class="text-sm font-semibold">Add New Profile</h2>
           <p class="text-xs text-zinc-500">Buat profil terpisah (database sendiri) &amp; auto-setup dari PDF CV.</p>
         </div>
-        <button onclick="closeNewProfileModal()" class="inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800">
-          <svg class="ico" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        <button onclick="closeNewProfileModal()"
+          class="inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800">
+          <svg class="ico" viewBox="0 0 24 24">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
         </button>
       </div>
       <div class="flex flex-col gap-3.5 p-5">
         <div class="flex flex-col gap-1">
-          <label for="npNameInput" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Profile / Candidate Name</label>
-          <input id="npNameInput" type="text" placeholder="e.g. Second Profile / Remote Global" class="h-9 rounded-md border border-zinc-300 bg-white px-3 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+          <label for="npNameInput" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Profile / Candidate
+            Name</label>
+          <input id="npNameInput" type="text" placeholder="e.g. Second Profile / Remote Global"
+            class="h-9 rounded-md border border-zinc-300 bg-white px-3 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
         </div>
         <div class="flex flex-col gap-1">
-          <label for="npCvInput" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">CV PDF (optional — auto-fills profile &amp; keywords)</label>
-          <input id="npCvInput" type="file" accept=".pdf,.doc,.docx" class="text-xs text-zinc-600 file:mr-3 file:rounded-md file:border-0 file:bg-zinc-100 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-zinc-800 hover:file:bg-zinc-200 dark:text-zinc-300 dark:file:bg-zinc-800 dark:file:text-zinc-200" />
+          <label for="npCvInput" class="text-xs font-medium text-zinc-700 dark:text-zinc-300">CV PDF (optional —
+            auto-fills profile &amp; keywords)</label>
+          <input id="npCvInput" type="file" accept=".pdf,.doc,.docx"
+            class="text-xs text-zinc-600 file:mr-3 file:rounded-md file:border-0 file:bg-zinc-100 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-zinc-800 hover:file:bg-zinc-200 dark:text-zinc-300 dark:file:bg-zinc-800 dark:file:text-zinc-200" />
         </div>
       </div>
       <div class="flex justify-end gap-2 border-t border-zinc-200 px-5 py-3 dark:border-zinc-800">
-        <button onclick="closeNewProfileModal()" class="h-8 rounded-md border border-zinc-300 bg-white px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">Cancel</button>
-        <button id="btnCreateProfile" onclick="createNewProfile()" class="h-8 rounded-md bg-blue-600 px-3.5 text-xs font-medium text-white hover:bg-blue-700">Create &amp; Switch</button>
+        <button onclick="closeNewProfileModal()"
+          class="h-8 rounded-md border border-zinc-300 bg-white px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">Cancel</button>
+        <button id="btnCreateProfile" onclick="createNewProfile()"
+          class="h-8 rounded-md bg-blue-600 px-3.5 text-xs font-medium text-white hover:bg-blue-700">Create &amp;
+          Switch</button>
       </div>
     </div>
   </div>
 
   <!-- DAILY GOAL MODAL -->
-  <div id="goalModal" onclick="if(event.target===this) closeGoalModal()" class="fixed inset-0 z-50 hidden place-items-center bg-zinc-950/50 p-4 backdrop-blur-[2px]">
-    <div class="w-full max-w-sm overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xl dark:border-zinc-800 dark:bg-zinc-900">
+  <div id="goalModal" onclick="if(event.target===this) closeGoalModal()"
+    class="fixed inset-0 z-50 hidden place-items-center bg-zinc-950/50 p-4 backdrop-blur-[2px]">
+    <div
+      class="w-full max-w-sm overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xl dark:border-zinc-800 dark:bg-zinc-900">
       <div class="flex items-center justify-between border-b border-zinc-200 px-5 py-3.5 dark:border-zinc-800">
         <div>
           <h2 class="text-sm font-semibold">Daily Apply Goal</h2>
           <p class="text-xs text-zinc-500">Atur target jumlah lamaran per hari.</p>
         </div>
-        <button onclick="closeGoalModal()" class="inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800">
-          <svg class="ico" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        <button onclick="closeGoalModal()"
+          class="inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800">
+          <svg class="ico" viewBox="0 0 24 24">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
         </button>
       </div>
       <div class="flex flex-col gap-3 p-5">
         <div class="flex flex-wrap gap-1.5">
-          <button onclick="setGoalInput(5)" class="rounded-full border border-zinc-200 px-2.5 py-1 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800">5 / day</button>
-          <button onclick="setGoalInput(10)" class="rounded-full border border-zinc-200 px-2.5 py-1 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800">10 / day</button>
-          <button onclick="setGoalInput(15)" class="rounded-full border border-zinc-200 px-2.5 py-1 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800">15 / day</button>
-          <button onclick="setGoalInput(20)" class="rounded-full border border-zinc-200 px-2.5 py-1 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800">20 / day</button>
-          <button onclick="setGoalInput(30)" class="rounded-full border border-zinc-200 px-2.5 py-1 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800">30 / day</button>
+          <button onclick="setGoalInput(5)"
+            class="rounded-full border border-zinc-200 px-2.5 py-1 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800">5
+            / day</button>
+          <button onclick="setGoalInput(10)"
+            class="rounded-full border border-zinc-200 px-2.5 py-1 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800">10
+            / day</button>
+          <button onclick="setGoalInput(15)"
+            class="rounded-full border border-zinc-200 px-2.5 py-1 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800">15
+            / day</button>
+          <button onclick="setGoalInput(20)"
+            class="rounded-full border border-zinc-200 px-2.5 py-1 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800">20
+            / day</button>
+          <button onclick="setGoalInput(30)"
+            class="rounded-full border border-zinc-200 px-2.5 py-1 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800">30
+            / day</button>
         </div>
-        <input id="goalInput" type="number" min="1" max="200" onkeydown="if(event.key==='Enter') saveDailyGoal()" class="h-9 rounded-md border border-zinc-300 bg-white px-3 text-sm outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
+        <input id="goalInput" type="number" min="1" max="200" onkeydown="if(event.key==='Enter') saveDailyGoal()"
+          class="h-9 rounded-md border border-zinc-300 bg-white px-3 text-sm outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
       </div>
       <div class="flex justify-end gap-2 border-t border-zinc-200 px-5 py-3 dark:border-zinc-800">
-        <button onclick="closeGoalModal()" class="h-8 rounded-md border border-zinc-300 bg-white px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">Cancel</button>
-        <button onclick="saveDailyGoal()" class="h-8 rounded-md bg-blue-600 px-3.5 text-xs font-medium text-white hover:bg-blue-700">Save Goal</button>
+        <button onclick="closeGoalModal()"
+          class="h-8 rounded-md border border-zinc-300 bg-white px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">Cancel</button>
+        <button onclick="saveDailyGoal()"
+          class="h-8 rounded-md bg-blue-600 px-3.5 text-xs font-medium text-white hover:bg-blue-700">Save Goal</button>
       </div>
     </div>
   </div>
 
   <!-- TOAST STACK -->
   <!-- SLIDE-OVER JOB DETAIL & AI ASSISTANT DRAWER -->
-  <div id="jobDetailBackdrop" onclick="closeJobDetail()" class="fixed inset-0 z-50 hidden bg-zinc-950/40 backdrop-blur-[2px]"></div>
-  <aside id="jobDetailDrawer" class="fixed inset-y-0 right-0 z-50 hidden w-full max-w-xl flex-col border-l border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900">
+  <div id="jobDetailBackdrop" onclick="closeJobDetail()"
+    class="fixed inset-0 z-50 hidden bg-zinc-950/40 backdrop-blur-[2px]"></div>
+  <aside id="jobDetailDrawer"
+    class="fixed inset-y-0 right-0 z-50 hidden w-full max-w-xl flex-col border-l border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900">
     <div class="flex items-start justify-between gap-3 border-b border-zinc-200 px-5 py-4 dark:border-zinc-800">
       <div class="min-w-0 flex-1">
         <div id="jdBadges" class="mb-1.5 flex flex-wrap items-center gap-1.5"></div>
         <h2 id="jdTitle" class="text-[15px] font-semibold tracking-tight">—</h2>
         <div id="jdSub" class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">—</div>
       </div>
-      <button onclick="closeJobDetail()" class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800">
-        <svg class="ico" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      <button onclick="closeJobDetail()"
+        class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800">
+        <svg class="ico" viewBox="0 0 24 24">
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
       </button>
     </div>
 
     <div class="flex-1 space-y-4 overflow-y-auto p-5">
       <!-- Quick Actions & Links -->
       <div class="flex flex-wrap items-center gap-2">
-        <button id="jdPrepareBtn" class="h-8 rounded-md bg-blue-600 px-3 text-xs font-medium text-white hover:bg-blue-700">Prepare &amp; Pre-Fill</button>
-        <select id="jdStatusSelect" onchange="saveJobDetailStatus(this.value)" class="ui-select h-8 rounded-md border border-zinc-300 bg-white pl-2.5 text-xs dark:border-zinc-700 dark:bg-zinc-950">
+        <button id="jdPrepareBtn"
+          class="h-8 rounded-md bg-blue-600 px-3 text-xs font-medium text-white hover:bg-blue-700">Prepare &amp;
+          Pre-Fill</button>
+        <select id="jdStatusSelect" onchange="saveJobDetailStatus(this.value)"
+          class="ui-select h-8 rounded-md border border-zinc-300 bg-white pl-2.5 text-xs dark:border-zinc-700 dark:bg-zinc-950">
           <option value="new">New</option>
           <option value="shortlisted">Shortlisted</option>
           <option value="applied">Applied</option>
@@ -875,8 +1456,12 @@
           <option value="rejected">Rejected</option>
           <option value="skipped">Skipped</option>
         </select>
-        <a id="jdOpenUrl" href="#" target="_blank" class="inline-flex h-8 items-center rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">Open Job</a>
-        <a id="jdFindHr" href="#" target="_blank" class="inline-flex h-8 items-center rounded-md border border-indigo-200 bg-indigo-50 px-2.5 text-xs font-medium text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-300">Find HR</a>
+        <a id="jdOpenUrl" href="#" target="_blank"
+          class="inline-flex h-8 items-center rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">Open
+          Job</a>
+        <a id="jdFindHr" href="#" target="_blank"
+          class="inline-flex h-8 items-center rounded-md border border-indigo-200 bg-indigo-50 px-2.5 text-xs font-medium text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-300">Find
+          HR</a>
       </div>
 
       <!-- CV vs JD Skill Gap -->
@@ -907,15 +1492,28 @@
           <span id="aiEngineTag" class="font-mono text-[10.5px] text-zinc-400">Ready</span>
         </div>
         <div class="mb-2 flex flex-wrap gap-1.5">
-          <button onclick="setAiMode('cover_letter')" id="aiTab-cover_letter" class="ai-mode-btn rounded-md bg-zinc-900 px-2.5 py-1 text-[11.5px] font-medium text-white dark:bg-white dark:text-zinc-900">Cover Letter</button>
-          <button onclick="setAiMode('cold_dm')" id="aiTab-cold_dm" class="ai-mode-btn rounded-md bg-zinc-100 px-2.5 py-1 text-[11.5px] font-medium text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">HR Cold DM</button>
-          <button onclick="setAiMode('screening_answer')" id="aiTab-screening_answer" class="ai-mode-btn rounded-md bg-zinc-100 px-2.5 py-1 text-[11.5px] font-medium text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">Screening Q&amp;A</button>
+          <button onclick="setAiMode('cover_letter')" id="aiTab-cover_letter"
+            class="ai-mode-btn rounded-md bg-zinc-900 px-2.5 py-1 text-[11.5px] font-medium text-white dark:bg-white dark:text-zinc-900">Cover
+            Letter</button>
+          <button onclick="setAiMode('cold_dm')" id="aiTab-cold_dm"
+            class="ai-mode-btn rounded-md bg-zinc-100 px-2.5 py-1 text-[11.5px] font-medium text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">HR
+            Cold DM</button>
+          <button onclick="setAiMode('screening_answer')" id="aiTab-screening_answer"
+            class="ai-mode-btn rounded-md bg-zinc-100 px-2.5 py-1 text-[11.5px] font-medium text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">Screening
+            Q&amp;A</button>
         </div>
-        <input id="aiQuestionInput" type="text" placeholder="Paste screening question (e.g. Why do you want to work here?)" class="mb-2 hidden h-8 w-full rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900" />
-        <textarea id="aiOutputBox" rows="5" placeholder="Click Generate to draft a tailored message from your CV + this role..." class="w-full rounded-md border border-zinc-300 bg-zinc-50 p-2.5 text-xs leading-relaxed outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900"></textarea>
+        <input id="aiQuestionInput" type="text"
+          placeholder="Paste screening question (e.g. Why do you want to work here?)"
+          class="mb-2 hidden h-8 w-full rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900" />
+        <textarea id="aiOutputBox" rows="5"
+          placeholder="Click Generate to draft a tailored message from your CV + this role..."
+          class="w-full rounded-md border border-zinc-300 bg-zinc-50 p-2.5 text-xs leading-relaxed outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900"></textarea>
         <div class="mt-2 flex items-center justify-between gap-2">
-          <button id="btnGenerateAi" onclick="generateAiDraft()" class="h-7 rounded-md bg-blue-600 px-3 text-xs font-medium text-white hover:bg-blue-700">Generate</button>
-          <button onclick="copySnippet('Generated text', document.getElementById('aiOutputBox').value)" class="h-7 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">Copy Text</button>
+          <button id="btnGenerateAi" onclick="generateAiDraft()"
+            class="h-7 rounded-md bg-blue-600 px-3 text-xs font-medium text-white hover:bg-blue-700">Generate</button>
+          <button onclick="copySnippet('Generated text', document.getElementById('aiOutputBox').value)"
+            class="h-7 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">Copy
+            Text</button>
         </div>
       </div>
 
@@ -923,32 +1521,43 @@
       <div class="rounded-lg border border-zinc-200 bg-white p-3.5 dark:border-zinc-800 dark:bg-zinc-950/40">
         <div class="mb-2.5 flex items-center justify-between">
           <span class="text-xs font-semibold">Interview Schedule &amp; Private Notes</span>
-          <a id="jdGcalBtn" href="#" target="_blank" class="hidden items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300">+ Google Calendar</a>
+          <a id="jdGcalBtn" href="#" target="_blank"
+            class="hidden items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300">+
+            Google Calendar</a>
         </div>
         <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
           <div class="flex flex-col gap-1">
             <label for="jdInterviewAt" class="text-[11px] font-medium text-zinc-500">Interview Date &amp; Time</label>
-            <input id="jdInterviewAt" type="datetime-local" onchange="updateGcalLink()" class="h-8 rounded-md border border-zinc-300 bg-white px-2 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900" />
+            <input id="jdInterviewAt" type="datetime-local" onchange="updateGcalLink()"
+              class="h-8 rounded-md border border-zinc-300 bg-white px-2 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900" />
           </div>
           <div class="flex flex-col gap-1">
             <label for="jdHrName" class="text-[11px] font-medium text-zinc-500">HR / Interviewer Name</label>
-            <input id="jdHrName" type="text" placeholder="e.g. Sarah (Talent Acquisition)" class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900" />
+            <input id="jdHrName" type="text" placeholder="e.g. Sarah (Talent Acquisition)"
+              class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900" />
           </div>
           <div class="flex flex-col gap-1 sm:col-span-2">
-            <label for="jdInterviewLink" class="text-[11px] font-medium text-zinc-500">Meeting Link (Zoom / Google Meet)</label>
-            <input id="jdInterviewLink" type="url" placeholder="https://meet.google.com/..." class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900" />
+            <label for="jdInterviewLink" class="text-[11px] font-medium text-zinc-500">Meeting Link (Zoom / Google
+              Meet)</label>
+            <input id="jdInterviewLink" type="url" placeholder="https://meet.google.com/..."
+              class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900" />
           </div>
           <div class="flex flex-col gap-1 sm:col-span-2">
             <label for="jdNotes" class="text-[11px] font-medium text-zinc-500">Private Notes</label>
-            <textarea id="jdNotes" rows="2" placeholder="Salary discussed, interview questions, follow-up date..." class="rounded-md border border-zinc-300 bg-white p-2 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900"></textarea>
+            <textarea id="jdNotes" rows="2" placeholder="Salary discussed, interview questions, follow-up date..."
+              class="rounded-md border border-zinc-300 bg-white p-2 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900"></textarea>
           </div>
           <div class="flex flex-col gap-1 sm:col-span-2">
-            <label for="jdDescription" class="text-[11px] font-medium text-zinc-500">Job Description Snippet (paste full JD to refine Skill Match &amp; AI)</label>
-            <textarea id="jdDescription" rows="3" placeholder="Job description text..." class="rounded-md border border-zinc-300 bg-white p-2 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900"></textarea>
+            <label for="jdDescription" class="text-[11px] font-medium text-zinc-500">Job Description Snippet (paste full
+              JD to refine Skill Match &amp; AI)</label>
+            <textarea id="jdDescription" rows="3" placeholder="Job description text..."
+              class="rounded-md border border-zinc-300 bg-white p-2 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900"></textarea>
           </div>
         </div>
         <div class="mt-3 flex justify-end">
-          <button onclick="saveJobDetail()" class="h-8 rounded-md bg-blue-600 px-3.5 text-xs font-medium text-white hover:bg-blue-700">Save Details &amp; Re-Analyze</button>
+          <button onclick="saveJobDetail()"
+            class="h-8 rounded-md bg-blue-600 px-3.5 text-xs font-medium text-white hover:bg-blue-700">Save Details
+            &amp; Re-Analyze</button>
         </div>
       </div>
     </div>
@@ -960,6 +1569,7 @@
     let currentView = 'queue';
     let lastBusy = false;
     let platformsRendered = false;
+    let syncPortalsRendered = false;
     let logsOpen = true;
     let pendingCvSlot = 'default';
     let currentPreset = 'all';
@@ -1097,7 +1707,7 @@
     }
 
     function esc(s) {
-      return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+      return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     }
 
     function selectPipelineStatus(st) {
@@ -1284,6 +1894,30 @@
       document.getElementById('taskLabel').textContent = st.busy ? st.current_task : 'Ready';
       document.getElementById('btnSearch').disabled = st.busy;
       document.getElementById('topApplyBtn').disabled = st.busy;
+      const syncBtn = document.getElementById('btnSyncStatus');
+      if (syncBtn) syncBtn.disabled = st.busy;
+      if (st.last_sync_summary) {
+        const ls = st.last_sync_summary;
+        const badge = document.getElementById('lastSyncBadge');
+        if (badge) {
+          badge.classList.remove('hidden');
+          badge.textContent = `Synced ${ls.synced_at || ''} · ${ls.checked || 0} checked · ${ls.updated || 0} updated · ${ls.imported || 0} imported`;
+        }
+      }
+      if (!syncPortalsRendered && st.syncable_portals) {
+        syncPortalsRendered = true;
+        const wrap = document.getElementById('syncPortalChecks');
+        if (wrap) {
+          wrap.innerHTML = st.syncable_portals.map(pl => {
+            const meta = PLATFORM_META[pl] || { label: pl };
+            return `<label class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium transition has-[:checked]:border-blue-300 has-[:checked]:bg-blue-50 has-[:checked]:text-blue-700 dark:border-zinc-700 dark:bg-zinc-800/70 dark:has-[:checked]:border-blue-800 dark:has-[:checked]:bg-blue-950/50 dark:has-[:checked]:text-blue-300">
+              <input type="checkbox" name="syncPlat" value="${pl}" checked />
+              ${platformIconHtml(pl)}
+              <span>${esc(meta.label)}</span>
+            </label>`;
+          }).join('');
+        }
+      }
       const stopBtn = document.getElementById('btnStopSearch');
       stopBtn.classList.toggle('hidden', !st.busy);
       stopBtn.classList.toggle('inline-flex', st.busy);
@@ -1435,7 +2069,11 @@
       ).join('');
       logBox.scrollTop = logBox.scrollHeight;
 
-      if (lastBusy && !st.busy) loadJobs();
+      if (lastBusy && !st.busy) {
+        loadJobs();
+        if (currentView === 'tracker') loadTrackerBoard();
+        if (currentView === 'insights') loadInsights();
+      }
       lastBusy = st.busy;
 
       // Fire Desktop Notification when new jobs arrive after initial load
@@ -1563,7 +2201,7 @@
     }
     async function bulkMark(status) {
       if (!selectedJobIds.size) return;
-      const res = await api('/api/jobs/bulk-mark', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ job_ids: [...selectedJobIds], status }) });
+      const res = await api('/api/jobs/bulk-mark', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ job_ids: [...selectedJobIds], status }) });
       toast(`Updated ${res.updated || 0} jobs to ${status}`);
       clearSelection();
       await refreshAll();
@@ -1650,6 +2288,7 @@
           targetPill = `<span class="inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10.5px] font-semibold ${stCls}">${esc(j.salary_target.label)}</span>`;
         }
         const ivPill = j.interview_at ? `<span class="inline-flex items-center rounded-md border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 font-mono text-[10.5px] font-semibold text-indigo-700 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300">Interview ${esc(j.interview_at.replace('T', ' '))}</span>` : '';
+        const stagePill = j.portal_stage ? `<span class="inline-flex items-center rounded-md border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-[10.5px] font-medium text-violet-700 dark:border-violet-800 dark:bg-violet-950/60 dark:text-violet-300">${esc(j.portal_stage)}</span>` : '';
         const modePill = j.work_mode ? `<span class="inline-flex items-center rounded-md border border-blue-200 bg-blue-50 px-1.5 py-0.5 font-mono text-[10.5px] font-medium capitalize text-blue-700 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300">${esc(j.work_mode)}</span>` : '';
         const cvPill = j.cv_used ? `<span class="inline-flex items-center rounded-md border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-mono text-[10.5px] text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">${esc(j.cv_used)}</span>` : '';
         const twinPills = (j.cross_platform || []).map(tw => {
@@ -1686,7 +2325,7 @@
                 <div class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">${esc(j.company)} · ${esc(j.location)}</div>
                 ${j.notes ? `<div class="mt-0.5 text-xs text-zinc-600 dark:text-zinc-300">${esc(j.notes)}</div>` : ''}
                 <div class="mt-2 flex flex-wrap items-center gap-1.5">
-                  ${salPill}${targetPill}${ivPill}${modePill}${twinPills}${renderMatchTags(j.match_reason)}${cvPill}
+                  ${salPill}${targetPill}${ivPill}${stagePill}${modePill}${twinPills}${renderMatchTags(j.match_reason)}${cvPill}
                 </div>
               </div>
             </div>
@@ -1742,7 +2381,7 @@
       const bytes = new Uint8Array(await file.arrayBuffer());
       let bin = '';
       for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-      const res = await api('/api/resumes/upload', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ filename: file.name, content_base64: btoa(bin), slot: pendingCvSlot }) });
+      const res = await api('/api/resumes/upload', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ filename: file.name, content_base64: btoa(bin), slot: pendingCvSlot }) });
       if (!res.ok) { toast(res.error || 'Upload failed', 'error'); return; }
       document.getElementById('newCvKeyword').value = '';
       if (res.auto_configured) {
@@ -1755,14 +2394,14 @@
     }
 
     async function autoParseCurrentCv() {
-      const res = await api('/api/resumes/parse', { method: 'POST', headers: {'Content-Type':'application/json'}, body: '{}' });
+      const res = await api('/api/resumes/parse', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
       if (!res.ok) { toast(res.error || 'Auto-setup failed', 'error'); return; }
       quickFormLoaded = false;
       toast(`Profile updated from CV (${(res.detected_keywords || []).slice(0, 3).join(', ')})`);
       await refreshAll();
     }
     async function deleteCvRule(slot) {
-      await api('/api/resumes/delete-rule', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ slot }) });
+      await api('/api/resumes/delete-rule', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slot }) });
       toast(`Removed CV rule: ${slot}`);
       await loadStatus();
     }
@@ -1770,7 +2409,7 @@
     async function launchBrowser(browserName = 'chrome') {
       const btn = document.getElementById('topLaunchBtn');
       btn.disabled = true;
-      const res = await api('/api/browser', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ browser: browserName }) });
+      const res = await api('/api/browser', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ browser: browserName }) });
       btn.disabled = false;
       if (res.ok) toast(`${browserName[0].toUpperCase() + browserName.slice(1)} ready`);
       else toast(res.error || 'Failed to launch browser', 'error');
@@ -1796,7 +2435,7 @@
       if (!k || !a) { toast('Enter both question keyword and answer', 'error'); return; }
       const res = await api('/api/profile/qa', {
         method: 'POST',
-        headers: {'Content-Type':'application/json'},
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ question_key: k, answer: a, re_prefill: true }),
       });
       if (res.ok) {
@@ -1845,7 +2484,7 @@
         ? byPlat.map(r => `
             <div class="flex items-center justify-between gap-3 px-5 py-3">
               <div class="min-w-0 flex-1">
-                <div class="flex items-center gap-2 text-xs font-semibold">${platformIconHtml(r.platform)}<span>${esc((PLATFORM_META[r.platform] || {label: r.platform}).label)}</span></div>
+                <div class="flex items-center gap-2 text-xs font-semibold">${platformIconHtml(r.platform)}<span>${esc((PLATFORM_META[r.platform] || { label: r.platform }).label)}</span></div>
                 <div class="mt-0.5 text-xs text-zinc-500">${r.total} discovered · ${r.sent} applied · ${r.positive} interview/offer</div>
               </div>
               <span class="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 font-mono text-xs font-semibold text-blue-700 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300">${r.rate_pct}%</span>
@@ -1858,7 +2497,7 @@
       const platforms = [...document.querySelectorAll('input[name="plat"]:checked')].map(b => b.value);
       const res = await api('/api/autowatch', {
         method: 'POST',
-        headers: {'Content-Type':'application/json'},
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ interval_minutes: mins, platforms }),
       });
       if (res.ok) {
@@ -1873,25 +2512,25 @@
       const withinVal = document.getElementById('searchWithin').value;
       const earlyOnly = document.getElementById('searchEarlyOnly').checked;
       const workers = Number(document.getElementById('searchWorkers').value || '3');
-      const res = await api('/api/search', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ platforms, posted_within_minutes: withinVal ? Number(withinVal) : null, early_applicant_only: earlyOnly, parallel_workers: workers }) });
+      const res = await api('/api/search', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ platforms, posted_within_minutes: withinVal ? Number(withinVal) : null, early_applicant_only: earlyOnly, parallel_workers: workers }) });
       if (res.ok) toast(`Scanning ${platforms.join(', ')} (${workers}x)`);
       else toast(res.error || res.message, 'error');
       await loadStatus();
     }
     async function stopSearch() {
-      await api('/api/search/stop', { method: 'POST', headers: {'Content-Type':'application/json'}, body: '{}' });
+      await api('/api/search/stop', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
       toast('Stopping after current query...');
       await loadStatus();
     }
     async function prepareApply(jobId) {
       setView('queue');
-      const res = await api('/api/apply/prepare', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ job_id: jobId }) });
+      const res = await api('/api/apply/prepare', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ job_id: jobId }) });
       if (res.ok) toast(`Preparing Job #${res.job_id}`);
       else toast(res.error || res.message, 'error');
       await loadStatus();
     }
     async function reprefillActive() {
-      const res = await api('/api/apply/reprefill', { method: 'POST', headers: {'Content-Type':'application/json'}, body: '{}' });
+      const res = await api('/api/apply/reprefill', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
       if (res.ok) toast('Re-prefilling active tab...');
       else toast(res.error || res.message, 'error');
       await loadStatus();
@@ -1907,7 +2546,7 @@
       await markJob(jobId, status, thenNext, notes || null);
     }
     async function markJob(jobId, status, thenNext, notes = null) {
-      await api('/api/jobs/mark', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ job_id: jobId, status, notes }) });
+      await api('/api/jobs/mark', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ job_id: jobId, status, notes }) });
       toast(`Job #${jobId} marked ${status}`);
       await refreshAll();
       if (thenNext) await prepareApply(null);
@@ -1929,7 +2568,7 @@
     });
     async function switchProfile(profileId) {
       closeAccountMenu();
-      const res = await api('/api/profile/switch', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ profile_id: profileId }) });
+      const res = await api('/api/profile/switch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ profile_id: profileId }) });
       if (!res.ok) { toast(res.message || 'Switch failed', 'error'); return; }
       quickFormLoaded = false;
       currentPreset = 'all';
@@ -1968,7 +2607,7 @@
       }
       const res = await api('/api/profile/create', {
         method: 'POST',
-        headers: {'Content-Type':'application/json'},
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ label, cv_filename: fname, cv_base64: b64 }),
       });
       btn.disabled = false;
@@ -1995,7 +2634,7 @@
           banner.classList.remove('flex');
           if (force) toast(u.ok ? `Up to date (v${u.current_version})` : `Update check failed: ${u.error || 'network error'}`);
         }
-      } catch {}
+      } catch { }
     }
 
     function manualCheckUpdate() { checkUpdateQuiet(true); }
@@ -2004,7 +2643,7 @@
       const btn = document.getElementById('btnInstallUpdate');
       btn.disabled = true;
       btn.textContent = 'Downloading update...';
-      const res = await api('/api/update/install', { method: 'POST', headers: {'Content-Type':'application/json'}, body: '{}' });
+      const res = await api('/api/update/install', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
       if (res.ok && res.message === 'RESTARTING') {
         toast('Installing update & restarting app...');
       } else if (res.ok) {
@@ -2040,7 +2679,7 @@
 
     async function blockCompany(company) {
       if (!company) return;
-      const res = await api('/api/company/block', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ company }) });
+      const res = await api('/api/company/block', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ company }) });
       if (res.ok) { toast(`Blocked "${company}" (${res.skipped || 0} skipped)`); quickFormLoaded = false; await refreshAll(); }
       else toast(res.error || 'Block failed', 'error');
     }
@@ -2050,7 +2689,7 @@
       const onlyDigits = (id) => document.getElementById(id).value.replace(/\D/g, '');
       const res = await api('/api/profile/quick', {
         method: 'POST',
-        headers: {'Content-Type':'application/json'},
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           full_name: document.getElementById('qpFullName').value.trim(),
           email: document.getElementById('qpEmail').value.trim(),
@@ -2082,7 +2721,7 @@
     function closeResetModal() { const m = document.getElementById('resetModal'); m.classList.add('hidden'); m.classList.remove('grid'); }
     async function confirmResetDb() {
       closeResetModal();
-      await api('/api/reset-db', { method: 'POST', headers: {'Content-Type':'application/json'}, body: '{}' });
+      await api('/api/reset-db', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
       toast('Database reset');
       await refreshAll();
     }
@@ -2097,7 +2736,7 @@
     async function saveProfile() {
       try {
         const parsed = JSON.parse(document.getElementById('profileEditor').value);
-        const res = await api('/api/profile', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(parsed) });
+        const res = await api('/api/profile', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(parsed) });
         if (!res.ok) { toast(res.error || 'Save failed', 'error'); return; }
         closeProfileModal();
         toast('profile.json saved');
@@ -2147,7 +2786,7 @@
       const minScore = Number(document.getElementById('fltMinScore').value || '1');
       const res = await api('/api/profile/filters', {
         method: 'POST',
-        headers: {'Content-Type':'application/json'},
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           exclude_title_keywords: visualExcludeKws,
           exclude_companies: visualBlockedComps,
@@ -2161,7 +2800,7 @@
     async function saveIntegrations() {
       const res = await api('/api/profile/filters', {
         method: 'POST',
-        headers: {'Content-Type':'application/json'},
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ai: {
             provider: document.getElementById('aiProvider').value,
@@ -2184,7 +2823,7 @@
     async function testTelegramAlert() {
       const res = await api('/api/telegram/test', {
         method: 'POST',
-        headers: {'Content-Type':'application/json'},
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           bot_token: document.getElementById('tgBotToken').value.trim(),
           chat_id: document.getElementById('tgChatId').value.trim(),
@@ -2202,7 +2841,7 @@
       for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
       const res = await api('/api/backup/import', {
         method: 'POST',
-        headers: {'Content-Type':'application/json'},
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ content_base64: btoa(bin) }),
       });
       ev.target.value = '';
@@ -2217,7 +2856,7 @@
     }
 
     async function openDataFolder() {
-      const res = await api('/api/open-data-dir', { method: 'POST', headers: {'Content-Type':'application/json'}, body: '{}' });
+      const res = await api('/api/open-data-dir', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
       if (!res.ok) toast(res.error || 'Could not open folder', 'error');
     }
 
@@ -2302,7 +2941,7 @@
 
     async function saveJobDetailStatus(status) {
       if (!activeDetailJob) return;
-      await api('/api/jobs/detail', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ job_id: activeDetailJob.id, status }) });
+      await api('/api/jobs/detail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ job_id: activeDetailJob.id, status }) });
       activeDetailJob.status = status;
       toast(`Status updated to ${status}`);
       await refreshAll();
@@ -2315,7 +2954,7 @@
       const nextStatus = (interviewAt && statusSel === 'applied') ? 'interview' : statusSel;
       const res = await api('/api/jobs/detail', {
         method: 'POST',
-        headers: {'Content-Type':'application/json'},
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           job_id: activeDetailJob.id,
           status: nextStatus,
@@ -2357,7 +2996,7 @@
       try {
         const res = await api('/api/ai/generate', {
           method: 'POST',
-          headers: {'Content-Type':'application/json'},
+          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             job_id: activeDetailJob.id,
             mode: activeAiMode,
@@ -2429,8 +3068,22 @@
       await moveTrackerStage(jid, newStatus);
     }
 
+    async function runPortalSync() {
+      const portals = [...document.querySelectorAll('input[name="syncPlat"]:checked')].map(b => b.value);
+      const includeGmail = !!(document.getElementById('syncIncludeGmail') && document.getElementById('syncIncludeGmail').checked);
+      const importMissing = !!(document.getElementById('syncImportMissing') && document.getElementById('syncImportMissing').checked);
+      const res = await api('/api/sync/status', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ portals, include_gmail: includeGmail, import_missing: importMissing }),
+      });
+      if (res.ok) toast('Syncing application status across portals & Gmail...');
+      else toast(res.message || res.error || 'Sync failed', 'error');
+      await loadStatus();
+    }
+
     async function moveTrackerStage(jobId, newStatus) {
-      await api('/api/jobs/mark', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ job_id: jobId, status: newStatus, close_tab: false }) });
+      await api('/api/jobs/mark', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ job_id: jobId, status: newStatus, close_tab: false }) });
       toast(`Job #${jobId} moved to ${newStatus}`);
       await refreshAll();
     }
@@ -2480,6 +3133,7 @@
             }
           }
           const salTag = j.salary ? `<span class="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-mono text-[10px] text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">${esc(j.salary)}</span>` : '';
+          const pStageTag = j.portal_stage ? `<span class="rounded border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-[10px] font-medium text-violet-700 dark:border-violet-800 dark:bg-violet-950/60 dark:text-violet-300">${esc(j.portal_stage)}</span>` : '';
           const nextBtn = col.next ? `<button onclick="event.stopPropagation();moveTrackerStage(${j.id}, '${col.next}')" class="rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 text-[10.5px] font-medium text-zinc-700 hover:border-blue-400 hover:text-blue-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">&rarr; ${col.nextLabel}</button>` : '';
           return `
             <div draggable="true" ondragstart="onKanbanDragStart(event, ${j.id})" onclick="openJobDetail(${j.id})" class="cursor-pointer rounded-lg border border-zinc-200 bg-white p-3 shadow-2xs transition hover:border-blue-400 hover:shadow-xs dark:border-zinc-800 dark:bg-zinc-950/80 dark:hover:border-blue-700">
@@ -2493,7 +3147,7 @@
               <div class="mt-1.5 line-clamp-2 text-xs font-semibold leading-snug text-zinc-900 dark:text-zinc-100">${esc(j.title)}</div>
               ${j.notes ? `<div class="mt-1 line-clamp-2 text-[11px] text-zinc-500">${esc(j.notes)}</div>` : ''}
               <div class="mt-2 flex flex-wrap items-center justify-between gap-1.5">
-                <div class="flex flex-wrap items-center gap-1">${salTag}${agePill}</div>
+                <div class="flex flex-wrap items-center gap-1">${pStageTag}${salTag}${agePill}</div>
                 ${nextBtn}
               </div>
             </div>
@@ -2525,4 +3179,5 @@
     setInterval(loadStatus, 2500);
   </script>
 </body>
+
 </html>

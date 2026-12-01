@@ -4,6 +4,13 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0] - 2026-12-01
+
+### Added
+- **Automated Portal & Gmail Status Sync**: 1-click **Sync All Portals + Gmail** inside **04 · Job Tracker** checks your authenticated *My Applications* pages (LinkedIn, JobStreet, Glints, Dealls, Kalibrr, Indeed) plus HR reply emails in Gmail via Chrome/Brave CDP.
+- **Zero-Manual Stage Progression**: Automatically moves jobs to `Interview`, `Offer`, or `Rejected`, stamps live HR activity pills (`Viewed by HR`, `Resume downloaded`, `In Review`, `Gmail: ...`), auto-imports applications made outside the app, and sends Telegram alerts on stage changes.
+- **Auto-Sync with Auto-Watch**: Scheduled Auto-Watch cycles now automatically run Portal + Gmail Status Sync right after scanning new jobs.
+
 ## [1.3.0] - 2026-12-01
 
 ### Added
