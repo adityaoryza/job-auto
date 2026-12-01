@@ -83,8 +83,34 @@
       line-height: 1.5;
       color: var(--ink);
       background: var(--bg);
+      overflow-x: hidden;
       -webkit-font-smoothing: antialiased;
       -moz-osx-font-smoothing: grayscale;
+    }
+
+    input[type="checkbox"] {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 4px;
+      border: 1.5px solid var(--border-strong);
+      background: var(--surface);
+      display: inline-grid;
+      place-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      margin: 0;
+      transition: background 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+    }
+    input[type="checkbox"]:hover { border-color: var(--accent); }
+    input[type="checkbox"]:checked {
+      background-color: var(--accent);
+      border-color: var(--accent);
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='3.5 8.5 6.5 11.5 12.5 4.5'/%3E%3C/svg%3E");
+      background-size: 12px 12px;
+      background-position: center;
+      background-repeat: no-repeat;
     }
 
     :focus-visible {
@@ -628,7 +654,19 @@
       font-family: var(--font-sans);
       font-size: 12.5px;
       outline: none;
+      transition: border-color 0.12s ease, box-shadow 0.12s ease;
     }
+    .select {
+      appearance: none;
+      -webkit-appearance: none;
+      padding-right: 28px;
+      cursor: pointer;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2371717a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 8 4 4 4-4'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 8px center;
+      background-size: 14px 14px;
+    }
+    .input:hover, .select:hover { border-color: var(--muted); }
     .input:focus, .select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--ring); }
     .search-wrap { position: relative; flex: 1; min-width: 200px; }
     .search-wrap svg.ico { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
@@ -1310,6 +1348,35 @@
       <div class="modal-foot">
         <button class="btn" onclick="closeResetModal()">Cancel</button>
         <button class="btn danger" onclick="confirmResetDb()">Yes, Reset Database</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- DAILY GOAL MODAL -->
+  <div class="modal-bg" id="goalModal" onclick="if(event.target===this) closeGoalModal()">
+    <div class="modal sm">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">Daily Apply Goal</h2>
+          <div class="card-desc">Atur target jumlah lamaran per hari untuk progress bar sidebar.</div>
+        </div>
+        <button class="btn ghost xs icon-only" onclick="closeGoalModal()" aria-label="Close">
+          <svg class="ico" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="card-body" style="display:flex; flex-direction:column; gap:12px;">
+        <div class="preset-group">
+          <button class="preset-btn" onclick="setGoalInput(5)">5 / day</button>
+          <button class="preset-btn" onclick="setGoalInput(10)">10 / day</button>
+          <button class="preset-btn" onclick="setGoalInput(15)">15 / day</button>
+          <button class="preset-btn" onclick="setGoalInput(20)">20 / day</button>
+          <button class="preset-btn" onclick="setGoalInput(30)">30 / day</button>
+        </div>
+        <input class="input" id="goalInput" type="number" min="1" max="200" onkeydown="if(event.key==='Enter') saveDailyGoal()" />
+      </div>
+      <div class="modal-foot">
+        <button class="btn" onclick="closeGoalModal()">Cancel</button>
+        <button class="btn primary" onclick="saveDailyGoal()">Save Goal</button>
       </div>
     </div>
   </div>
@@ -2104,13 +2171,28 @@
     }
 
     function changeDailyGoal() {
-      const val = prompt('Daily apply goal:', String(dailyGoal));
-      const num = Number(val);
-      if (num && num > 0 && num <= 200) {
-        dailyGoal = Math.round(num);
-        localStorage.setItem('jobauto-daily-goal', String(dailyGoal));
-        loadStatus();
+      const inp = document.getElementById('goalInput');
+      inp.value = String(dailyGoal);
+      document.getElementById('goalModal').classList.add('open');
+      setTimeout(() => { inp.focus(); inp.select(); }, 30);
+    }
+    function setGoalInput(n) {
+      document.getElementById('goalInput').value = String(n);
+    }
+    function closeGoalModal() {
+      document.getElementById('goalModal').classList.remove('open');
+    }
+    function saveDailyGoal() {
+      const num = Number(document.getElementById('goalInput').value);
+      if (!num || num < 1 || num > 200) {
+        toast('Enter a number between 1 and 200', 'error');
+        return;
       }
+      dailyGoal = Math.round(num);
+      localStorage.setItem('jobauto-daily-goal', String(dailyGoal));
+      closeGoalModal();
+      toast(`Daily goal set to ${dailyGoal}`);
+      loadStatus();
     }
 
     async function blockCompany(company) {
@@ -2201,6 +2283,7 @@
       if (e.key === 'Escape') {
         closeProfileModal();
         closeResetModal();
+        closeGoalModal();
         closeSidebar();
         closeAccountMenu();
         return;
