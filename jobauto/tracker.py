@@ -42,6 +42,7 @@ class TrackedJob:
     hr_name: str = ""
     portal_stage: str = ""
     last_synced_at: str = ""
+    intel_json: str = ""
 
 
 def normalize_url(url: str) -> str:
@@ -133,6 +134,7 @@ class JobTracker:
                 "hr_name",
                 "portal_stage",
                 "last_synced_at",
+                "intel_json",
             ):
                 if col_name not in existing_cols:
                     conn.execute(f"ALTER TABLE jobs ADD COLUMN {col_name} TEXT NOT NULL DEFAULT ''")
@@ -231,7 +233,35 @@ class JobTracker:
             hr_name=str(row["hr_name"]) if "hr_name" in keys else "",
             portal_stage=str(row["portal_stage"]) if "portal_stage" in keys else "",
             last_synced_at=str(row["last_synced_at"]) if "last_synced_at" in keys else "",
+            intel_json=str(row["intel_json"]) if "intel_json" in keys else "",
         )
+
+    def update_job_intel(
+        self,
+        job_id: int,
+        intel: dict[str, object],
+        *,
+        hidden_salary: str = "",
+        description: str = "",
+    ) -> None:
+        import json as _json
+
+        now = _utc_now()
+        payload = _json.dumps(intel, ensure_ascii=False)
+        sal_clean = (hidden_salary or "").strip()[:60]
+        desc_clean = (description or "").strip()[:3500]
+        with self._connect() as conn:
+            conn.execute(
+                """
+                UPDATE jobs
+                SET intel_json = ?,
+                    salary = CASE WHEN salary = '' AND ? != '' THEN ? ELSE salary END,
+                    description = CASE WHEN description = '' AND ? != '' THEN ? ELSE description END,
+                    updated_at = ?
+                WHERE id = ?
+                """,
+                (payload, sal_clean, sal_clean, desc_clean, desc_clean, now, int(job_id)),
+            )
 
     def get_job(self, job_id: int) -> TrackedJob | None:
         with self._connect() as conn:

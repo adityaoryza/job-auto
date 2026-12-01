@@ -41,7 +41,7 @@ from .config import BUNDLE_DIR, DATA_DIR, DEFAULT_DB_PATH, DEFAULT_PROFILE_PATH,
 from .cv_parser import build_profile_from_cv_text, extract_pdf_text
 from .notifications import notify_new_jobs_telegram, notify_status_updates_telegram, send_telegram_message
 from .platforms import ADAPTERS, get_adapter
-from .platforms.base import prefill_common_fields, scan_jd_highlights
+from .platforms.base import extract_page_intel, prefill_common_fields, scan_jd_highlights
 from .scoring import compute_preference_bonus, evaluate_job, evaluate_salary_target, extract_salary, extract_work_mode
 from .session import auth_path
 from .sync_status import SYNCABLE_PORTALS, scrape_gmail_hr_updates, scrape_linkedin_inbox, scrape_portal_applications
@@ -79,6 +79,16 @@ def _build_file_logger() -> tuple[logging.Logger, Path]:
 
 
 _STUDIO_FILE_LOGGER, STUDIO_LOG_PATH = _build_file_logger()
+
+
+def _parse_intel_json(raw: str) -> dict[str, Any]:
+    if not raw:
+        return {}
+    try:
+        data = json.loads(raw)
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
 
 
 class StudioState:
@@ -1165,7 +1175,7 @@ class StudioState:
                 if not is_cdp_alive(active_cdp, timeout=2.0):
                     raise RuntimeError("Chrome CDP gagal dibuka. Klik 'Launch Chrome' di pojok kanan atas.")
 
-                def _run_prepare(cdp_endpoint: str) -> tuple[object, list[str]]:
+                def _run_prepare(cdp_endpoint: str) -> tuple[object, list[str], dict[str, Any], str]:
                     with sync_playwright() as p:
                         browser = p.chromium.connect_over_cdp(cdp_endpoint)
                         ctx = browser.contexts[0] if browser.contexts else browser.new_context()
@@ -1173,11 +1183,12 @@ class StudioState:
                         set_browser_window_state(ctx, page, "normal")
                         rep = adapter.prepare_application(page, job.url, cfg)
                         hl = scan_jd_highlights(page)
-                        return rep, hl
+                        intel_d, jd_s = extract_page_intel(page)
+                        return rep, hl, intel_d, jd_s
 
                 self.log("info", f"Membuka Job #{job.id} ({job.title} @ {job.company}) di browser...")
                 try:
-                    report, highlights = _run_prepare(active_cdp)
+                    report, highlights, page_intel, jd_snip = _run_prepare(active_cdp)
                 except Exception as first_exc:
                     err_low = str(first_exc).lower()
                     if any(k in err_low for k in ("has been closed", "target closed", "connection closed", "browser closed")):
@@ -1186,13 +1197,24 @@ class StudioState:
                             active_cdp = launch_windows_browser(preferred, headless=False)
                             self.cdp_url = active_cdp
                             if is_cdp_alive(active_cdp, timeout=2.0):
-                                report, highlights = _run_prepare(active_cdp)
+                                report, highlights, page_intel, jd_snip = _run_prepare(active_cdp)
                             else:
                                 raise RuntimeError("Browser tertutup dan gagal dibuka ulang. Klik 'Launch Chrome' lalu coba lagi.") from first_exc
                         else:
                             raise RuntimeError("Tab/halaman tertutup sebelum form selesai diisi. Klik 'Open & Auto-Fill' lagi.") from first_exc
                     else:
                         raise
+
+                if page_intel:
+                    try:
+                        tracker.update_job_intel(
+                            job.id,
+                            page_intel,
+                            hidden_salary=str(page_intel.get("hidden_salary") or ""),
+                            description=jd_snip,
+                        )
+                    except Exception:
+                        pass
 
                 cv_path = cfg.candidate.resolved_resume_path(job.title)
                 cv_name = cv_path.name if cv_path else ""
@@ -1213,6 +1235,7 @@ class StudioState:
                         "cv_used": cv_name,
                         "cover_note": tailored_note,
                         "jd_highlights": highlights,
+                        "intel": page_intel,
                         "blocker": report.blocker,
                         "notes": report.notes,
                     }
@@ -1440,6 +1463,7 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                             "last_synced_at": j.last_synced_at,
                             "has_description": bool(j.description),
                             "discovered_at": j.discovered_at,
+                            "intel": _parse_intel_json(j.intel_json),
                         }
                     )
                 self._send_json({"jobs": items})
@@ -1492,6 +1516,7 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                             "discovered_at": j.discovered_at,
                             "notes": j.notes,
                             "description": j.description,
+                            "intel": _parse_intel_json(j.intel_json),
                             "interview_at": j.interview_at,
                             "interview_link": j.interview_link,
                             "hr_name": j.hr_name,
@@ -1640,6 +1665,53 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                     self._send_json({"ok": True, "url": target_url})
                 except Exception as exc:
                     state.log("warn", f"Gagal membuka tab di Chrome Job-Auto: {exc}")
+                    self._send_json({"ok": False, "error": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
+                return
+
+            if path == "/api/jobs/intel":
+                job_id = int(body.get("job_id") or 0)
+                tr = state.tracker()
+                job = tr.get_job(job_id)
+                if not job or not job.url:
+                    self._send_json({"ok": False, "error": "Job not found"}, HTTPStatus.NOT_FOUND)
+                    return
+                try:
+                    from playwright.sync_api import sync_playwright
+
+                    cdp, started_headless = ensure_task_cdp(
+                        state.cdp_url,
+                        headed=state.headed_mode,
+                        log_cb=lambda m: state.log("info", m),
+                    )
+                    if not cdp:
+                        raise RuntimeError("Browser CDP tidak tersedia. Klik 'Launch Chrome' terlebih dahulu.")
+                    page = None
+                    with sync_playwright() as p:
+                        browser = p.chromium.connect_over_cdp(cdp)
+                        ctx = browser.contexts[0] if browser.contexts else browser.new_context()
+                        page = ctx.new_page()
+                        try:
+                            page.goto(job.url, wait_until="domcontentloaded", timeout=20000)
+                            page.wait_for_timeout(1800)
+                            intel_d, jd_snip = extract_page_intel(page)
+                        finally:
+                            try:
+                                if page and not page.is_closed():
+                                    page.close(run_before_unload=False)
+                            except Exception:
+                                pass
+                    if started_headless:
+                        stop_headless_cdp()
+                    tr.update_job_intel(
+                        job.id,
+                        intel_d,
+                        hidden_salary=str(intel_d.get("hidden_salary") or ""),
+                        description=jd_snip,
+                    )
+                    state.log("ok", f"Intel Job #{job.id} diperbarui ({intel_d.get('signal_label') or intel_d.get('applicants_text') or 'metadata ok'}).")
+                    self._send_json({"ok": True, "intel": intel_d})
+                except Exception as exc:
+                    state.log("warn", f"Fetch Intel Job #{job_id} gagal: {exc}")
                     self._send_json({"ok": False, "error": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
                 return
 

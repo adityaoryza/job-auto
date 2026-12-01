@@ -1231,6 +1231,57 @@ class TestTrackerAndStudioApi(unittest.TestCase):
                 srv.shutdown()
                 srv.server_close()
 
+    def test_v240_job_intel_parser_and_storage(self) -> None:
+        from jobauto.platforms.base import parse_job_intel_payload
+
+        ld_hot = json.dumps(
+            {
+                "@type": "JobPosting",
+                "datePosted": "2026-12-01",
+                "baseSalary": {"currency": "IDR", "value": {"minValue": 15000000, "maxValue": 20000000, "unitText": "MONTH"}},
+            }
+        )
+        intel_hot = parse_job_intel_payload(
+            body_text="Backend Engineer · Be among the first 25 applicants · HR active 2 hours ago",
+            ld_json_blocks=[ld_hot],
+            hiring_manager_name="Sarah HR",
+            hiring_manager_url="https://www.linkedin.com/in/sarah-hr/",
+        )
+        self.assertEqual(intel_hot["signal"], "hot")
+        self.assertIn("15000000", str(intel_hot["hidden_salary"]))
+        self.assertEqual(intel_hot["hiring_manager_name"], "Sarah HR")
+
+        intel_ghost = parse_job_intel_payload(
+            body_text="Software Engineer · Reposted 2 months ago · Over 100 applicants",
+            ld_json_blocks=[],
+        )
+        self.assertEqual(intel_ghost["signal"], "ghost")
+        self.assertTrue(intel_ghost["reposted"])
+
+        with tempfile.TemporaryDirectory() as td:
+            tr = JobTracker(Path(td) / "jobs.db")
+            _, jid = tr.upsert_job(
+                platform="linkedin",
+                external_id="intel-1",
+                title="Python Engineer",
+                company="Acme",
+                location="Remote",
+                url="https://www.linkedin.com/jobs/view/777123",
+                easy_apply=True,
+                score=8,
+                match_reason="python",
+            )
+            tr.update_job_intel(
+                jid,
+                intel_hot,
+                hidden_salary=str(intel_hot["hidden_salary"]),
+                description="Python PostgreSQL Odoo",
+            )
+            saved = tr.get_job(jid)
+            self.assertIn("15000000", saved.salary)
+            self.assertIn("Odoo", saved.description)
+            self.assertIn("Sarah HR", saved.intel_json)
+
 
 if __name__ == "__main__":
     unittest.main()

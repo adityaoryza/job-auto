@@ -63,6 +63,159 @@ def scan_jd_highlights(page: Page) -> list[str]:
     return highlights[:4]
 
 
+def parse_job_intel_payload(
+    *,
+    body_text: str = "",
+    ld_json_blocks: list[str] | None = None,
+    hiring_manager_name: str = "",
+    hiring_manager_url: str = "",
+) -> dict[str, object]:
+    """Parse passive job intelligence from ld+json JobPosting blocks & visible page text."""
+    import datetime as _dt
+    import json as _json
+
+    intel: dict[str, object] = {
+        "applicants_text": "",
+        "applicants_num": 0,
+        "early_applicant": False,
+        "reposted": False,
+        "posted_at": "",
+        "posted_days": -1,
+        "valid_through": "",
+        "hr_active": "",
+        "hidden_salary": "",
+        "hiring_manager_name": (hiring_manager_name or "").strip()[:80],
+        "hiring_manager_url": (hiring_manager_url or "").strip()[:240],
+        "signal": "",
+        "signal_label": "",
+    }
+
+    # Layer A: SEO ld+json JobPosting schema (often carries hidden baseSalary & exact datePosted)
+    for raw_blk in ld_json_blocks or []:
+        try:
+            obj = _json.loads(raw_blk)
+        except Exception:
+            continue
+        nodes = obj if isinstance(obj, list) else (obj.get("@graph") if isinstance(obj, dict) and isinstance(obj.get("@graph"), list) else [obj])
+        for node in nodes:
+            if not isinstance(node, dict):
+                continue
+            ntype = str(node.get("@type") or "").lower()
+            if "jobposting" not in ntype:
+                continue
+            if not intel["posted_at"] and node.get("datePosted"):
+                intel["posted_at"] = str(node.get("datePosted"))[:10]
+            if not intel["valid_through"] and node.get("validThrough"):
+                intel["valid_through"] = str(node.get("validThrough"))[:10]
+            base_sal = node.get("baseSalary")
+            if not intel["hidden_salary"] and isinstance(base_sal, dict):
+                cur = str(base_sal.get("currency") or "IDR").upper()
+                val = base_sal.get("value")
+                if isinstance(val, dict):
+                    lo = val.get("minValue") or val.get("value")
+                    hi = val.get("maxValue")
+                    unit = str(val.get("unitText") or "MONTH").lower()
+                    if lo and hi:
+                        intel["hidden_salary"] = f"{cur} {lo} - {hi} / {unit}"
+                    elif lo:
+                        intel["hidden_salary"] = f"{cur} {lo} / {unit}"
+                elif val:
+                    intel["hidden_salary"] = f"{cur} {val}"
+
+    # Layer B: Visible DOM text signals (applicants, reposted, HR active)
+    text = (body_text or "")[:12000]
+    low = text.lower()
+
+    if re.search(r"\b(reposted|diposting ulang)\b", low):
+        intel["reposted"] = True
+
+    if re.search(r"be among the first\s+(\d+)\s+applicants|early applicant|jadilah pelamar awal", low):
+        intel["early_applicant"] = True
+
+    m_app = re.search(
+        r"(over\s+\d+|\d+\+?)\s+(?:people clicked apply|applicants?|pelamar)\b",
+        low,
+    )
+    if m_app:
+        raw_num = m_app.group(1)
+        digits = re.sub(r"\D", "", raw_num)
+        num = int(digits) if digits else 0
+        intel["applicants_num"] = num
+        intel["applicants_text"] = f"{raw_num.title()} applicants"
+    elif intel["early_applicant"]:
+        intel["applicants_text"] = "Early applicant (<25)"
+        intel["applicants_num"] = 10
+
+    m_hr = re.search(
+        r"(hr\s+(?:was\s+)?active\s+[^\n.]{2,28}|actively\s+(?:hiring|recruiting|reviewing)|rekruter\s+aktif\s+[^\n.]{2,28}|aktif\s+\d+\s*(?:menit|jam|hari)\s+lalu)",
+        text,
+        re.I,
+    )
+    if m_hr:
+        intel["hr_active"] = " ".join(m_hr.group(1).split())[:48]
+
+    # Compute posted_days if datePosted present
+    if intel["posted_at"]:
+        try:
+            pdt = _dt.date.fromisoformat(str(intel["posted_at"])[:10])
+            intel["posted_days"] = max(0, (_dt.date.today() - pdt).days)
+        except Exception:
+            pass
+
+    # Classify actionable signal (Hot / Early vs Ghost Risk)
+    app_n = int(intel["applicants_num"] or 0)
+    p_days = int(intel["posted_days"])
+    hr_low = str(intel["hr_active"] or "").lower()
+    hr_fresh = bool(hr_low and re.search(r"min|menit|hour|jam|today|hari ini|actively", hr_low))
+
+    if intel["reposted"] and (app_n >= 100 or p_days >= 30):
+        intel["signal"] = "ghost"
+        intel["signal_label"] = "Ghost Risk"
+    elif intel["early_applicant"] or (0 < app_n <= 25) or hr_fresh or (0 <= p_days <= 2):
+        intel["signal"] = "hot"
+        intel["signal_label"] = "Early / Active HR"
+
+    return intel
+
+
+def extract_page_intel(page: Page) -> tuple[dict[str, object], str]:
+    """Passively inspect an already-open job page for ld+json, applicant count, HR active & hiring manager."""
+    try:
+        raw = page.evaluate(
+            """() => {
+                const lds = [...document.querySelectorAll('script[type="application/ld+json"]')]
+                  .map(s => (s.textContent || '').trim()).filter(Boolean).slice(0, 6);
+                const bodyText = (document.body && document.body.innerText ? document.body.innerText : '').slice(0, 12000);
+                let hmName = '', hmUrl = '';
+                const sec = [...document.querySelectorAll('section, div')].find(el => {
+                  const tx = (el.innerText || '').toLowerCase();
+                  return tx.length < 600 && (tx.includes('meet the hiring team') || tx.includes('job poster'));
+                });
+                if (sec) {
+                  const link = sec.querySelector('a[href*="/in/"]');
+                  if (link) {
+                    hmUrl = link.href || '';
+                    hmName = (link.innerText || '').trim().split('\\n')[0].slice(0, 80);
+                  }
+                }
+                return { lds, bodyText, hmName, hmUrl };
+            }"""
+        )
+    except Exception:
+        return {}, ""
+    if not isinstance(raw, dict):
+        return {}, ""
+    body_text = str(raw.get("bodyText") or "")
+    intel = parse_job_intel_payload(
+        body_text=body_text,
+        ld_json_blocks=list(raw.get("lds") or []),
+        hiring_manager_name=str(raw.get("hmName") or ""),
+        hiring_manager_url=str(raw.get("hmUrl") or ""),
+    )
+    jd_snippet = " ".join(body_text.split())[:2500]
+    return intel, jd_snippet
+
+
 BLOCKER_PATTERNS = (
     ("captcha", ("captcha", "hcaptcha", "recaptcha", "verify you are human", "cloudflare", "turnstile")),
     ("login_required", ("sign in to continue", "log in to apply", "authwall", "join now to apply")),

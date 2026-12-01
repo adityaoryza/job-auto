@@ -4,6 +4,13 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.4.0] - 2026-12-02
+
+### Added
+- **Hidden Job Intelligence (Passive & On-Demand `Fetch Intel`)**:
+  - Added `extract_page_intel()` and `parse_job_intel_payload()` to extract SEO `ld+json` `JobPosting` metadata (`baseSalary`, `datePosted`, `validThrough`), applicant counts, `Reposted` flags, `HR active` status, and LinkedIn `Meet the hiring team` manager profiles with zero extra requests during `Open & Auto-Fill` or on-demand via `POST /api/jobs/intel` (`Fetch Intel` button in Job Detail Drawer).
+  - Added additive `intel_json` SQLite storage with automatic backfill of hidden salaries and JD snippets, plus automatic **`Early / Active HR`** vs **`Ghost Risk`** signal badges and direct **`DM Hiring Manager ↗`** links.
+
 ## [2.3.2] - 2026-12-02
 
 ### Added

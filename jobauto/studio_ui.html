@@ -1436,6 +1436,8 @@
           class="inline-flex h-8 items-center rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200" data-i18n="btn_open_job">Open Job</a>
         <a id="jdFindHr" href="#" target="_blank"
           class="inline-flex h-8 items-center rounded-md border border-indigo-200 bg-indigo-50 px-2.5 text-xs font-medium text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-300" data-i18n="btn_find_hr">Find HR</a>
+        <button id="jdIntelBtn" onclick="fetchJobIntel(this)" title="Inspect applicants, posted date, hidden salary &amp; hiring team"
+          class="inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700">Fetch Intel</button>
       </div>
 
       <!-- CV vs JD Skill Gap -->
@@ -3303,6 +3305,12 @@
         const modePill = j.work_mode ? `<span class="inline-flex items-center rounded border border-zinc-200 bg-zinc-100 px-1.5 py-0.5 font-mono text-[10.5px] font-medium capitalize text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">${esc(j.work_mode)}</span>` : '';
         const cvPill = j.cv_used ? `<span class="inline-flex items-center rounded border border-zinc-200 bg-zinc-100 px-1.5 py-0.5 font-mono text-[10.5px] text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">${esc(j.cv_used)}</span>` : '';
         const dupPill = j._dupCount ? `<span class="inline-flex items-center rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">+${j._dupCount} dup</span>` : '';
+        const intel = j.intel || {};
+        const intelPill = intel.signal === 'hot'
+          ? `<span class="inline-flex items-center rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-emerald-700 dark:border-emerald-800/70 dark:bg-emerald-950 dark:text-emerald-200">${esc(intel.signal_label || 'Early')}</span>`
+          : (intel.signal === 'ghost'
+            ? `<span class="inline-flex items-center rounded border border-rose-200 bg-rose-50 px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-rose-700 dark:border-rose-800/70 dark:bg-rose-950 dark:text-rose-200">${esc(intel.signal_label || 'Ghost Risk')}</span>`
+            : (intel.applicants_text ? `<span class="inline-flex items-center rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 font-mono text-[10.5px] text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">${esc(intel.applicants_text)}</span>` : ''));
         const twinPills = (j.cross_platform || []).map(tw => {
           const isApplied = /applied|interview|offer/.test(tw);
           const cls = isApplied
@@ -3355,7 +3363,7 @@
                 <div class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">${esc(j.company)} · ${esc(j.location)}</div>
                 ${j.notes ? `<div class="mt-0.5 text-xs text-zinc-600 dark:text-zinc-300">${esc(j.notes)}</div>` : ''}
                 <div class="mt-2 flex flex-wrap items-center gap-1.5">
-                  ${salPill}${targetPill}${ivPill}${stagePill}${modePill}${twinPills}${dupPill}${renderMatchTags(j.match_reason)}${cvPill}
+                  ${salPill}${targetPill}${intelPill}${ivPill}${stagePill}${modePill}${twinPills}${dupPill}${renderMatchTags(j.match_reason)}${cvPill}
                 </div>
               </div>
             </div>
@@ -4026,6 +4034,13 @@
       const badges = [platformBadgeHtml(j.platform)];
       if (j.salary) badges.push(`<span class="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono text-[11px] font-medium text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">${esc(j.salary)}</span>`);
       if (j.salary_target && j.salary_target.status) badges.push(`<span class="rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300">${esc(j.salary_target.label)}</span>`);
+      const intel = j.intel || {};
+      if (intel.signal === 'hot') badges.push(`<span class="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">${esc(intel.signal_label || 'Early / Active HR')}</span>`);
+      else if (intel.signal === 'ghost') badges.push(`<span class="rounded-md border border-rose-200 bg-rose-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-rose-700 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-300">${esc(intel.signal_label || 'Ghost Risk')}</span>`);
+      if (intel.applicants_text) badges.push(`<span class="rounded-md border border-zinc-200 bg-zinc-100 px-2 py-0.5 font-mono text-[11px] text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">${esc(intel.applicants_text)}</span>`);
+      if (intel.hr_active) badges.push(`<span class="rounded-md border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-700 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300">${esc(intel.hr_active)}</span>`);
+      if (intel.posted_at) badges.push(`<span class="rounded-md border border-zinc-200 bg-zinc-50 px-2 py-0.5 font-mono text-[11px] text-zinc-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400">Posted ${esc(intel.posted_at)}</span>`);
+      if (intel.hiring_manager_url) badges.push(`<a href="${esc(intel.hiring_manager_url)}" target="_blank" class="inline-flex items-center rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200">DM ${esc(intel.hiring_manager_name || 'Hiring Manager')} &nearr;</a>`);
       document.getElementById('jdBadges').innerHTML = badges.join('');
 
       document.getElementById('jdPrepareBtn').onclick = async (ev) => {
@@ -4082,6 +4097,25 @@
         '&location=' + encodeURIComponent(document.getElementById('jdInterviewLink').value || activeDetailJob.location || '');
       btn.classList.remove('hidden');
       btn.classList.add('inline-flex');
+    }
+
+    async function fetchJobIntel(btnEl = null) {
+      if (!activeDetailJob) return;
+      return withBtnLoading(btnEl || document.getElementById('jdIntelBtn'), async () => {
+        const res = await api('/api/jobs/intel', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ job_id: activeDetailJob.id }),
+        });
+        if (!res.ok) {
+          toast(res.error || 'Could not fetch intel', 'error');
+          return false;
+        }
+        toast('Job intel updated');
+        await openJobDetail(activeDetailJob.id);
+        await loadJobs();
+        return true;
+      }, 'Scanning...', 'Updated');
     }
 
     async function saveJobDetailStatus(status) {
