@@ -1440,8 +1440,8 @@
           class="inline-flex h-8 items-center rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200" data-i18n="btn_open_job">Open Job</a>
         <a id="jdFindHr" href="#" target="_blank"
           class="inline-flex h-8 items-center rounded-md border border-indigo-200 bg-indigo-50 px-2.5 text-xs font-medium text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-300" data-i18n="btn_find_hr">Find HR</a>
-        <a id="jdFindLead" href="#" target="_blank" title="Find Engineering Manager / Tech Lead / CTO at this company"
-          class="inline-flex h-8 items-center rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700">Find Tech Lead</a>
+        <a id="jdFindLead" href="#" target="_blank" title="Find Hiring Manager / Department Lead at this company"
+          class="inline-flex h-8 items-center rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700">Find Manager</a>
         <button id="jdIntelBtn" onclick="fetchJobIntel(this)" title="Inspect applicants, posted date, hidden salary &amp; hiring team"
           class="inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700">Fetch Intel</button>
       </div>
@@ -2585,8 +2585,8 @@
 
     function openHiringPostsFeed(btnEl = null) {
       const kws = (lastStatus && lastStatus.profile && lastStatus.profile.keywords) || [];
-      const primary = (kws[0] || 'Software Engineer').trim();
-      const query = `("hiring" OR "looking for") "${primary}"`;
+      const primary = (kws[0] || '').trim();
+      const query = primary ? `("hiring" OR "looking for") "${primary}"` : '"we are hiring" OR "open position"';
       const url = `https://www.linkedin.com/search/results/content/?keywords=${encodeURIComponent(query)}&datePosted=%22past-week%22&sortBy=%22date_posted%22`;
       return openInJobChrome(url, btnEl);
     }
@@ -4069,7 +4069,14 @@
       document.getElementById('jdOpenUrl').href = j.url || '#';
       document.getElementById('jdFindHr').href = 'https://www.linkedin.com/search/results/people/?keywords=' + encodeURIComponent(`Talent Acquisition OR HR ${j.company}`);
       const leadEl = document.getElementById('jdFindLead');
-      if (leadEl) leadEl.href = 'https://www.linkedin.com/search/results/people/?keywords=' + encodeURIComponent(`Engineering Manager OR Tech Lead OR CTO ${j.company}`);
+      if (leadEl) {
+        const isTechRole = /\b(engineer|developer|programmer|devops|frontend|backend|fullstack|software|data|odoo|python|react|golang|mobile|sre|cloud|cyber|it\b)/i.test(j.title || '');
+        leadEl.textContent = isTechRole ? 'Find Tech Lead' : 'Find Manager';
+        const leadQuery = isTechRole
+          ? `Engineering Manager OR Tech Lead OR CTO ${j.company}`
+          : `Hiring Manager OR Head OR Manager ${j.company}`;
+        leadEl.href = 'https://www.linkedin.com/search/results/people/?keywords=' + encodeURIComponent(leadQuery);
+      }
 
       const gap = j.skill_gap || { matched: [], missing: [], match_pct: 0 };
       document.getElementById('jdMatchPct').textContent = `${gap.match_pct || 0}% match`;

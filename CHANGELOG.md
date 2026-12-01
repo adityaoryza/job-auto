@@ -4,6 +4,11 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.4.2] - 2026-12-02
+
+### Changed
+- **Role-Aware `Find Tech Lead` / `Find Manager`**: Automatically adapts the Job Detail Drawer manager-search button to `Find Tech Lead` (`Engineering Manager OR Tech Lead OR CTO`) for tech roles and `Find Manager` (`Hiring Manager OR Head OR Manager`) for non-IT roles, and removed the tech-specific fallback in `Hiring Posts Feed ↗`.
+
 ## [2.4.1] - 2026-12-02
 
 ### Added
