@@ -508,6 +508,23 @@ class TestTrackerAndStudioApi(unittest.TestCase):
             self.assertEqual(len(res_g["promoted"]), 1)
             self.assertEqual(res_g["promoted"][0]["new_status"], "interview")
 
+            # LinkedIn Job Alerts digest emails must be ignored, while JobStreet 'telah melihat lamaranmu' is recognized
+            digest_recs = match_email_to_jobs(
+                "LinkedIn Job Alerts",
+                "You may be a fit for AppliedFromPhone Corp's Engineer role",
+                "Apply now with resume",
+                active,
+            )
+            self.assertEqual(digest_recs, [])
+            viewed_recs = match_email_to_jobs(
+                "Lamaran Jobstreet",
+                "AppliedFromPhone Corp telah melihat lamaranmu untuk Backend Developer",
+                "Lamaranmu telah dilihat",
+                active,
+            )
+            self.assertEqual(len(viewed_recs), 1)
+            self.assertEqual(viewed_recs[0].stage_label, "Viewed by HR")
+
 
 if __name__ == "__main__":
     unittest.main()

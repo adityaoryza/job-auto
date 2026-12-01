@@ -4,6 +4,21 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.0] - 2026-12-01
+
+### Added
+- **Delete Profile**: Added safe profile deletion (with custom confirmation modal, automatic switch back to `default`, and isolated DB cleanup) right inside the sidebar Account Switcher.
+
+### Fixed
+- **Verified Per-Portal Sync Extractors (All 6 Portals + Gmail)**: Rewrote each portal's sync parser against its live DOM & pagination:
+  - **LinkedIn**: Direct `/jobs-tracker/?stage=applied|interview|archived` extraction (fixed `(Verified job)` duplicate title bug).
+  - **JobStreet**: `[data-automation^="job-item-"]` key-value extractor across all pagination pages.
+  - **Glints**: Numbered pagination (`Paginate` buttons) to fetch all 90-day applications instead of only page 1.
+  - **Dealls**: Switched to real `/loker/applied` URL and header-only status parsing (no false matches on timeline labels).
+  - **Kalibrr**: Switched to real `/candidate/applications` (`ACTIVE` & `INACTIVE` tabs).
+  - **Indeed**: Status-first `viewjob` card parser cleanly separating status, title, company, and location.
+  - **Gmail HR Inbox**: Filtered out LinkedIn Job Alert digests so real HR replies, interview invitations, and `"telah melihat lamaranmu"` notifications match accurately.
+
 ## [1.4.4] - 2026-12-01
 
 ### Fixed

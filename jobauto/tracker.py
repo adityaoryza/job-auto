@@ -526,24 +526,28 @@ class JobTracker:
                             )
                 elif import_missing and src == "portal" and title and company and url:
                     imp_applied_at = now if bool(getattr(rec, "applied_today", False)) else ""
+                    imp_loc = str(getattr(rec, "location", "") or "").strip()[:120]
+                    imp_sal = str(getattr(rec, "salary", "") or "").strip()[:48]
                     cur = conn.execute(
                         """
                         INSERT OR IGNORE INTO jobs (
                             platform, external_id, title, company, location, url,
                             easy_apply, score, match_reason, status, notes,
-                            discovered_at, updated_at, applied_at, portal_stage, last_synced_at
-                        ) VALUES (?, ?, ?, ?, '', ?, 0, 5, 'synced from portal', ?, '', ?, ?, ?, ?, ?)
+                            discovered_at, updated_at, applied_at, salary, portal_stage, last_synced_at
+                        ) VALUES (?, ?, ?, ?, ?, ?, 0, 5, 'synced from portal', ?, '', ?, ?, ?, ?, ?, ?)
                         """,
                         (
                             plat,
                             ext_id or url,
                             title,
                             company,
+                            imp_loc,
                             url,
                             new_st,
                             now,
                             now,
                             imp_applied_at,
+                            imp_sal,
                             stage_lbl,
                             now,
                         ),
@@ -556,7 +560,7 @@ class JobTracker:
                             external_id=ext_id or url,
                             title=title,
                             company=company,
-                            location="",
+                            location=imp_loc,
                             url=url,
                             easy_apply=False,
                             score=5,
@@ -566,6 +570,7 @@ class JobTracker:
                             discovered_at=now,
                             updated_at=now,
                             applied_at=imp_applied_at,
+                            salary=imp_sal,
                             portal_stage=stage_lbl,
                             last_synced_at=now,
                         )

@@ -172,6 +172,34 @@ class StudioState:
         self.log("ok", f"Pindah ke profil: {target['label']} ({profile_id})")
         return True, target["label"]
 
+    def delete_profile(self, profile_id: str) -> tuple[bool, str]:
+        with self.lock:
+            if self.busy:
+                return False, f"Sedang berjalan: {self.current_task}"
+        pid = profile_id.strip()
+        if not pid or pid == "default":
+            return False, "Profil utama (default) tidak dapat dihapus — kamu bisa ganti CV atau edit isinya langsung."
+        target = next((p for p in self.list_profiles() if p["id"] == pid), None)
+        if not target:
+            return False, f"Profil '{pid}' tidak ditemukan."
+        cfg_file = Path(target["config_path"])
+        db_file = Path(target["db_path"])
+        was_active = self.active_profile_id() == pid
+        try:
+            if cfg_file.is_file():
+                cfg_file.unlink()
+            if db_file.is_file():
+                db_file.unlink()
+        except Exception as exc:
+            return False, f"Gagal menghapus profil: {exc}"
+        if was_active:
+            with self.lock:
+                self.config_path = DEFAULT_PROFILE_PATH
+                self.db_path = DEFAULT_DB_PATH
+                self.active_apply = None
+        self.log("warn", f"Profil '{target['label']}' ({pid}) & databasenya dihapus.")
+        return True, target["label"]
+
     def create_profile(
         self,
         label: str,
@@ -1442,6 +1470,12 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
             if path == "/api/profile/switch":
                 pid = str(body.get("profile_id") or "").strip()
                 ok, msg = state.switch_profile(pid)
+                self._send_json({"ok": ok, "message": msg}, HTTPStatus.OK if ok else HTTPStatus.BAD_REQUEST)
+                return
+
+            if path == "/api/profile/delete":
+                pid = str(body.get("profile_id") or "").strip()
+                ok, msg = state.delete_profile(pid)
                 self._send_json({"ok": ok, "message": msg}, HTTPStatus.OK if ok else HTTPStatus.BAD_REQUEST)
                 return
 

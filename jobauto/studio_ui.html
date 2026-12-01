@@ -116,7 +116,7 @@
           <span class="text-sm font-semibold tracking-tight">Job-Auto</span>
         </div>
         <button id="verBadge" onclick="manualCheckUpdate()" title="Click to check for updates"
-          class="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-500 transition hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-700">v1.4.4</button>
+          class="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-500 transition hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-700">v1.5.0</button>
       </div>
       <div id="updateBanner"
         class="hidden flex-col gap-1.5 rounded-lg border border-blue-200 bg-blue-50 p-2.5 text-xs dark:border-blue-800 dark:bg-blue-950/60">
@@ -1316,6 +1316,24 @@
     </div>
   </div>
 
+  <!-- DELETE PROFILE CONFIRM MODAL -->
+  <div id="deleteProfileModal" onclick="if(event.target===this) closeDeleteProfileModal()"
+    class="fixed inset-0 z-50 hidden place-items-center bg-zinc-950/50 p-4 backdrop-blur-[2px]">
+    <div
+      class="w-full max-w-sm overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xl dark:border-zinc-800 dark:bg-zinc-900">
+      <div class="border-b border-zinc-200 px-5 py-4 dark:border-zinc-800">
+        <h2 class="text-sm font-semibold">Delete Profile?</h2>
+        <p id="deleteProfileDesc" class="mt-1 text-xs text-zinc-500">Profil dan database lamarannya akan dihapus permanen.</p>
+      </div>
+      <div class="flex justify-end gap-2 px-5 py-3">
+        <button onclick="closeDeleteProfileModal()"
+          class="h-8 rounded-md border border-zinc-300 bg-white px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">Cancel</button>
+        <button onclick="confirmDeleteProfile()"
+          class="h-8 rounded-md bg-red-600 px-3.5 text-xs font-medium text-white hover:bg-red-700">Yes, Delete</button>
+      </div>
+    </div>
+  </div>
+
   <!-- RESET CONFIRM MODAL -->
   <div id="resetModal" onclick="if(event.target===this) closeResetModal()"
     class="fixed inset-0 z-50 hidden place-items-center bg-zinc-950/50 p-4 backdrop-blur-[2px]">
@@ -1825,13 +1843,19 @@
       menu.innerHTML = avail.map(pr => {
         const isAct = pr.id === st.active_profile_id;
         const ini = (pr.label || pr.id).split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
-        return `<button onclick="switchProfile(${esc(JSON.stringify(pr.id))})" class="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-xs ${isAct ? 'bg-zinc-100 font-semibold dark:bg-zinc-800' : 'hover:bg-zinc-100 dark:hover:bg-zinc-800'}">
+        const delBtn = pr.id !== 'default'
+          ? `<button onclick="event.stopPropagation();openDeleteProfileModal(${esc(JSON.stringify(pr.id))}, ${esc(JSON.stringify(pr.label))})" title="Delete profile" class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-zinc-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/60 dark:hover:text-red-400"><svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg></button>`
+          : '';
+        return `<div onclick="switchProfile(${esc(JSON.stringify(pr.id))})" class="flex w-full cursor-pointer items-center justify-between gap-1.5 rounded-md px-2 py-1.5 text-left text-xs ${isAct ? 'bg-zinc-100 font-semibold dark:bg-zinc-800' : 'hover:bg-zinc-100 dark:hover:bg-zinc-800'}">
           <span class="flex min-w-0 items-center gap-2">
             <span class="grid h-5 w-5 shrink-0 place-items-center rounded bg-zinc-200 text-[10px] font-bold dark:bg-zinc-700">${esc(ini)}</span>
             <span class="truncate">${esc(pr.label)}</span>
           </span>
-          ${isAct ? '<svg class="ico ico-sm text-blue-600" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>' : ''}
-        </button>`;
+          <span class="flex shrink-0 items-center gap-1">
+            ${isAct ? '<svg class="ico ico-sm text-blue-600" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>' : ''}
+            ${delBtn}
+          </span>
+        </div>`;
       }).join('') + `
         <div class="my-0.5 border-t border-zinc-200 dark:border-zinc-800"></div>
         <button onclick="openNewProfileModal()" class="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs font-medium text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-950/50">
@@ -2606,6 +2630,33 @@
       await refreshAll();
     }
 
+    let pendingDeleteProfileId = '';
+
+    function openDeleteProfileModal(profileId, label) {
+      closeAccountMenu();
+      pendingDeleteProfileId = profileId;
+      document.getElementById('deleteProfileDesc').textContent = `Hapus profil "${label}" (${profileId}) beserta database lamarannya secara permanen?`;
+      const m = document.getElementById('deleteProfileModal');
+      m.classList.remove('hidden'); m.classList.add('grid');
+    }
+    function closeDeleteProfileModal() {
+      pendingDeleteProfileId = '';
+      const m = document.getElementById('deleteProfileModal');
+      m.classList.add('hidden'); m.classList.remove('grid');
+    }
+    async function confirmDeleteProfile() {
+      const pid = pendingDeleteProfileId;
+      closeDeleteProfileModal();
+      if (!pid) return;
+      const res = await api('/api/profile/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ profile_id: pid }) });
+      if (!res.ok) { toast(res.message || res.error || 'Delete failed', 'error'); return; }
+      quickFormLoaded = false;
+      currentPreset = 'all';
+      clearSelection();
+      toast(`Deleted profile "${res.message}"`);
+      await refreshAll();
+    }
+
     function openNewProfileModal() {
       closeAccountMenu();
       document.getElementById('npNameInput').value = '';
@@ -3049,7 +3100,7 @@
     }
 
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') { closeJobDetail(); closeProfileModal(); closeResetModal(); closeGoalModal(); closeNewProfileModal(); closeSidebar(); closeAccountMenu(); return; }
+      if (e.key === 'Escape') { closeJobDetail(); closeProfileModal(); closeResetModal(); closeGoalModal(); closeNewProfileModal(); closeDeleteProfileModal(); closeSidebar(); closeAccountMenu(); return; }
       const tag = (e.target && e.target.tagName || '').toLowerCase();
       if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
       if (currentView !== 'queue' || !renderedJobs.length) return;
