@@ -1154,6 +1154,41 @@ class TestTrackerAndStudioApi(unittest.TestCase):
             self.assertEqual([j.id for j, _ in due], [j_due])
             self.assertEqual(due[0][1], 7)
 
+    def test_v220_autowatch_persistence_and_dock_dismiss(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            td_p = Path(td)
+            cfg = td_p / "profile.json"
+            cfg.write_text((REPO_ROOT / "profile.example.json").read_text(encoding="utf-8"), encoding="utf-8")
+
+            st1 = StudioState(config_path=cfg, db_path=td_p / "jobs.db", cdp_url="http://localhost:9999")
+            st1.configure_autowatch(30, ["linkedin", "glints"])
+            self.assertEqual(st1.auto_watch_minutes, 30)
+
+            # New StudioState reading the same profile.json restores auto_watch automatically
+            st2 = StudioState(config_path=cfg, db_path=td_p / "jobs.db", cdp_url="http://localhost:9999")
+            self.assertEqual(st2.auto_watch_minutes, 30)
+            self.assertEqual(st2.auto_watch_platforms, ["linkedin", "glints"])
+
+            # /api/apply-dock/dismiss clears active_apply
+            st2.active_apply = {"job_id": 1, "title": "Odoo Dev", "state": "ready"}
+            srv = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(st2))
+            port = srv.server_address[1]
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+            try:
+                req = urllib.request.Request(
+                    f"http://127.0.0.1:{port}/api/apply-dock/dismiss",
+                    data=b"{}",
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(req, timeout=5) as resp:
+                    body = json.loads(resp.read().decode("utf-8"))
+                self.assertTrue(body.get("ok"))
+                self.assertIsNone(st2.active_apply)
+            finally:
+                srv.shutdown()
+                srv.server_close()
+
 
 if __name__ == "__main__":
     unittest.main()

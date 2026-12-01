@@ -4,6 +4,18 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.0] - 2026-12-01
+
+### Added
+- **Dismissible & View-Aware `Applying Now` Dock**: Added a `×` close button (`POST /api/apply-dock/dismiss`) and automatic 1-line compact collapse when switching to `My Applications` or `Profile & Setup` (with a `Back to Apply` shortcut).
+- **Persistent Auto-Watch Settings**: Saved `auto_watch` interval & platforms to `profile.json` so scheduled scans survive app restarts and updates instead of resetting to `Off`.
+- **1-Click `Reset Filter` in Empty Queue State**: Added a `Reset Filter` button next to `Scan New Jobs` whenever strict filters or `Shortlisted` produce 0 results.
+
+### Changed
+- **Action-First `My Applications` Kanban & Compact Sync Bar**: Removed the empty `Shortlisted` column from the tracker Kanban and KPI strip (4 clean localized KPIs: `Applied`, `Interview`, `Offer`, `Response Rate`), reordered Kanban columns to **`Interview` → `Offer` → `Applied` → `Rejected`** with `max-h-[560px]` per-column scroll, and collapsed the 8 portal checkboxes inside `Sources (8 portals + Gmail & LinkedIn Inbox) ▾`.
+- **Capped Priority Follow-Up Banner**: Limited the top `Upcoming Interviews / HR` banner to 6 visible items with a `+N more` / `Show less` toggle so it never pushes the job queue off-screen.
+- **1-Click `Offline` Browser Badge & Full EN/ID Polish**: Clicking the `Offline` badge in `Profile & Setup` now launches Chrome directly, and remaining shortcut/empty-state strings are fully localized.
+
 ## [2.1.2] - 2026-12-01
 
 ### Changed

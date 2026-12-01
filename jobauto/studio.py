@@ -104,6 +104,38 @@ class StudioState:
         self.headed_mode: bool = False  # Default False = silent background headless; toggle ON for Developer headed view
         self.last_client_ping: float = 0.0
         self._cv_text_cache: dict[tuple[str, float], str] = {}
+        self._load_autowatch_from_config()
+
+    def _load_autowatch_from_config(self) -> None:
+        if not self.config_path.is_file():
+            return
+        try:
+            raw = json.loads(self.config_path.read_text(encoding="utf-8"))
+            aw = raw.get("auto_watch") if isinstance(raw, dict) else None
+            if isinstance(aw, dict):
+                mins = max(0, int(aw.get("interval_minutes") or 0))
+                plats = [str(p).lower() for p in (aw.get("platforms") or []) if str(p).lower() in ADAPTERS]
+                if plats:
+                    self.auto_watch_platforms = plats
+                if mins > 0:
+                    self.auto_watch_minutes = mins
+                    self.next_watch_ts = time.time() + mins * 60
+        except Exception:
+            pass
+
+    def _save_autowatch_to_config(self) -> None:
+        if not self.config_path.is_file():
+            return
+        try:
+            raw = json.loads(self.config_path.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                raw["auto_watch"] = {
+                    "interval_minutes": self.auto_watch_minutes,
+                    "platforms": list(self.auto_watch_platforms),
+                }
+                self.config_path.write_text(json.dumps(raw, indent=2, ensure_ascii=False), encoding="utf-8")
+        except Exception:
+            pass
 
     def _reachouts_path(self) -> Path:
         pid = self.active_profile_id()
@@ -146,6 +178,7 @@ class StudioState:
             if platforms:
                 self.auto_watch_platforms = [p for p in platforms if p in ADAPTERS]
             self.next_watch_ts = (time.time() + mins * 60) if mins > 0 else 0.0
+        self._save_autowatch_to_config()
         if mins > 0:
             self.log("ok", f"Auto-watch aktif setiap {mins} menit ({', '.join(self.auto_watch_platforms)}).")
         else:
@@ -1558,6 +1591,12 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                 plats = [str(p).lower() for p in (body.get("platforms") or []) if str(p).lower() in ADAPTERS]
                 state.configure_autowatch(mins, plats or None)
                 self._send_json({"ok": True, "auto_watch_minutes": state.auto_watch_minutes})
+                return
+
+            if path == "/api/apply-dock/dismiss":
+                with state.lock:
+                    state.active_apply = None
+                self._send_json({"ok": True})
                 return
 
             if path == "/api/search":
