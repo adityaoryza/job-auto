@@ -17,6 +17,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Run release & JS syntax gate
+        run: python3 scripts/check_release.py
+      - name: Run Python critical lint (ruff)
+        run: |
+          python3 -m pip install --quiet ruff
+          ruff check --select E9,F63,F7,F82 jobauto tests scripts
       - name: Run offline self-test
         run: python3 job_auto.py --selftest
       - name: Run unit tests

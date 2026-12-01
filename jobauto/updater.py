@@ -1,6 +1,7 @@
 """Automatic version check and 1-click self-updater (Windows EXE & Git installs)."""
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -28,6 +29,45 @@ def _parse_ver(v: str) -> tuple[int, ...]:
         except ValueError:
             parts.append(0)
     return tuple(parts)
+
+
+def _sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest().lower()
+
+
+def verify_sha256_manifest(file_path: Path, manifest_text: str, filename: str = "JobAutoStudio-Windows-x64.zip") -> tuple[bool, str]:
+    """Verify file_path against a SHA256SUMS.txt manifest line (`<hex>  <filename>`)."""
+    expected = ""
+    for line in (manifest_text or "").splitlines():
+        parts = line.strip().split()
+        if len(parts) >= 2 and parts[-1].lstrip("*").lower() == filename.lower():
+            expected = parts[0].strip().lower()
+            break
+    if not expected:
+        return True, "no-manifest-entry"
+    actual = _sha256_file(file_path)
+    if actual != expected:
+        return False, f"SHA-256 mismatch (expected {expected[:12]}..., got {actual[:12]}...)"
+    return True, actual
+
+
+def _verify_release_checksum(zip_path: Path, dl_url: str) -> tuple[bool, str]:
+    """Fetch sibling SHA256SUMS.txt from the GitHub Release when available and verify the downloaded ZIP."""
+    if not dl_url or "/" not in dl_url:
+        return True, "skipped"
+    sums_url = dl_url.rsplit("/", 1)[0] + "/SHA256SUMS.txt"
+    try:
+        req = urllib.request.Request(sums_url, headers={"User-Agent": f"JobAutoStudio/{APP_VERSION}"})
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            manifest = resp.read().decode("utf-8", errors="ignore")
+    except Exception:
+        # Older releases without SHA256SUMS.txt remain compatible
+        return True, "manifest-unavailable"
+    return verify_sha256_manifest(zip_path, manifest, dl_url.rsplit("/", 1)[-1])
 
 
 def _fetch_latest_via_redirect() -> tuple[str, str, str]:
@@ -145,6 +185,10 @@ def install_update() -> tuple[bool, str]:
             req = urllib.request.Request(dl_url, headers={"User-Agent": f"JobAutoStudio/{APP_VERSION}"})
             with urllib.request.urlopen(req, timeout=120) as resp, zip_path.open("wb") as out_f:
                 shutil.copyfileobj(resp, out_f)
+
+            ok_hash, hash_msg = _verify_release_checksum(zip_path, dl_url)
+            if not ok_hash:
+                return False, f"Verifikasi keamanan paket gagal: {hash_msg}"
 
             with zipfile.ZipFile(zip_path, "r") as zf:
                 zf.extractall(extract_dir)

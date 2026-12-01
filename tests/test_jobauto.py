@@ -374,6 +374,7 @@ class TestTrackerAndStudioApi(unittest.TestCase):
             finally:
                 srv.shutdown()
                 srv.server_close()
+                srv.server_close()
 
     def test_v130_salary_target_skill_gap_backup_and_migration(self) -> None:
         from jobauto.ai_helper import analyze_skill_gap, generate_application_text
@@ -1020,6 +1021,50 @@ class TestTrackerAndStudioApi(unittest.TestCase):
         self.assertEqual(len(gm_recs), 1)
         self.assertEqual(gm_recs[0].mapped_status, "interview")
         self.assertIn("2 email HR dipindai", gm_note)
+
+    def test_v190_production_build_sha256_local_css_and_version_injection(self) -> None:
+        import hashlib
+        import threading
+        import urllib.request
+        from http.server import ThreadingHTTPServer
+        from jobauto import APP_VERSION
+        from jobauto.studio import StudioState, make_handler
+        from jobauto.updater import verify_sha256_manifest
+
+        with tempfile.TemporaryDirectory() as td:
+            td_p = Path(td)
+            # 1. Verify SHA-256 manifest pass & tamper rejection
+            sample = td_p / "JobAutoStudio-Windows-x64.zip"
+            sample.write_bytes(b"zip-payload-v190")
+            good_hash = hashlib.sha256(b"zip-payload-v190").hexdigest()
+            ok, _ = verify_sha256_manifest(sample, f"{good_hash}  JobAutoStudio-Windows-x64.zip\n")
+            self.assertTrue(ok)
+            bad_ok, bad_msg = verify_sha256_manifest(sample, f"{'0' * 64}  JobAutoStudio-Windows-x64.zip\n")
+            self.assertFalse(bad_ok)
+            self.assertIn("mismatch", bad_msg.lower())
+
+            # 2. Verify /studio.css is served locally and / injects APP_VERSION
+            cfg = td_p / "profile.json"
+            repo_root = Path(__file__).resolve().parent.parent
+            cfg.write_text((repo_root / "profile.example.json").read_text(encoding="utf-8"), encoding="utf-8")
+            st = StudioState(config_path=cfg, db_path=td_p / "jobs.db", cdp_url="http://localhost:9999")
+            srv = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(st))
+            port = srv.server_address[1]
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+            try:
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=5) as r_html:
+                    html = r_html.read().decode("utf-8")
+                self.assertIn(f"v{APP_VERSION}", html)
+                self.assertNotIn("__APP_VERSION__", html)
+                self.assertIn("/studio.css", html)
+                self.assertNotIn("cdn.tailwindcss.com", html)
+
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/studio.css", timeout=5) as r_css:
+                    css = r_css.read().decode("utf-8")
+                self.assertGreater(len(css), 5000)
+            finally:
+                srv.shutdown()
+                srv.server_close()
 
 
 if __name__ == "__main__":

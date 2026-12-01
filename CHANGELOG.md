@@ -4,6 +4,13 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.9.0] - 2026-12-01
+
+### Added
+- **Offline Local Tailwind CSS Bundle (`jobauto/studio.css`)**: Replaced the runtime `cdn.tailwindcss.com` script with a precompiled, minified 46 KB local stylesheet served at `/studio.css` and bundled inside `JobAutoStudio.exe` for instant startup and full offline reliability.
+- **Reproducible Pinned Builds & SHA-256 Auto-Updater Verification**: Added `requirements-build.txt` for deterministic Windows EXE builds, generated `SHA256SUMS.txt` on every GitHub Release, and verified ZIP integrity in `jobauto/updater.py` before applying 1-click updates.
+- **Automated CI Quality Gates & Release Notes**: Added `scripts/check_release.py` (inline JS `node --check`, version consistency across all files/tags, `CHANGELOG.md` presence, CSS bundle check), `ruff` critical lint gate in CI, dynamic `APP_VERSION` injection into the UI, `scripts/extract_release_notes.py` for automatic GitHub Release notes, persistent rotating log file (`data/studio.log`, 2 MB x 3), and an optional Windows Code Signing hook in `build-windows.yml`.
+
 ## [1.8.6] - 2026-12-01
 
 ### Fixed

@@ -19,10 +19,17 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install dependencies and PyInstaller
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install pinned build dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt pyinstaller
+          pip install -r requirements-build.txt
+
+      - name: Run release consistency & JS gate
+        run: python scripts/check_release.py
 
       - name: Run unit tests on Windows
         run: |
@@ -37,30 +44,49 @@ jobs:
             --collect-all playwright `
             --collect-all pypdf `
             --add-data "jobauto/studio_ui.html;jobauto" `
+            --add-data "jobauto/studio.css;jobauto" `
             --add-data "profile.example.json;." `
             job_auto.py
           Copy-Item "PANDUAN-WINDOWS.txt" "dist/JobAutoStudio/PANDUAN-WINDOWS.txt"
+
+      - name: Optional Windows Code Signing (when signing secrets are configured)
+        if: ${{ secrets.WINDOWS_SIGN_CERT_B64 != '' }}
+        env:
+          SIGN_CERT_B64: ${{ secrets.WINDOWS_SIGN_CERT_B64 }}
+          SIGN_CERT_PASS: ${{ secrets.WINDOWS_SIGN_CERT_PASS }}
+        run: |
+          $pfxPath = Join-Path $env:RUNNER_TEMP "codesign.pfx"
+          [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:SIGN_CERT_B64))
+          $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" | Select-Object -Last 1
+          if (-not $signtool) { throw "signtool.exe not found" }
+          & $signtool.FullName sign /fd SHA256 /f $pfxPath /p $env:SIGN_CERT_PASS /tr http://timestamp.digicert.com /td SHA256 "dist\JobAutoStudio\JobAutoStudio.exe"
+          Remove-Item $pfxPath -Force
 
       - name: Smoke test built EXE
         run: |
           $p = Start-Process -FilePath "dist/JobAutoStudio/JobAutoStudio.exe" -ArgumentList "--selftest" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "EXE selftest failed with exit code $($p.ExitCode)" }
 
-      - name: Package ZIP archive
+      - name: Package ZIP archive & SHA256 checksum
         run: |
           Compress-Archive -Path "dist/JobAutoStudio" -DestinationPath "JobAutoStudio-Windows-x64.zip" -Force
+          $hash = (Get-FileHash -Algorithm SHA256 "JobAutoStudio-Windows-x64.zip").Hash.ToLower()
+          "$hash  JobAutoStudio-Windows-x64.zip" | Out-File -FilePath "SHA256SUMS.txt" -Encoding ascii -NoNewline
 
       - name: Upload Build Artifact
         uses: actions/upload-artifact@v4
         with:
           name: JobAutoStudio-Windows-x64
-          path: JobAutoStudio-Windows-x64.zip
+          path: |
+            JobAutoStudio-Windows-x64.zip
+            SHA256SUMS.txt
 
       - name: Publish GitHub Release (on tag)
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "${{ github.ref_name }}" "JobAutoStudio-Windows-x64.zip" `
+          python scripts/extract_release_notes.py "${{ github.ref_name }}" release_notes.md
+          gh release create "${{ github.ref_name }}" "JobAutoStudio-Windows-x64.zip" "SHA256SUMS.txt" `
             --title "Job-Auto Studio ${{ github.ref_name }}" `
-            --notes "Standalone Windows 10/11 Desktop App (no Python installation required). Download **JobAutoStudio-Windows-x64.zip**, extract, and double-click **JobAutoStudio.exe**."
+            --notes-file release_notes.md

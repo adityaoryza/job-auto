@@ -5,6 +5,8 @@ import base64
 import datetime
 import io
 import json
+import logging
+from logging.handlers import RotatingFileHandler
 import os
 import re
 import subprocess
@@ -49,6 +51,34 @@ from .updater import check_for_update, install_update
 UI_HTML_PATH = BUNDLE_DIR / "jobauto" / "studio_ui.html"
 if not UI_HTML_PATH.is_file():
     UI_HTML_PATH = Path(__file__).resolve().parent / "studio_ui.html"
+
+UI_CSS_PATH = BUNDLE_DIR / "jobauto" / "studio.css"
+if not UI_CSS_PATH.is_file():
+    UI_CSS_PATH = Path(__file__).resolve().parent / "studio.css"
+
+
+def _build_file_logger() -> tuple[logging.Logger, Path]:
+    log_path = DATA_DIR / "studio.log"
+    logger = logging.getLogger("jobauto.studio")
+    logger.setLevel(logging.INFO)
+    if not logger.handlers:
+        try:
+            DATA_DIR.mkdir(parents=True, exist_ok=True)
+            handler = RotatingFileHandler(
+                log_path,
+                maxBytes=2 * 1024 * 1024,
+                backupCount=3,
+                encoding="utf-8",
+            )
+            handler.setFormatter(logging.Formatter("%(asctime)s [%(levelname)s] %(message)s", "%Y-%m-%d %H:%M:%S"))
+            logger.addHandler(handler)
+            logger.propagate = False
+        except Exception:
+            pass
+    return logger, log_path
+
+
+_STUDIO_FILE_LOGGER, STUDIO_LOG_PATH = _build_file_logger()
 
 
 class StudioState:
@@ -154,6 +184,16 @@ class StudioState:
             self.logs.append({"ts": ts, "level": level, "message": message})
             if len(self.logs) > 250:
                 self.logs = self.logs[-250:]
+        try:
+            lvl_u = (level or "info").upper()
+            if lvl_u == "ERROR":
+                _STUDIO_FILE_LOGGER.error(message)
+            elif lvl_u == "WARN":
+                _STUDIO_FILE_LOGGER.warning(message)
+            else:
+                _STUDIO_FILE_LOGGER.info("[%s] %s", lvl_u, message)
+        except Exception:
+            pass
 
     def list_profiles(self) -> list[dict[str, str]]:
         profiles: list[dict[str, str]] = []
@@ -386,6 +426,7 @@ class StudioState:
             return {
                 "version": APP_VERSION,
                 "data_dir": str(ROOT_DIR),
+                "log_file": str(STUDIO_LOG_PATH),
                 "busy": self.busy,
                 "current_task": self.current_task,
                 "progress": self.progress,
@@ -1220,12 +1261,22 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
 
             if path == "/" or path == "/index.html":
                 state.last_client_ping = time.time()
-                html = UI_HTML_PATH.read_bytes()
+                html = UI_HTML_PATH.read_text(encoding="utf-8").replace("__APP_VERSION__", APP_VERSION).encode("utf-8")
                 self.send_response(HTTPStatus.OK)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Length", str(len(html)))
                 self.end_headers()
                 self.wfile.write(html)
+                return
+
+            if path == "/studio.css":
+                css = UI_CSS_PATH.read_bytes() if UI_CSS_PATH.is_file() else b""
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", "text/css; charset=utf-8")
+                self.send_header("Cache-Control", "public, max-age=3600")
+                self.send_header("Content-Length", str(len(css)))
+                self.end_headers()
+                self.wfile.write(css)
                 return
 
             if path == "/api/status":
