@@ -23,7 +23,16 @@ from urllib.parse import parse_qs, urlparse
 from . import APP_VERSION
 from .ai_helper import analyze_skill_gap, generate_application_text
 from .backup import export_workspace_zip, import_workspace_zip
-from .browser import DEFAULT_CDP_URL, detect_active_browser, is_cdp_alive, launch_windows_browser, open_context, resolve_cdp_url
+from .browser import (
+    DEFAULT_CDP_URL,
+    detect_active_browser,
+    ensure_task_cdp,
+    is_cdp_alive,
+    launch_windows_browser,
+    open_context,
+    resolve_cdp_url,
+    stop_headless_cdp,
+)
 from .config import BUNDLE_DIR, DATA_DIR, DEFAULT_DB_PATH, DEFAULT_PROFILE_PATH, EXAMPLE_PROFILE_PATH, EVIDENCE_DIR, ROOT_DIR, ensure_default_profile, load_config
 from .cv_parser import build_profile_from_cv_text, extract_pdf_text
 from .notifications import notify_new_jobs_telegram, notify_status_updates_telegram, send_telegram_message
@@ -59,6 +68,7 @@ class StudioState:
         self.last_alert: dict[str, Any] | None = None
         self.last_sync_summary: dict[str, Any] | None = None
         self.auto_sync_after_watch: bool = True
+        self.headed_mode: bool = False  # Default False = silent background headless; toggle ON for Developer headed view
         self.last_client_ping: float = 0.0
         self._cv_text_cache: dict[tuple[str, float], str] = {}
 
@@ -360,6 +370,7 @@ class StudioState:
                 "platforms": sorted(ADAPTERS),
                 "syncable_portals": list(SYNCABLE_PORTALS),
                 "last_sync_summary": self.last_sync_summary,
+                "headed_mode": self.headed_mode,
                 "auto_watch_minutes": self.auto_watch_minutes,
                 "next_watch_in_sec": max(0, int(self.next_watch_ts - time.time())) if self.auto_watch_minutes > 0 else 0,
                 "last_alert": self.last_alert,
@@ -383,30 +394,34 @@ class StudioState:
         early_applicant_only: bool = False,
         parallel_workers: int = 3,
         then_sync: bool = False,
+        headed: bool | None = None,
     ) -> tuple[bool, str]:
         with self.lock:
             if self.busy:
                 return False, f"Already running: {self.current_task}"
+            use_headed = self.headed_mode if headed is None else bool(headed)
             self.busy = True
             self.stop_event.clear()
             self.current_task = f"Searching {', '.join(platforms)}"
             self.progress = {"done": 0, "total": 0}
 
         def _worker() -> None:
+            spawned_headless = False
             try:
                 from playwright.sync_api import sync_playwright
 
                 cfg = load_config(self.config_path)
                 tracker = self.tracker()
-                active_cdp = resolve_cdp_url(self.cdp_url)
+                active_cdp, spawned_headless = ensure_task_cdp(self.cdp_url, headed=use_headed)
                 within = posted_within_minutes if posted_within_minutes is not None else cfg.search.posted_within_minutes
                 early = early_applicant_only or cfg.search.early_applicant_only
                 workers = max(1, min(4, int(parallel_workers or 1), len(platforms)))
                 if not active_cdp:
-                    self.log("warn", "Browser CDP tidak terdeteksi. Menggunakan Chromium bawaan.")
+                    self.log("info", "Menjalankan pencarian di mode headless bawaan (background).")
                 else:
                     mode_txt = f"{workers} tab paralel" if workers > 1 else "1 tab serial"
-                    self.log("info", f"Terhubung ke browser via CDP ({active_cdp}) · {mode_txt}")
+                    vis_txt = "headless background" if spawned_headless else ("headed" if use_headed else "CDP aktif")
+                    self.log("info", f"Terhubung ke browser ({vis_txt}) · {mode_txt}")
                 if within or early:
                     parts = []
                     if within:
@@ -619,14 +634,22 @@ class StudioState:
             except Exception as exc:
                 self.log("error", f"Search gagal: {exc}")
             finally:
+                if spawned_headless and not then_sync:
+                    stop_headless_cdp("chrome")
                 with self.lock:
                     self.busy = False
                     self.current_task = ""
                     self.progress = None
                     self.stop_event.clear()
-                if then_sync and not self.stop_event.is_set() and resolve_cdp_url(self.cdp_url):
-                    self.log("info", "Auto-watch melanjutkan Sync Status portal & Gmail...")
-                    self.start_sync_status(list(SYNCABLE_PORTALS), include_gmail=True, import_missing=True)
+                if then_sync and not self.stop_event.is_set():
+                    self.log("info", "Auto-watch melanjutkan Sync Status portal & Gmail (background)...")
+                    self.start_sync_status(
+                        list(SYNCABLE_PORTALS),
+                        include_gmail=True,
+                        import_missing=True,
+                        headed=use_headed,
+                        stop_headless_after=spawned_headless,
+                    )
 
         threading.Thread(target=_worker, daemon=True).start()
         return True, "Search started"
@@ -637,17 +660,17 @@ class StudioState:
         *,
         include_gmail: bool = True,
         import_missing: bool = True,
+        headed: bool | None = None,
+        stop_headless_after: bool = False,
     ) -> tuple[bool, str]:
         clean_portals = [p.lower().strip() for p in portals if p.lower().strip() in SYNCABLE_PORTALS]
         if not clean_portals and not include_gmail:
             return False, "Pilih minimal 1 portal atau Gmail untuk disinkronkan."
-        active_cdp = resolve_cdp_url(self.cdp_url)
-        if not active_cdp:
-            return False, "Browser Chrome/Brave CDP belum aktif. Klik 'Launch Chrome' dulu supaya bisa cek halaman lamaran yang sudah login."
 
         with self.lock:
             if self.busy:
                 return False, f"Already running: {self.current_task}"
+            use_headed = self.headed_mode if headed is None else bool(headed)
             self.busy = True
             self.stop_event.clear()
             targets_desc = [*clean_portals, *(["gmail"] if include_gmail else [])]
@@ -656,8 +679,19 @@ class StudioState:
             self.progress = {"done": 0, "total": total_steps}
 
         def _worker() -> None:
+            spawned_headless = stop_headless_after
             try:
                 from playwright.sync_api import sync_playwright
+
+                active_cdp, just_spawned = ensure_task_cdp(self.cdp_url, headed=use_headed)
+                if just_spawned:
+                    spawned_headless = True
+                if not active_cdp:
+                    raise RuntimeError(
+                        "Chrome tidak bisa dijalankan. Pastikan Google Chrome terinstall dan kamu sudah login sekali lewat tombol Chrome."
+                    )
+                vis_txt = "headless background" if spawned_headless else ("headed" if use_headed else "CDP aktif")
+                self.log("info", f"Memulai Sync Portal & Gmail ({vis_txt})...")
 
                 cfg = load_config(self.config_path) if self.config_path.is_file() else None
                 tracker = self.tracker()
@@ -766,6 +800,8 @@ class StudioState:
             except Exception as exc:
                 self.log("error", f"Sync status gagal: {exc}")
             finally:
+                if spawned_headless:
+                    stop_headless_cdp("chrome")
                 with self.lock:
                     self.busy = False
                     self.current_task = ""
@@ -807,9 +843,11 @@ class StudioState:
                 adapter = get_adapter(job.platform)
                 active_cdp = resolve_cdp_url(self.cdp_url)
                 if not active_cdp:
-                    raise RuntimeError(
-                        "Brave CDP belum aktif. Klik 'Step 1: Launch Brave' dulu supaya tab apply tetap terbuka untuk kamu review."
-                    )
+                    self.log("info", "Membuka Chrome otomatis untuk review lamaran...")
+                    active_cdp = launch_windows_browser("chrome", headless=False)
+                    self.cdp_url = active_cdp
+                if not is_cdp_alive(active_cdp, timeout=1.0):
+                    raise RuntimeError("Chrome CDP gagal dibuka. Klik 'Launch Chrome' di pojok kanan atas.")
 
                 self.log("info", f"Membuka Job #{job.id} ({job.title} @ {job.company}) di browser...")
                 with sync_playwright() as p:
@@ -1151,6 +1189,46 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                     self._send_json({"ok": False, "error": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
                 return
 
+            if path == "/api/browser/open-logins":
+                portal_urls = {
+                    "linkedin": "https://www.linkedin.com/login",
+                    "jobstreet": "https://id.jobstreet.com/id/my-activity/applied-jobs",
+                    "glints": "https://glints.com/id/login",
+                    "dealls": "https://dealls.com/sign-in",
+                    "kalibrr": "https://jobseeker.kalibrr.com/candidate/applications",
+                    "indeed": "https://myjobs.indeed.com/applied",
+                    "gmail": "https://mail.google.com/mail/u/0/",
+                }
+                requested = [str(p).lower().strip() for p in (body.get("portals") or list(portal_urls.keys()))]
+                targets = [portal_urls[p] for p in requested if p in portal_urls]
+                if not targets:
+                    self._send_json({"ok": False, "error": "No valid portals"}, HTTPStatus.BAD_REQUEST)
+                    return
+
+                def _open_tabs() -> None:
+                    try:
+                        from playwright.sync_api import sync_playwright
+
+                        cdp = resolve_cdp_url(state.cdp_url)
+                        if not cdp:
+                            cdp = launch_windows_browser("chrome", headless=False)
+                            state.cdp_url = cdp
+                        with sync_playwright() as p:
+                            with open_context(p, headless=False, slow_mo=0, cdp_url=cdp) as (ctx, _):
+                                for u in targets:
+                                    pg = ctx.new_page()
+                                    try:
+                                        pg.goto(u, wait_until="domcontentloaded", timeout=15000)
+                                    except Exception:
+                                        pass
+                        state.log("ok", f"Membuka {len(targets)} tab login portal di Chrome. Silakan login 1x (session tersimpan permanen).")
+                    except Exception as exc:
+                        state.log("error", f"Gagal buka tab login: {exc}")
+
+                threading.Thread(target=_open_tabs, daemon=True).start()
+                self._send_json({"ok": True, "count": len(targets)})
+                return
+
             if path == "/api/profile":
                 try:
                     state.config_path.write_text(json.dumps(body, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -1177,11 +1255,13 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                 within = int(raw_within) if raw_within not in (None, "", 0, "0") else None
                 early = bool(body.get("early_applicant_only", False))
                 workers = int(body.get("parallel_workers") or 3)
+                headed = body.get("headed") if "headed" in body else None
                 ok, msg = state.start_search(
                     platforms,
                     posted_within_minutes=within,
                     early_applicant_only=early,
                     parallel_workers=workers,
+                    headed=headed,
                 )
                 self._send_json({"ok": ok, "message": msg}, HTTPStatus.OK if ok else HTTPStatus.CONFLICT)
                 return
@@ -1200,14 +1280,24 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                 self._send_json({"ok": ok, "message": msg, "job_id": int(job_id)}, HTTPStatus.OK if ok else HTTPStatus.CONFLICT)
                 return
 
+            if path == "/api/ui/mode":
+                headed = bool(body.get("headed_mode", False))
+                with state.lock:
+                    state.headed_mode = headed
+                state.log("info", f"Mode browser: {'Show Browser (Headed / Developer)' if headed else 'Background Headless (Default)'}.")
+                self._send_json({"ok": True, "headed_mode": headed})
+                return
+
             if path == "/api/sync/status":
                 portals = [str(p).lower() for p in (body.get("portals") or list(SYNCABLE_PORTALS))]
                 include_gmail = bool(body.get("include_gmail", True))
                 import_missing = bool(body.get("import_missing", True))
+                headed = body.get("headed") if "headed" in body else None
                 ok, msg = state.start_sync_status(
                     portals,
                     include_gmail=include_gmail,
                     import_missing=import_missing,
+                    headed=headed,
                 )
                 self._send_json({"ok": ok, "message": msg}, HTTPStatus.OK if ok else HTTPStatus.CONFLICT)
                 return

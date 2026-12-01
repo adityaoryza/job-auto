@@ -4,6 +4,17 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.0] - 2026-12-01
+
+### Added
+- **Default Background Headless Mode (`--headless=new`) + Developer `Show Browser (Headed)` Toggle**: Search and Portal/Gmail Sync now run silently in the background by default using your saved `chrome-job-auto` profile (preserving cookies, `localStorage`, and `IndexedDB` with zero visible popups). Flip `Show Browser (Headed)` ON anytime to watch live tabs, and `Prepare & Apply` auto-opens visible Chrome when needed.
+- **Scalable Job Tracker for 1,000+ Applications**: Independent fixed-height scrollable Kanban columns with per-column `Load +20 more` pagination, plus a **Board / Compact Table** view toggle (25/page pagination), platform/date/staleness filters, and sorting.
+- **Real Applied Dates & Ghosted (>30d) Detection**: Parses exact Indonesian & English absolute/relative applied dates from all 6 portals (`1 Des 2026`, `13 Okt 2026`, `Sep 27`, `applied 28 days ago`, etc.) and flags `Follow up (7–29d)` vs **`Ghosted (30d+)`** applications.
+- **Elegant Semi-Dark Midnight Slate Theme**: Replaced flat pitch-black dark mode with a layered cool-slate graphite palette (`#141923` canvas, `#1c2432` elevated cards, `#212a3a` nested Kanban cards, translucent hairline borders).
+
+### Fixed
+- **Strict Gmail Company Matching**: Prevented false-positive email matches on generic Indonesian corporate words (e.g. `"Central"`, `"Prima"`, `"Bank"` no longer cross-match unrelated emails like BRI onto PT Central Proteina Prima).
+
 ## [1.5.0] - 2026-12-01
 
 ### Added

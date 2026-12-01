@@ -29,6 +29,7 @@ class SyncedApplication:
     external_id: str = ""
     source: str = "portal"  # 'portal' or 'gmail'
     applied_today: bool = False
+    applied_date_iso: str = ""  # Exact YYYY-MM-DD parsed from portal card, when available
 
 
 _OFFER_PATTERNS = (
@@ -69,7 +70,7 @@ _REJECTED_PATTERNS = (
     r"\bbelum\s+sesuai\b",
     r"\btidak\s+(?:lolos|dilanjutkan|dapat\s+melanjutkan)\b",
     r"\bbelum\s+(?:berhasil|dapat\s+melanjutkan)\b",
-    r"\bno\s+longer\s+(?:considering|accepting)\b",
+    r"\bno\s+longer\s+considering\b",
     r"\bnot\s+moving\s+forward\b",
     r"\bregret\s+to\s+inform\b",
     r"\bunfortunately\b",
@@ -135,23 +136,99 @@ def _extract_id_from_url(url: str) -> str:
     return m2.group(1) if m2 else ""
 
 
-def _is_applied_today_text(text: str) -> bool:
-    low = (text or "").lower()
+_MONTH_MAP: dict[str, int] = {
+    "jan": 1, "january": 1, "januari": 1,
+    "feb": 2, "february": 2, "februari": 2,
+    "mar": 3, "march": 3, "maret": 3,
+    "apr": 4, "april": 4,
+    "may": 5, "mei": 5,
+    "jun": 6, "june": 6, "juni": 6,
+    "jul": 7, "july": 7, "juli": 7,
+    "aug": 8, "august": 8, "agu": 8, "agustus": 8, "agt": 8,
+    "sep": 9, "sept": 9, "september": 9,
+    "oct": 10, "october": 10, "okt": 10, "oktober": 10,
+    "nov": 11, "november": 11,
+    "dec": 12, "december": 12, "des": 12, "desember": 12,
+}
+
+
+def parse_applied_date_iso(text: str, *, today: datetime.date | None = None) -> str:
+    """Parse real applied date (ID/EN absolute or relative) into 'YYYY-MM-DD' ISO format."""
+    if not text:
+        return ""
+    ref = today or datetime.date.today()
+    low = " ".join(text.lower().split())
+
+    # 1. Explicit "today / just now / X minutes or hours ago"
     if re.search(
         r"\b(today|just now|hari ini|baru saja|\d+\s*(?:m|min|mins|minute|minutes|h|hr|hrs|hour|hours|jam|menit)\s*(?:ago|lalu)?)\b",
         low,
     ):
-        return True
-    now = datetime.date.today()
-    id_months = ("jan", "feb", "mar", "apr", "mei", "jun", "jul", "agu", "sep", "okt", "nov", "des")
-    en_months = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
-    m_id = id_months[now.month - 1]
-    m_en = en_months[now.month - 1]
-    day_s = str(now.day)
-    yr_s = str(now.year)
-    if yr_s in low and (re.search(rf"\b{day_s}\s+{m_id}\w*\s+{yr_s}\b", low) or re.search(rf"\b(?:{m_id}|{m_en})\w*\s+{day_s}[,\s]+{yr_s}\b", low)):
-        return True
-    return False
+        return ref.isoformat()
+    if re.search(r"\b(yesterday|kemarin)\b", low):
+        return (ref - datetime.timedelta(days=1)).isoformat()
+
+    # 2. Absolute date: "1 Des 2026", "13 Okt 2026", "22 October 2025"
+    m_dmy = re.search(r"\b(\d{1,2})\s+([a-z]+)\s+(\d{4})\b", low)
+    if m_dmy:
+        day, mon_s, yr = int(m_dmy.group(1)), m_dmy.group(2), int(m_dmy.group(3))
+        mon = _MONTH_MAP.get(mon_s)
+        if mon and 1 <= day <= 31 and 2020 <= yr <= 2035:
+            try:
+                return datetime.date(yr, mon, day).isoformat()
+            except ValueError:
+                pass
+
+    # 3. Absolute date: "Desember 1 2026", "Sep 27, 2026"
+    m_mdy = re.search(r"\b([a-z]+)\s+(\d{1,2}),?\s+(\d{4})\b", low)
+    if m_mdy:
+        mon_s, day, yr = m_mdy.group(1), int(m_mdy.group(2)), int(m_mdy.group(3))
+        mon = _MONTH_MAP.get(mon_s)
+        if mon and 1 <= day <= 31 and 2020 <= yr <= 2035:
+            try:
+                return datetime.date(yr, mon, day).isoformat()
+            except ValueError:
+                pass
+
+    # 4. Month + Day without year (Indeed: "Applied on Indeed on Sep 27")
+    m_md = re.search(r"\b(?:on|pada)\s+([a-z]+)\s+(\d{1,2})\b", low)
+    if m_md:
+        mon_s, day = m_md.group(1), int(m_md.group(2))
+        mon = _MONTH_MAP.get(mon_s)
+        if mon and 1 <= day <= 31:
+            yr = ref.year
+            try:
+                dt = datetime.date(yr, mon, day)
+                if dt > ref + datetime.timedelta(days=2):
+                    dt = datetime.date(yr - 1, mon, day)
+                return dt.isoformat()
+            except ValueError:
+                pass
+
+    # 5. Relative: "applied 28 days ago", "Applied 3d ago", "Applied 2w ago", "applied about 2 months ago", "1mo ago"
+    m_rel = re.search(
+        r"(?:applied\s+)?(?:about\s+|over\s+|almost\s+)?(\d+|a|an)\s*(d|day|days|hari|w|wk|wks|week|weeks|minggu|mo|mos|month|months|bulan|y|yr|yrs|year|years|tahun)\s*(?:ago|lalu)",
+        low,
+    )
+    if m_rel:
+        n_raw, unit = m_rel.group(1), m_rel.group(2)
+        n = 1 if n_raw in ("a", "an") else int(n_raw)
+        if unit.startswith(("d", "hari")):
+            delta_days = n
+        elif unit.startswith(("w", "minggu")):
+            delta_days = n * 7
+        elif unit.startswith(("mo", "bulan")):
+            delta_days = n * 30
+        else:
+            delta_days = n * 365
+        return (ref - datetime.timedelta(days=delta_days)).isoformat()
+
+    return ""
+
+
+def _is_applied_today_text(text: str) -> bool:
+    iso = parse_applied_date_iso(text)
+    return bool(iso and iso == datetime.date.today().isoformat())
 
 
 def _company_tokens(company: str) -> str:
@@ -166,13 +243,23 @@ def _company_tokens(company: str) -> str:
     return c
 
 
+_GENERIC_BRAND_WORDS = {
+    "central", "prima", "karya", "mitra", "bank", "surya", "jaya", "putra", "indo", "asia",
+    "pacific", "nusantara", "media", "utama", "abadi", "sukses", "makmur", "sari", "mulia",
+    "sentosa", "perkasa", "sejahtera", "bintang", "mandiri", "sistem", "sarana", "cipta",
+    "graha", "buana", "citra", "duta", "mega", "multi", "panca", "tri", "eka", "dwi",
+    "recruitment", "talent", "career", "careers", "human", "resource", "resources", "people",
+    "indonesia", "international", "holding", "capital", "venture", "studio", "labs", "tech",
+}
+
+
 def match_email_to_jobs(
     sender: str,
     subject: str,
     snippet: str,
     active_jobs: list[TrackedJob],
 ) -> list[SyncedApplication]:
-    """Match an HR email row against active applied/interview jobs by company name or brand token."""
+    """Match an HR email row against active applied/interview jobs with strict company matching."""
     subj_low = (subject or "").lower()
     # Skip job alert digests / promotional recommendations
     if any(noise in subj_low for noise in ("is hiring for", "you may be a fit", "jobs for you", "recommended jobs", "lowongan baru")):
@@ -191,15 +278,24 @@ def match_email_to_jobs(
         if job.status not in ("applied", "interview", "shortlisted"):
             continue
         comp_core = _company_tokens(job.company)
-        if len(comp_core) < 3:
+        words = [w for w in comp_core.split() if len(w) >= 2]
+        if not words or len(comp_core) < 4:
             continue
         comp_compact = re.sub(r"[^a-z0-9]+", "", comp_core)
-        first_tok = comp_core.split()[0] if comp_core.split() else ""
-        is_hit = bool(
-            re.search(r"\b" + re.escape(comp_core) + r"\b", combined)
-            or (len(comp_compact) >= 5 and comp_compact in combined_compact)
-            or (len(first_tok) >= 5 and re.search(r"\b" + re.escape(first_tok) + r"\b", sender.lower()))
-        )
+        if len(words) == 1:
+            # Single-word company name must be a distinctive brand (not generic like "central" or "bank")
+            only_w = words[0]
+            is_hit = (
+                len(only_w) >= 5
+                and only_w not in _GENERIC_BRAND_WORDS
+                and bool(re.search(r"\b" + re.escape(only_w) + r"\b", combined))
+            )
+        else:
+            # Multi-word company: require full normalized core or compact brand (e.g. "centralproteinaprima")
+            is_hit = bool(
+                re.search(r"\b" + re.escape(comp_core) + r"\b", combined)
+                or (len(comp_compact) >= 6 and comp_compact in combined_compact)
+            )
         if is_hit:
             subj_short = " ".join(subject.split()).strip()[:46]
             matches.append(
@@ -222,119 +318,137 @@ def match_email_to_jobs(
 
 
 def _scrape_linkedin(page: Any) -> tuple[list[SyncedApplication], str]:
-    """Sync LinkedIn's /jobs-tracker/ across applied, interview, and archived stages."""
+    """Sync LinkedIn's /jobs-tracker/ via client-side tab clicks (direct ?stage= URLs 404 on cold load)
+    and paginate 'Next' up to 5 pages (~100 recent applications) across Applied, Interview, and Archived."""
+    page.goto("https://www.linkedin.com/jobs-tracker/", wait_until="domcontentloaded", timeout=25000)
+    page.wait_for_timeout(3500)
+    cur = (page.url or "").lower()
+    if any(m in cur for m in ("/login", "/checkpoint", "/uas/login")):
+        return [], "linkedin: belum login di browser, dilewati"
+
     stages = (
-        ("https://www.linkedin.com/jobs-tracker/?stage=interview", "interview", "LinkedIn: Interview", 30),
-        ("https://www.linkedin.com/jobs-tracker/?stage=applied", "applied", "Applied", 80),
-        ("https://www.linkedin.com/jobs-tracker/?stage=archived", "", "Archived", 40),
+        ("Interview", "interview", "LinkedIn: Interview", 2),
+        ("Applied", "applied", "Applied", 5),
+        ("Archived", "", "Archived", 2),
     )
     records: list[SyncedApplication] = []
     seen_ids: set[str] = set()
 
-    for stage_url, forced_st, default_lbl, max_items in stages:
-        page.goto(stage_url, wait_until="domcontentloaded", timeout=25000)
-        page.wait_for_timeout(3000)
-        cur = (page.url or "").lower()
-        if any(m in cur for m in ("/login", "/checkpoint", "/uas/login")):
-            return [], "linkedin: belum login di browser, dilewati"
+    for tab_label, forced_st, default_lbl, max_pages in stages:
+        # Click the pill <label> for this stage, skipping empty "· 0" pills
+        try:
+            pill = page.locator("label", has_text=re.compile(rf"^{tab_label}\b", re.I)).first
+            if pill.count() == 0 or not pill.is_visible():
+                continue
+            pill_txt = (pill.inner_text() or "").strip()
+            if re.search(r"[·•\s]0$", pill_txt):
+                continue
+            pill.click(timeout=4000)
+            page.wait_for_timeout(3000)
+        except Exception:
+            continue
 
-        # Scroll / click 'Show more' up to 3 times to load recent history
-        for _ in range(3):
+        for p_idx in range(max_pages):
             try:
                 page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
-                page.wait_for_timeout(700)
-                more = page.locator("button", has_text=re.compile(r"show more|load more|tampilkan lebih", re.I)).first
-                if more.count() > 0 and more.is_visible():
-                    more.click(timeout=2000)
-                    page.wait_for_timeout(1500)
+                page.wait_for_timeout(900)
             except Exception:
-                break
+                pass
 
-        items = page.evaluate(
-            """(limit) => {
-                const links = Array.from(document.querySelectorAll('a[href*="/jobs/view/"]'));
-                const out = [];
-                const seen = new Set();
-                for (const a of links) {
-                    const href = a.getAttribute('href') || '';
-                    const m = href.match(/\\/jobs\\/view\\/(\\d+)/);
-                    const jid = m ? m[1] : href.split('?')[0];
-                    if (!jid || seen.has(jid)) continue;
-                    seen.add(jid);
-                    // Collect leaf text segments inside the job link so title, company·location, and applied status split cleanly
-                    const segs = [];
-                    const walker = document.createTreeWalker(a, NodeFilter.SHOW_TEXT);
-                    let node;
-                    while ((node = walker.nextNode())) {
-                        const s = (node.nodeValue || '').trim().replace(/\\s+/g, ' ');
-                        if (s && s !== '(Verified job)' && !segs.includes(s)) segs.push(s);
+            items = page.evaluate(
+                """() => {
+                    const links = Array.from(document.querySelectorAll('a[href*="/jobs/view/"]'));
+                    const out = [];
+                    const seen = new Set();
+                    for (const a of links) {
+                        const href = a.getAttribute('href') || '';
+                        const m = href.match(/\\/jobs\\/view\\/(\\d+)/);
+                        const jid = m ? m[1] : href.split('?')[0];
+                        if (!jid || seen.has(jid)) continue;
+                        seen.add(jid);
+                        const segs = [];
+                        const walker = document.createTreeWalker(a, NodeFilter.SHOW_TEXT);
+                        let node;
+                        while ((node = walker.nextNode())) {
+                            const s = (node.nodeValue || '').trim().replace(/\\s+/g, ' ');
+                            if (s && s !== '(Verified job)' && !segs.includes(s)) segs.push(s);
+                        }
+                        let card = a;
+                        for (let i = 0; i < 5 && card.parentElement; i++) {
+                            const pt = (card.parentElement.innerText || '').trim();
+                            if (pt.length <= 550) card = card.parentElement; else break;
+                        }
+                        out.push({ href, jid, segs: segs.slice(0, 8), cardText: (card.innerText || '').trim().slice(0, 450) });
                     }
-                    // Also check card container text for status badges like 'Application viewed', 'Not selected'
-                    let card = a;
-                    for (let i = 0; i < 5 && card.parentElement; i++) {
-                        const pt = (card.parentElement.innerText || '').trim();
-                        if (pt.length <= 500) card = card.parentElement; else break;
-                    }
-                    out.push({ href, jid, segs: segs.slice(0, 8), cardText: (card.innerText || '').trim().slice(0, 400) });
-                    if (out.length >= limit) break;
-                }
-                return out;
-            }""",
-            max_items,
-        )
-
-        for it in items or []:
-            jid = str(it.get("jid") or "")
-            if not jid or jid in seen_ids:
-                continue
-            seen_ids.add(jid)
-            segs = [str(s).strip() for s in (it.get("segs") or []) if str(s).strip()]
-            if not segs:
-                continue
-            title = re.sub(r"\s*\(Verified job\)\s*$", "", segs[0], flags=re.I).strip()[:140]
-            company = ""
-            location = ""
-            meta_parts: list[str] = []
-            for s in segs[1:]:
-                s_clean = re.sub(r"\s*\(Verified job\)\s*$", "", s, flags=re.I).strip()
-                if not s_clean or s_clean.lower() == title.lower():
-                    continue
-                if not company and (" · " in s_clean or "·" in s_clean):
-                    parts = [p.strip() for p in s_clean.split("·", 1)]
-                    company = parts[0][:120]
-                    location = parts[1][:120] if len(parts) > 1 else ""
-                elif not company and not re.match(r"^(applied|posted|reposted|no longer|not selected|application)", s_clean, re.I):
-                    company = s_clean[:120]
-                else:
-                    meta_parts.append(s_clean)
-            if not title or not company or company.lower() == title.lower():
-                continue
-            card_txt = str(it.get("cardText") or "")
-            status_chunk = " · ".join(meta_parts) + " " + card_txt
-            mapped, stage_lbl = classify_portal_status(status_chunk)
-            if forced_st == "interview":
-                mapped = "interview"
-                stage_lbl = default_lbl
-            elif default_lbl == "Archived" and mapped == "applied":
-                # On Archived tab, "No longer accepting" or archived items stay archived/rejected only if explicitly rejected
-                if stage_lbl == "Applied":
-                    stage_lbl = "Archived"
-            clean_url = f"https://www.linkedin.com/jobs/view/{jid}/"
-            records.append(
-                SyncedApplication(
-                    platform="linkedin",
-                    title=title,
-                    company=company,
-                    location=location,
-                    url=clean_url,
-                    raw_status=" · ".join(meta_parts)[:160],
-                    mapped_status=mapped,
-                    stage_label=stage_lbl,
-                    external_id=jid,
-                    source="portal",
-                    applied_today=_is_applied_today_text(" ".join(meta_parts)),
-                )
+                    return out;
+                }"""
             )
+
+            for it in items or []:
+                jid = str(it.get("jid") or "")
+                if not jid or jid in seen_ids:
+                    continue
+                seen_ids.add(jid)
+                segs = [str(s).strip() for s in (it.get("segs") or []) if str(s).strip()]
+                if not segs:
+                    continue
+                title = re.sub(r"\s*\(Verified job\)\s*$", "", segs[0], flags=re.I).strip()[:140]
+                company = ""
+                location = ""
+                meta_parts: list[str] = []
+                for s in segs[1:]:
+                    s_clean = re.sub(r"\s*\(Verified job\)\s*$", "", s, flags=re.I).strip()
+                    if not s_clean or s_clean.lower() == title.lower():
+                        continue
+                    if not company and (" · " in s_clean or "·" in s_clean):
+                        parts = [p.strip() for p in s_clean.split("·", 1)]
+                        company = parts[0][:120]
+                        location = parts[1][:120] if len(parts) > 1 else ""
+                    elif not company and not re.match(r"^(applied|posted|reposted|no longer|not selected|application|resume)", s_clean, re.I):
+                        company = s_clean[:120]
+                    else:
+                        meta_parts.append(s_clean)
+                if not title or not company or company.lower() == title.lower():
+                    continue
+                card_txt = str(it.get("cardText") or "")
+                status_chunk = " · ".join(meta_parts) + " " + card_txt
+                mapped, stage_lbl = classify_portal_status(status_chunk)
+                if forced_st == "interview":
+                    mapped = "interview"
+                    stage_lbl = default_lbl
+                elif default_lbl == "Archived" and mapped == "applied" and stage_lbl == "Applied":
+                    stage_lbl = "Archived"
+                clean_url = f"https://www.linkedin.com/jobs/view/{jid}/"
+                applied_meta = " ".join(meta_parts) + " " + card_txt
+                app_iso = parse_applied_date_iso(applied_meta)
+                records.append(
+                    SyncedApplication(
+                        platform="linkedin",
+                        title=title,
+                        company=company,
+                        location=location,
+                        url=clean_url,
+                        raw_status=" · ".join(meta_parts)[:160],
+                        mapped_status=mapped,
+                        stage_label=stage_lbl,
+                        external_id=jid,
+                        source="portal",
+                        applied_today=bool(app_iso == datetime.date.today().isoformat()),
+                        applied_date_iso=app_iso,
+                    )
+                )
+
+            # Advance to Next page if more pages exist
+            if p_idx + 1 < max_pages:
+                try:
+                    nxt = page.locator("button, a", has_text=re.compile(r"^Next$", re.I)).first
+                    if nxt.count() > 0 and nxt.is_visible() and nxt.is_enabled():
+                        nxt.click(timeout=3000)
+                        page.wait_for_timeout(2500)
+                    else:
+                        break
+                except Exception:
+                    break
 
     return records, f"linkedin: {len(records)} lamaran dicek"
 
@@ -395,6 +509,7 @@ def _scrape_jobstreet(page: Any) -> tuple[list[SyncedApplication], str]:
             full_url = urljoin("https://id.jobstreet.com", href) if href else f"{base}?jobauto_sync={fp}"
             status_chunk = " · ".join(extra)
             mapped, stage_lbl = classify_portal_status(status_chunk)
+            app_iso = parse_applied_date_iso(status_chunk)
             records.append(
                 SyncedApplication(
                     platform="jobstreet",
@@ -407,7 +522,8 @@ def _scrape_jobstreet(page: Any) -> tuple[list[SyncedApplication], str]:
                     stage_label=stage_lbl,
                     external_id=_extract_id_from_url(full_url) or fp,
                     source="portal",
-                    applied_today=_is_applied_today_text(status_chunk),
+                    applied_today=bool(app_iso == datetime.date.today().isoformat()),
+                    applied_date_iso=app_iso,
                 )
             )
 
@@ -460,6 +576,7 @@ def _scrape_glints(page: Any) -> tuple[list[SyncedApplication], str]:
             date_line = lines[2] if len(lines) > 2 else ""
             status_line = " · ".join(lines[3:]) if len(lines) > 3 else date_line
             mapped, stage_lbl = classify_portal_status(status_line)
+            app_iso = parse_applied_date_iso(date_line)
             records.append(
                 SyncedApplication(
                     platform="glints",
@@ -471,7 +588,8 @@ def _scrape_glints(page: Any) -> tuple[list[SyncedApplication], str]:
                     stage_label=stage_lbl,
                     external_id=ext_id,
                     source="portal",
-                    applied_today=_is_applied_today_text(date_line),
+                    applied_today=bool(app_iso == datetime.date.today().isoformat()),
+                    applied_date_iso=app_iso,
                 )
             )
 
@@ -515,7 +633,9 @@ def _scrape_dealls(page: Any) -> tuple[list[SyncedApplication], str]:
         "in review", "shortlisted", "interview", "talent pool",
     )
     chunks = body_text.split("Lihat Kemajuan Lamaran")
-    for raw_chunk in chunks[:-1]:
+    for idx_ch, raw_chunk in enumerate(chunks[:-1]):
+        next_timeline = chunks[idx_ch + 1][:260] if idx_ch + 1 < len(chunks) else ""
+        app_iso = parse_applied_date_iso(next_timeline)
         lines = [l.strip() for l in raw_chunk.splitlines() if l.strip()]
         # Strip trailing helper prompt lines
         lines = [
@@ -559,7 +679,8 @@ def _scrape_dealls(page: Any) -> tuple[list[SyncedApplication], str]:
                 stage_label=stage_lbl,
                 external_id=fp,
                 source="portal",
-                applied_today=False,
+                applied_today=bool(app_iso == datetime.date.today().isoformat()),
+                applied_date_iso=app_iso,
             )
         )
 
@@ -615,6 +736,7 @@ def _scrape_kalibrr(page: Any) -> tuple[list[SyncedApplication], str]:
                 continue
             seen_fps.add(fp)
             mapped, stage_lbl = classify_portal_status(status_line)
+            app_iso = parse_applied_date_iso(age_line)
             records.append(
                 SyncedApplication(
                     platform="kalibrr",
@@ -626,7 +748,8 @@ def _scrape_kalibrr(page: Any) -> tuple[list[SyncedApplication], str]:
                     stage_label=stage_lbl,
                     external_id=fp,
                     source="portal",
-                    applied_today=_is_applied_today_text(age_line),
+                    applied_today=bool(app_iso == datetime.date.today().isoformat()),
+                    applied_date_iso=app_iso,
                 )
             )
 
@@ -689,6 +812,7 @@ def _scrape_indeed(page: Any) -> tuple[list[SyncedApplication], str]:
         status_post = " · ".join(l for l in after if re.search(r"applied on|not selected|interview|closed|expired|viewed", l, re.I))
         status_chunk = f"{status_pre} · {status_post}".strip(" ·")
         mapped, stage_lbl = classify_portal_status(status_chunk)
+        app_iso = parse_applied_date_iso(status_post)
         records.append(
             SyncedApplication(
                 platform="indeed",
@@ -701,7 +825,8 @@ def _scrape_indeed(page: Any) -> tuple[list[SyncedApplication], str]:
                 stage_label=stage_lbl,
                 external_id=ext_id,
                 source="portal",
-                applied_today=_is_applied_today_text(status_post),
+                applied_today=bool(app_iso == datetime.date.today().isoformat()),
+                applied_date_iso=app_iso,
             )
         )
 

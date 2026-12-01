@@ -33,7 +33,38 @@
     }
 
     .dark * {
-      scrollbar-color: #3f3f46 transparent;
+      scrollbar-color: #3b475e transparent;
+    }
+
+    /* Elegant Semi-Dark Slate / Graphite Theme (Linear / GitHub Dimmed inspired — never harsh pitch black) */
+    .dark body {
+      background-color: #141923 !important;
+      background-image: radial-gradient(ellipse 80% 45% at 50% -10%, rgba(59, 130, 246, 0.08), transparent 70%);
+      color: #e6edf7 !important;
+    }
+    .dark .dark\:bg-zinc-950 { background-color: #141923 !important; }
+    .dark .dark\:bg-zinc-950\/90 { background-color: rgba(20, 25, 35, 0.88) !important; }
+    .dark .dark\:bg-zinc-950\/80 { background-color: #212a3a !important; }
+    .dark .dark\:bg-zinc-950\/60 { background-color: #181f2c !important; }
+    .dark .dark\:bg-zinc-950\/40 { background-color: rgba(24, 31, 44, 0.72) !important; }
+    .dark .dark\:bg-zinc-900 { background-color: #1c2432 !important; }
+    .dark .dark\:bg-zinc-900\/60 { background-color: rgba(28, 36, 50, 0.72) !important; }
+    .dark .dark\:bg-zinc-800 { background-color: #263144 !important; }
+    .dark .dark\:bg-zinc-800\/80 { background-color: rgba(38, 49, 68, 0.85) !important; }
+    .dark .dark\:bg-zinc-800\/70 { background-color: rgba(38, 49, 68, 0.72) !important; }
+    .dark .dark\:hover\:bg-zinc-800:hover { background-color: #263144 !important; }
+    .dark .dark\:hover\:bg-zinc-800\/70:hover { background-color: rgba(38, 49, 68, 0.75) !important; }
+    .dark .dark\:hover\:bg-zinc-800\/60:hover { background-color: rgba(38, 49, 68, 0.65) !important; }
+    .dark .dark\:hover\:bg-zinc-800\/40:hover { background-color: rgba(38, 49, 68, 0.48) !important; }
+    .dark .dark\:hover\:bg-zinc-700:hover { background-color: #324058 !important; }
+    .dark .dark\:border-zinc-800 { border-color: rgba(148, 163, 184, 0.15) !important; }
+    .dark .dark\:border-zinc-700 { border-color: rgba(148, 163, 184, 0.24) !important; }
+    .dark .dark\:divide-zinc-800 > :not([hidden]) ~ :not([hidden]) { border-color: rgba(148, 163, 184, 0.13) !important; }
+    .dark .text-zinc-500 { color: #8d9bb2; }
+    .dark .text-zinc-400 { color: #7e8ca3; }
+    .dark input[type="checkbox"] {
+      border-color: #475569;
+      background: #181f2c;
     }
 
     input[type="checkbox"] {
@@ -116,7 +147,7 @@
           <span class="text-sm font-semibold tracking-tight">Job-Auto</span>
         </div>
         <button id="verBadge" onclick="manualCheckUpdate()" title="Click to check for updates"
-          class="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-500 transition hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-700">v1.5.0</button>
+          class="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-500 transition hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-700">v1.6.0</button>
       </div>
       <div id="updateBanner"
         class="hidden flex-col gap-1.5 rounded-lg border border-blue-200 bg-blue-50 p-2.5 text-xs dark:border-blue-800 dark:bg-blue-950/60">
@@ -406,8 +437,17 @@
                       class="h-7 rounded-md border border-zinc-300 bg-white px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">Brave</button>
                   </div>
                 </div>
-                <p class="mt-3 text-xs text-zinc-500">Login sekali ke LinkedIn, JobStreet, Glints, Kalibrr, dan Indeed
-                  di browser tersebut. Session tersimpan permanen.</p>
+                <p class="mt-3 text-xs text-zinc-500"><strong>Setup Awal (Login 1&times; saja):</strong> Klik portal di bawah untuk login di Chrome khusus Job-Auto. Setelah login tersimpan, <strong>Search &amp; Sync</strong> berjalan otomatis &amp; senyap di background (Headless).</p>
+                <div class="mt-2.5 flex flex-wrap items-center gap-1.5">
+                  <button onclick="openLoginPortals(['linkedin'])" class="inline-flex h-7 items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2 text-[11px] font-medium hover:border-blue-400 dark:border-zinc-700 dark:bg-zinc-800">LinkedIn</button>
+                  <button onclick="openLoginPortals(['jobstreet'])" class="inline-flex h-7 items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2 text-[11px] font-medium hover:border-blue-400 dark:border-zinc-700 dark:bg-zinc-800">JobStreet</button>
+                  <button onclick="openLoginPortals(['glints'])" class="inline-flex h-7 items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2 text-[11px] font-medium hover:border-blue-400 dark:border-zinc-700 dark:bg-zinc-800">Glints</button>
+                  <button onclick="openLoginPortals(['dealls'])" class="inline-flex h-7 items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2 text-[11px] font-medium hover:border-blue-400 dark:border-zinc-700 dark:bg-zinc-800">Dealls</button>
+                  <button onclick="openLoginPortals(['kalibrr'])" class="inline-flex h-7 items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2 text-[11px] font-medium hover:border-blue-400 dark:border-zinc-700 dark:bg-zinc-800">Kalibrr</button>
+                  <button onclick="openLoginPortals(['indeed'])" class="inline-flex h-7 items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2 text-[11px] font-medium hover:border-blue-400 dark:border-zinc-700 dark:bg-zinc-800">Indeed</button>
+                  <button onclick="openLoginPortals(['gmail'])" class="inline-flex h-7 items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2 text-[11px] font-medium hover:border-blue-400 dark:border-zinc-700 dark:bg-zinc-800">Gmail</button>
+                  <button onclick="openLoginPortals(['linkedin','jobstreet','glints','dealls','kalibrr','indeed','gmail'])" class="inline-flex h-7 items-center gap-1 rounded-md bg-zinc-900 px-2.5 text-[11px] font-medium text-white hover:bg-zinc-700 dark:bg-blue-600 dark:hover:bg-blue-700">Open All Login Tabs</button>
+                </div>
               </div>
             </div>
 
@@ -986,6 +1026,10 @@
                     <option value="4">4 tabs (Max)</option>
                   </select>
                 </label>
+                <label class="inline-flex cursor-pointer items-center gap-2 rounded-md border border-zinc-300 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200" title="Default OFF = jalan senyap di background (Headless). Aktifkan jika ingin melihat tab browser (Developer Mode).">
+                  <input type="checkbox" class="headed-mode-chk" onchange="toggleHeadedMode(this.checked)" />
+                  <span>Show Browser (Headed)</span>
+                </label>
                 <label class="inline-flex items-center gap-2 text-xs text-zinc-700 dark:text-zinc-300">
                   <span>Auto-watch</span>
                   <select id="autoWatchSelect" onchange="updateAutoWatch(this.value)"
@@ -1197,38 +1241,92 @@
                 <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="4" fill="#EA4335"/><path fill="#fff" d="M4.5 7.5 12 13l7.5-5.5v9.5a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1v-9.5Zm15-1.5-7.5 5.4L4.5 6h15Z"/></svg>
                 <span>Gmail HR Inbox</span>
               </label>
-              <label class="ml-auto inline-flex cursor-pointer items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-400">
-                <input type="checkbox" id="syncImportMissing" checked />
-                <span>Auto-import lamaran dari luar app</span>
-              </label>
+              <div class="ml-auto flex flex-wrap items-center gap-3">
+                <label class="inline-flex cursor-pointer items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-400" title="Default OFF = senyap di background (Headless)">
+                  <input type="checkbox" class="headed-mode-chk" onchange="toggleHeadedMode(this.checked)" />
+                  <span>Show Browser</span>
+                </label>
+                <label class="inline-flex cursor-pointer items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-400">
+                  <input type="checkbox" id="syncImportMissing" checked />
+                  <span>Auto-import lamaran dari luar app</span>
+                </label>
+              </div>
             </div>
           </div>
 
           <!-- Funnel KPI Strip -->
           <div id="trackerKpiRow" class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"></div>
 
-          <!-- Tracker Filter Toolbar -->
+          <!-- Tracker Filter & View Toolbar (Scales cleanly to 1000+ jobs!) -->
           <div
-            class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-white px-4 py-2.5 shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
-            <div class="relative min-w-[200px] flex-1">
+            class="flex flex-wrap items-center gap-2 rounded-xl border border-zinc-200 bg-white px-4 py-2.5 shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
+            <div class="relative min-w-[180px] flex-1">
               <svg class="ico ico-sm pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-400"
                 viewBox="0 0 24 24">
                 <circle cx="11" cy="11" r="7" />
                 <path d="m20 20-3.5-3.5" />
               </svg>
-              <input id="trackerQuery" type="text" placeholder="Filter tracked jobs by title, company, or note..."
-                oninput="loadTrackerBoard()"
+              <input id="trackerQuery" type="text" placeholder="Filter by role, company, stage, or note..."
+                oninput="trackerTablePage=1;renderTrackerFromCache()"
                 class="h-8 w-full rounded-md border border-zinc-300 bg-white pl-8 pr-3 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950" />
             </div>
-            <div class="flex items-center gap-2 text-[11.5px] text-zinc-500">
-              <span>Drag card antar kolom atau klik untuk detail &amp; jadwal interview</span>
-              <button onclick="loadTrackerBoard()"
-                class="h-7 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">Refresh</button>
+            <select id="trackerPlatform" onchange="trackerTablePage=1;renderTrackerFromCache()"
+              class="ui-select h-8 rounded-md border border-zinc-300 bg-white pl-2.5 text-xs dark:border-zinc-700 dark:bg-zinc-950">
+              <option value="">All platforms</option>
+              <option value="linkedin">LinkedIn</option>
+              <option value="jobstreet">JobStreet</option>
+              <option value="glints">Glints</option>
+              <option value="dealls">Dealls</option>
+              <option value="kalibrr">Kalibrr</option>
+              <option value="indeed">Indeed</option>
+              <option value="ats">ATS Direct</option>
+              <option value="remoteok">RemoteOK</option>
+            </select>
+            <select id="trackerAge" onchange="trackerTablePage=1;renderTrackerFromCache()"
+              class="ui-select h-8 rounded-md border border-zinc-300 bg-white pl-2.5 text-xs dark:border-zinc-700 dark:bg-zinc-950">
+              <option value="">All dates</option>
+              <option value="fresh">Fresh (&lt; 7d)</option>
+              <option value="followup">Follow-up (7–29d)</option>
+              <option value="ghosted">Ghosted / Stale (30d+)</option>
+            </select>
+            <select id="trackerSort" onchange="trackerTablePage=1;renderTrackerFromCache()"
+              class="ui-select h-8 rounded-md border border-zinc-300 bg-white pl-2.5 text-xs dark:border-zinc-700 dark:bg-zinc-950">
+              <option value="date_desc">Sort: Newest applied</option>
+              <option value="date_asc">Sort: Oldest (Stale first)</option>
+              <option value="company_asc">Sort: Company A–Z</option>
+              <option value="score_desc">Sort: Best score</option>
+            </select>
+            <div class="inline-flex rounded-md border border-zinc-300 bg-zinc-50 p-0.5 dark:border-zinc-700 dark:bg-zinc-950">
+              <button id="btnViewBoard" onclick="setTrackerMode('board')"
+                class="rounded px-2.5 py-1 text-[11.5px] font-medium bg-white text-zinc-900 shadow-2xs dark:bg-zinc-800 dark:text-white">Board</button>
+              <button id="btnViewTable" onclick="setTrackerMode('table')"
+                class="rounded px-2.5 py-1 text-[11.5px] font-medium text-zinc-500 hover:text-zinc-900 dark:text-zinc-400">Table</button>
             </div>
+            <button onclick="loadTrackerBoard()"
+              class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">Refresh</button>
           </div>
 
-          <!-- Kanban Columns -->
+          <!-- Kanban Columns (Fixed viewport height with independent scroll + per-column pagination) -->
           <div id="kanbanBoard" class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-5"></div>
+
+          <!-- Compact Paginated Table View (Ideal for hundreds/thousands of tracked jobs) -->
+          <div id="trackerTableWrap" class="hidden overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="border-b border-zinc-200 bg-zinc-50 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:border-zinc-800 dark:bg-zinc-950/60">
+                  <tr>
+                    <th class="px-4 py-2.5">Role &amp; Company</th>
+                    <th class="px-3 py-2.5">Platform</th>
+                    <th class="px-3 py-2.5">Stage &amp; Portal Status</th>
+                    <th class="px-3 py-2.5">Applied Date</th>
+                    <th class="px-3 py-2.5 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="trackerTableBody" class="divide-y divide-zinc-200 dark:divide-zinc-800"></tbody>
+              </table>
+            </div>
+            <div id="trackerTablePager" class="flex items-center justify-between border-t border-zinc-200 bg-zinc-50/70 px-4 py-2.5 text-xs text-zinc-500 dark:border-zinc-800 dark:bg-zinc-950/40"></div>
+          </div>
         </section>
 
         <!-- VIEW 05: INSIGHTS (CV & Platform Conversion) -->
@@ -1946,6 +2044,9 @@
       document.getElementById('taskLabel').textContent = st.busy ? st.current_task : 'Ready';
       document.getElementById('btnSearch').disabled = st.busy;
       document.getElementById('topApplyBtn').disabled = st.busy;
+      document.querySelectorAll('.headed-mode-chk').forEach(el => {
+        if (document.activeElement !== el) el.checked = !!st.headed_mode;
+      });
       const syncBtn = document.getElementById('btnSyncStatus');
       if (syncBtn) syncBtn.disabled = st.busy;
       if (st.last_sync_summary) {
@@ -3170,12 +3271,117 @@
       await refreshAll();
     }
 
+    async function openLoginPortals(portals) {
+      toast(`Opening ${portals.length} login tab(s) in Chrome...`);
+      const res = await api('/api/browser/open-logins', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ portals }),
+      });
+      if (!res.ok) toast(res.error || 'Could not open login tabs', 'error');
+    }
+
+    async function toggleHeadedMode(enabled) {
+      document.querySelectorAll('.headed-mode-chk').forEach(el => { el.checked = !!enabled; });
+      const res = await api('/api/ui/mode', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ headed_mode: !!enabled }),
+      });
+      if (res.ok) toast(enabled ? 'Developer Mode: Browser visible (Headed)' : 'Background Mode: Browser hidden (Headless)');
+    }
+
+    let trackerAllJobs = [];
+    let trackerMode = 'board';
+    let trackerTablePage = 1;
+    const TRACKER_TABLE_PAGE_SIZE = 25;
+    let kanbanColLimits = { shortlisted: 15, applied: 15, interview: 15, offer: 15, rejected: 15 };
+
+    function setTrackerMode(mode) {
+      trackerMode = mode;
+      const bBtn = document.getElementById('btnViewBoard');
+      const tBtn = document.getElementById('btnViewTable');
+      const actCls = 'rounded px-2.5 py-1 text-[11.5px] font-medium bg-white text-zinc-900 shadow-2xs dark:bg-zinc-800 dark:text-white';
+      const idleCls = 'rounded px-2.5 py-1 text-[11.5px] font-medium text-zinc-500 hover:text-zinc-900 dark:text-zinc-400';
+      if (bBtn) bBtn.className = mode === 'board' ? actCls : idleCls;
+      if (tBtn) tBtn.className = mode === 'table' ? actCls : idleCls;
+      document.getElementById('kanbanBoard').classList.toggle('hidden', mode !== 'board');
+      document.getElementById('trackerTableWrap').classList.toggle('hidden', mode !== 'table');
+      renderTrackerFromCache();
+    }
+
+    function loadMoreKanban(colKey) {
+      kanbanColLimits[colKey] = (kanbanColLimits[colKey] || 15) + 20;
+      renderTrackerFromCache();
+    }
+
+    function formatAppliedMeta(j) {
+      const raw = j.applied_at || '';
+      if (!raw) {
+        return { ts: 0, days: -1, dateLabel: 'Synced', bucket: 'unknown', pillHtml: '<span class="font-mono text-[10px] text-zinc-400">Synced</span>' };
+      }
+      const dt = new Date(raw);
+      if (isNaN(dt.getTime())) {
+        return { ts: 0, days: -1, dateLabel: '—', bucket: 'unknown', pillHtml: '' };
+      }
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+      const dateLabel = `${dt.getDate()} ${months[dt.getMonth()]} ${dt.getFullYear()}`;
+      const days = Math.max(0, Math.floor((Date.now() - dt.getTime()) / 86400000));
+      let bucket = 'fresh';
+      let pillHtml = `<span class="font-mono text-[10px] text-zinc-400" title="Applied ${esc(dateLabel)}">${days === 0 ? 'Today' : `${days}d · ${esc(dateLabel)}`}</span>`;
+      if (j.status === 'applied') {
+        if (days >= 30) {
+          bucket = 'ghosted';
+          pillHtml = `<span class="rounded border border-rose-200 bg-rose-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-rose-700 dark:border-rose-800/70 dark:bg-rose-950/60 dark:text-rose-300" title="Applied ${esc(dateLabel)}">Ghosted (${days}d)</span>`;
+        } else if (days >= 7) {
+          bucket = 'followup';
+          pillHtml = `<span class="rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/60 dark:text-amber-300" title="Applied ${esc(dateLabel)}">Follow up (${days}d)</span>`;
+        }
+      } else {
+        if (days >= 30) bucket = 'ghosted';
+        else if (days >= 7) bucket = 'followup';
+        pillHtml = `<span class="font-mono text-[10px] text-zinc-400">${esc(dateLabel)}</span>`;
+      }
+      return { ts: dt.getTime(), days, dateLabel, bucket, pillHtml };
+    }
+
     async function loadTrackerBoard() {
-      const data = await api('/api/jobs?limit=500');
+      const data = await api('/api/jobs?limit=3000');
+      trackerAllJobs = data.jobs || [];
+      renderTrackerFromCache();
+    }
+
+    function renderTrackerFromCache() {
       const q = (document.getElementById('trackerQuery') ? document.getElementById('trackerQuery').value : '').trim().toLowerCase();
-      const all = (data.jobs || []).filter(j => {
-        if (!q) return true;
-        return `${j.title} ${j.company} ${j.location} ${j.notes || ''} ${j.hr_name || ''}`.toLowerCase().includes(q);
+      const platF = document.getElementById('trackerPlatform') ? document.getElementById('trackerPlatform').value : '';
+      const ageF = document.getElementById('trackerAge') ? document.getElementById('trackerAge').value : '';
+      const sortF = document.getElementById('trackerSort') ? document.getElementById('trackerSort').value : 'date_desc';
+
+      const trackedStatuses = new Set(['shortlisted', 'applied', 'interview', 'offer', 'rejected']);
+      const all = trackerAllJobs.filter(j => {
+        if (!trackedStatuses.has(j.status)) return false;
+        if (platF && j.platform !== platF) return false;
+        if (q && !`${j.title} ${j.company} ${j.location} ${j.portal_stage || ''} ${j.notes || ''} ${j.hr_name || ''}`.toLowerCase().includes(q)) return false;
+        if (ageF) {
+          const meta = formatAppliedMeta(j);
+          if (meta.bucket !== ageF) return false;
+        }
+        return true;
+      });
+
+      all.sort((a, b) => {
+        if (sortF === 'date_asc') {
+          const ta = formatAppliedMeta(a).ts || 9e15;
+          const tb = formatAppliedMeta(b).ts || 9e15;
+          return ta - tb;
+        }
+        if (sortF === 'company_asc') return (a.company || '').localeCompare(b.company || '');
+        if (sortF === 'score_desc') return (b.score || 0) - (a.score || 0);
+        // Default: date_desc (newest applied first, fallback id desc)
+        const ta = formatAppliedMeta(a).ts;
+        const tb = formatAppliedMeta(b).ts;
+        if (tb !== ta) return tb - ta;
+        return (b.id || 0) - (a.id || 0);
       });
 
       const buckets = { shortlisted: [], applied: [], interview: [], offer: [], rejected: [] };
@@ -3183,11 +3389,12 @@
 
       const sentTotal = buckets.applied.length + buckets.interview.length + buckets.offer.length + buckets.rejected.length;
       const positiveTotal = buckets.interview.length + buckets.offer.length;
+      const ghostedCount = buckets.applied.filter(j => formatAppliedMeta(j).bucket === 'ghosted').length;
       const respRate = sentTotal > 0 ? Math.round((positiveTotal / sentTotal) * 100) : 0;
 
       const kpiItems = [
         { label: 'Shortlisted', val: buckets.shortlisted.length, sub: 'Siap dilamar', tone: 'text-amber-600 dark:text-amber-400' },
-        { label: 'Applied', val: buckets.applied.length, sub: `${sentTotal} total sent`, tone: 'text-emerald-600 dark:text-emerald-400' },
+        { label: 'Applied', val: buckets.applied.length, sub: ghostedCount ? `${ghostedCount} ghosted (>30d)` : `${sentTotal} total sent`, tone: 'text-emerald-600 dark:text-emerald-400' },
         { label: 'Interview', val: buckets.interview.length, sub: 'Proses aktif', tone: 'text-indigo-600 dark:text-indigo-400' },
         { label: 'Offer', val: buckets.offer.length, sub: 'Tawaran diterima', tone: 'text-emerald-700 dark:text-emerald-300' },
         { label: 'Response Rate', val: `${respRate}%`, sub: `${positiveTotal} / ${sentTotal} sent`, tone: 'text-blue-600 dark:text-blue-400' },
@@ -3200,25 +3407,73 @@
         </div>
       `).join('');
 
+      if (trackerMode === 'table') {
+        const total = all.length;
+        const totalPages = Math.max(1, Math.ceil(total / TRACKER_TABLE_PAGE_SIZE));
+        if (trackerTablePage > totalPages) trackerTablePage = totalPages;
+        const start = (trackerTablePage - 1) * TRACKER_TABLE_PAGE_SIZE;
+        const slice = all.slice(start, start + TRACKER_TABLE_PAGE_SIZE);
+        const tbody = document.getElementById('trackerTableBody');
+        tbody.innerHTML = slice.length ? slice.map(j => {
+          const meta = formatAppliedMeta(j);
+          const badgeCls = STATUS_BADGE_CLS[j.status] || STATUS_BADGE_CLS.skipped;
+          const pStage = j.portal_stage ? `<span class="rounded border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-[10px] font-medium text-violet-700 dark:border-violet-800 dark:bg-violet-950/60 dark:text-violet-300">${esc(j.portal_stage)}</span>` : '';
+          return `
+            <tr onclick="openJobDetail(${j.id})" class="cursor-pointer transition hover:bg-zinc-50 dark:hover:bg-zinc-800/40">
+              <td class="px-4 py-2.5">
+                <div class="font-semibold text-zinc-900 dark:text-zinc-100">${esc(j.title)}</div>
+                <div class="text-[11px] text-zinc-500">${esc(j.company)}${j.location ? ` · ${esc(j.location)}` : ''}</div>
+              </td>
+              <td class="px-3 py-2.5">${platformBadgeHtml(j.platform)}</td>
+              <td class="px-3 py-2.5">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="inline-flex items-center rounded-full border px-2 py-0.5 text-[10.5px] font-semibold capitalize ${badgeCls}">${esc(j.status)}</span>
+                  ${pStage}
+                </div>
+              </td>
+              <td class="px-3 py-2.5">
+                <div class="flex flex-col gap-0.5">
+                  <span class="font-mono text-[11px] text-zinc-700 dark:text-zinc-300">${esc(meta.dateLabel)}</span>
+                  <div>${meta.pillHtml}</div>
+                </div>
+              </td>
+              <td class="px-3 py-2.5 text-right" onclick="event.stopPropagation()">
+                <select onchange="moveTrackerStage(${j.id}, this.value)" class="ui-select h-7 rounded border border-zinc-300 bg-white pl-2 text-[11px] dark:border-zinc-700 dark:bg-zinc-950">
+                  ${['shortlisted','applied','interview','offer','rejected'].map(st => `<option value="${st}" ${j.status===st?'selected':''}>${st[0].toUpperCase()+st.slice(1)}</option>`).join('')}
+                </select>
+              </td>
+            </tr>
+          `;
+        }).join('') : '<tr><td colspan="5" class="py-10 text-center text-xs text-zinc-400">No tracked jobs match your filters.</td></tr>';
+
+        document.getElementById('trackerTablePager').innerHTML = `
+          <span>Showing ${total ? start + 1 : 0}–${Math.min(total, start + TRACKER_TABLE_PAGE_SIZE)} of <strong>${total}</strong> applications</span>
+          <div class="flex items-center gap-1.5">
+            <button ${trackerTablePage <= 1 ? 'disabled' : ''} onclick="trackerTablePage--;renderTrackerFromCache()" class="h-7 rounded border border-zinc-300 bg-white px-2.5 text-xs font-medium disabled:opacity-40 dark:border-zinc-700 dark:bg-zinc-800">Prev</button>
+            <span class="px-1 font-mono text-[11px]">${trackerTablePage} / ${totalPages}</span>
+            <button ${trackerTablePage >= totalPages ? 'disabled' : ''} onclick="trackerTablePage++;renderTrackerFromCache()" class="h-7 rounded border border-zinc-300 bg-white px-2.5 text-xs font-medium disabled:opacity-40 dark:border-zinc-700 dark:bg-zinc-800">Next</button>
+          </div>
+        `;
+        return;
+      }
+
+      // Scalable Kanban Board: fixed viewport height with independent scroll + per-column pagination
       document.getElementById('kanbanBoard').innerHTML = KANBAN_COLS.map(col => {
         const items = buckets[col.key] || [];
-        const cards = items.length ? items.map(j => {
-          let agePill = '';
-          if (j.interview_at) {
-            agePill = `<span class="rounded bg-indigo-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">${esc(j.interview_at.replace('T', ' '))}</span>`;
-          } else if (j.status === 'applied') {
-            const ref = j.applied_at || j.discovered_at;
-            if (ref) {
-              const days = Math.floor((Date.now() - new Date(ref).getTime()) / 86400000);
-              if (days >= 7) agePill = `<span class="rounded bg-amber-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-800 dark:bg-amber-950 dark:text-amber-300">Follow up (${days}d)</span>`;
-              else agePill = `<span class="font-mono text-[10px] text-zinc-400">${days === 0 ? 'Today' : `${days}d ago`}</span>`;
-            }
-          }
+        const lim = kanbanColLimits[col.key] || 15;
+        const visible = items.slice(0, lim);
+        const remaining = Math.max(0, items.length - visible.length);
+
+        const cards = visible.length ? visible.map(j => {
+          const meta = formatAppliedMeta(j);
+          const agePill = j.interview_at
+            ? `<span class="rounded bg-indigo-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">${esc(j.interview_at.replace('T', ' '))}</span>`
+            : meta.pillHtml;
           const salTag = j.salary ? `<span class="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-mono text-[10px] text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">${esc(j.salary)}</span>` : '';
           const pStageTag = j.portal_stage ? `<span class="rounded border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-[10px] font-medium text-violet-700 dark:border-violet-800 dark:bg-violet-950/60 dark:text-violet-300">${esc(j.portal_stage)}</span>` : '';
           const nextBtn = col.next ? `<button onclick="event.stopPropagation();moveTrackerStage(${j.id}, '${col.next}')" class="rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 text-[10.5px] font-medium text-zinc-700 hover:border-blue-400 hover:text-blue-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">&rarr; ${col.nextLabel}</button>` : '';
           return `
-            <div draggable="true" ondragstart="onKanbanDragStart(event, ${j.id})" onclick="openJobDetail(${j.id})" class="cursor-pointer rounded-lg border border-zinc-200 bg-white p-3 shadow-2xs transition hover:border-blue-400 hover:shadow-xs dark:border-zinc-800 dark:bg-zinc-950/80 dark:hover:border-blue-700">
+            <div draggable="true" ondragstart="onKanbanDragStart(event, ${j.id})" onclick="openJobDetail(${j.id})" class="cursor-pointer rounded-lg border border-zinc-200 bg-white p-3 shadow-2xs transition hover:border-blue-400 hover:shadow-xs dark:border-zinc-700 dark:bg-zinc-950/80 dark:hover:border-blue-500">
               <div class="flex items-start justify-between gap-2">
                 <div class="flex min-w-0 items-center gap-1.5">
                   ${platformIconHtml(j.platform)}
@@ -3236,13 +3491,17 @@
           `;
         }).join('') : '<div class="rounded-lg border border-dashed border-zinc-200 py-6 text-center text-[11px] text-zinc-400 dark:border-zinc-800">Drop job here</div>';
 
+        const moreBtn = remaining > 0
+          ? `<button onclick="loadMoreKanban('${col.key}')" class="mt-1 w-full rounded-lg border border-zinc-200 bg-white py-1.5 text-[11px] font-medium text-zinc-600 transition hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700">Load +${Math.min(20, remaining)} more (${remaining} left)</button>`
+          : '';
+
         return `
-          <div ondragover="onKanbanDragOver(event, this)" ondragleave="onKanbanDragLeave(this)" ondrop="onKanbanDrop(event, '${col.key}', this)" class="flex min-h-[260px] flex-col rounded-xl border border-zinc-200 border-t-2 ${col.accent} bg-zinc-50/70 transition dark:border-zinc-800 dark:bg-zinc-900/60">
-            <div class="flex items-center justify-between border-b border-zinc-200 px-3 py-2.5 dark:border-zinc-800">
+          <div ondragover="onKanbanDragOver(event, this)" ondragleave="onKanbanDragLeave(this)" ondrop="onKanbanDrop(event, '${col.key}', this)" class="flex max-h-[calc(100vh-290px)] min-h-[320px] flex-col overflow-hidden rounded-xl border border-zinc-200 border-t-2 ${col.accent} bg-zinc-50/70 transition dark:border-zinc-800 dark:bg-zinc-900/60">
+            <div class="flex shrink-0 items-center justify-between border-b border-zinc-200 px-3 py-2.5 dark:border-zinc-800">
               <span class="text-xs font-semibold">${col.label}</span>
               <span class="rounded-full bg-zinc-200/80 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">${items.length}</span>
             </div>
-            <div class="flex flex-1 flex-col gap-2 p-2.5">${cards}</div>
+            <div class="flex flex-1 flex-col gap-2 overflow-y-auto p-2.5">${cards}${moreBtn}</div>
           </div>
         `;
       }).join('');

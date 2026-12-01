@@ -493,8 +493,14 @@ class JobTracker:
 
                     changed_stage = target_st != old_st
                     changed_label = bool(stage_lbl and stage_lbl != existing.portal_stage)
-                    if changed_stage or changed_label:
-                        sync_applied_at = now if bool(getattr(rec, "applied_today", False)) else ""
+                    rec_date_iso = str(getattr(rec, "applied_date_iso", "") or "").strip()
+                    sync_applied_at = (
+                        f"{rec_date_iso}T00:00:00+00:00"
+                        if rec_date_iso
+                        else (now if bool(getattr(rec, "applied_today", False)) else "")
+                    )
+                    needs_date_backfill = bool(sync_applied_at and not existing.applied_at)
+                    if changed_stage or changed_label or needs_date_backfill:
                         conn.execute(
                             """
                             UPDATE jobs
@@ -510,6 +516,8 @@ class JobTracker:
                         existing.status = target_st
                         if stage_lbl:
                             existing.portal_stage = stage_lbl
+                        if needs_date_backfill:
+                            existing.applied_at = sync_applied_at
                         updated += 1
                         if changed_stage:
                             promoted.append(
@@ -525,7 +533,12 @@ class JobTracker:
                                 }
                             )
                 elif import_missing and src == "portal" and title and company and url:
-                    imp_applied_at = now if bool(getattr(rec, "applied_today", False)) else ""
+                    rec_date_iso = str(getattr(rec, "applied_date_iso", "") or "").strip()
+                    imp_applied_at = (
+                        f"{rec_date_iso}T00:00:00+00:00"
+                        if rec_date_iso
+                        else (now if bool(getattr(rec, "applied_today", False)) else "")
+                    )
                     imp_loc = str(getattr(rec, "location", "") or "").strip()[:120]
                     imp_sal = str(getattr(rec, "salary", "") or "").strip()[:48]
                     cur = conn.execute(

@@ -525,6 +525,37 @@ class TestTrackerAndStudioApi(unittest.TestCase):
             self.assertEqual(len(viewed_recs), 1)
             self.assertEqual(viewed_recs[0].stage_label, "Viewed by HR")
 
+            # Strict brand matching: generic word "central" in PT Central Proteina Prima must NOT match BRI email
+            from jobauto.sync_status import parse_applied_date_iso
+            import datetime as _dt
+
+            _, j_cpp = tr.upsert_job(
+                platform="jobstreet",
+                external_id="cpp1",
+                title="Odoo & Fullstack Developer",
+                company="PT. Central Proteina Prima, Tbk",
+                location="Jakarta",
+                url="https://id.jobstreet.com/job/cpp1",
+                score=8,
+            )
+            tr.update_status(j_cpp, "applied")
+            false_recs = match_email_to_jobs(
+                "Central Recruitment BRI",
+                "Asesmen Pekerja BRI Tech Role",
+                "Undangan online assessment BRI",
+                tr.list_jobs(limit=50),
+            )
+            self.assertEqual(false_recs, [])
+
+            # Applied date parser across all 6 portal date formats
+            ref = _dt.date(2026, 12, 1)
+            self.assertEqual(parse_applied_date_iso("Applied 4h ago", today=ref), "2026-12-01")
+            self.assertEqual(parse_applied_date_iso("1 Des 2026", today=ref), "2026-12-01")
+            self.assertEqual(parse_applied_date_iso("Dikirim pada November 18 2026, 2:15 siang", today=ref), "2026-11-18")
+            self.assertEqual(parse_applied_date_iso("13 Okt 2026, 23:46 WIB", today=ref), "2026-10-13")
+            self.assertEqual(parse_applied_date_iso("applied 28 days ago", today=ref), "2026-11-03")
+            self.assertEqual(parse_applied_date_iso("Applied on Indeed on Sep 27", today=ref), "2026-09-27")
+
 
 if __name__ == "__main__":
     unittest.main()

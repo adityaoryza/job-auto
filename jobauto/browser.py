@@ -162,8 +162,14 @@ def launch_windows_browser(
     *,
     port: int | None = None,
     profile_name: str | None = None,
+    headless: bool = False,
 ) -> str:
-    """Launch Google Chrome or Brave (native Windows or WSL2) with remote debugging enabled."""
+    """Launch Google Chrome or Brave (native Windows or WSL2) with remote debugging enabled.
+
+    When headless=True, uses `--headless=new` against the exact same saved `chrome-job-auto`
+    user-data-dir so all cookies, localStorage, and IndexedDB login sessions work silently in
+    the background with zero visible window.
+    """
     key = browser.lower().strip()
     if key not in BROWSER_DEFAULTS:
         raise ValueError(f"Unsupported browser '{browser}'. Choose: chrome, brave")
@@ -198,18 +204,30 @@ def launch_windows_browser(
         f"--remote-debugging-port={target_port}",
         f"--user-data-dir={user_data_dir}",
     ]
+    if headless:
+        cmd.extend([
+            "--headless=new",
+            "--disable-gpu",
+            "--window-size=1366,900",
+            "--no-first-run",
+            "--no-default-browser-check",
+        ])
     popen_kwargs: dict[str, object] = {
         "stdout": subprocess.DEVNULL,
         "stderr": subprocess.DEVNULL,
     }
     if IS_WINDOWS:
-        popen_kwargs["creationflags"] = 0x00000008 | 0x00000200  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+        flags = 0x00000008 | 0x00000200  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+        if headless:
+            flags |= WIN_NO_WINDOW
+        popen_kwargs["creationflags"] = flags
     else:
         popen_kwargs["start_new_session"] = True
 
     subprocess.Popen(cmd, **popen_kwargs)
 
-    print(f"Launching {key.title()} (profile: {user_data_dir})...")
+    mode_str = "headless background" if headless else "headed"
+    print(f"Launching {key.title()} ({mode_str}, profile: {user_data_dir})...")
     for _ in range(24):
         time.sleep(0.5)
         if is_cdp_alive(cdp_url, timeout=1.0):
@@ -218,6 +236,36 @@ def launch_windows_browser(
 
     print(f"{key.title()} launched, waiting for CDP at {cdp_url} timed out. Check the browser window.")
     return cdp_url
+
+
+def ensure_task_cdp(
+    preferred_cdp: str | None = None,
+    *,
+    browser: str = "chrome",
+    headed: bool = False,
+) -> tuple[str | None, bool]:
+    """Ensure a CDP browser is ready for Search/Sync.
+
+    Returns (cdp_url, spawned_headless). If a browser CDP is already running, reuses it
+    (spawned_headless=False). Otherwise launches Chrome/Brave in `--headless=new` mode by
+    default (when headed=False) or visibly (when headed=True) using the saved profile.
+    """
+    existing = resolve_cdp_url(preferred_cdp)
+    if existing and is_cdp_alive(existing, timeout=0.8):
+        return existing, False
+    try:
+        url = launch_windows_browser(browser, headless=not headed)
+        if is_cdp_alive(url, timeout=1.0):
+            return url, (not headed)
+    except Exception:
+        pass
+    return None, False
+
+
+def stop_headless_cdp(browser: str = "chrome") -> None:
+    """Cleanly stop the temporary headless debug profile after a background task completes."""
+    cfg = BROWSER_DEFAULTS.get(browser.lower().strip(), BROWSER_DEFAULTS["chrome"])
+    _stop_debug_profile(str(cfg["profile"]))
 
 
 def launch_windows_brave(port: int = 9223, profile_name: str = "brave-job-auto") -> str:
