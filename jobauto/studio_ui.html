@@ -879,6 +879,7 @@
         <div class="user-chip">
           <div class="user-chip-name" id="railUserName">Loading...</div>
           <div class="user-chip-email" id="railUserEmail">—</div>
+          <select class="select hidden" id="profileSwitcher" onchange="switchProfile(this.value)" style="width:100%; height:28px; margin-top:6px; font-size:12px;"></select>
         </div>
         <div style="display:flex; gap:6px;">
           <button class="btn xs" style="flex:1;" onclick="openProfileModal()">
@@ -1342,6 +1343,21 @@
       document.getElementById('railUserName').textContent = p.full_name || 'No profile';
       document.getElementById('railUserEmail').textContent = p.email || 'Edit profile.json';
 
+      // Profile switcher (shown when 2+ profiles exist)
+      const switcher = document.getElementById('profileSwitcher');
+      const avail = st.available_profiles || [];
+      if (switcher && avail.length > 1) {
+        switcher.classList.remove('hidden');
+        const desired = avail.map(pr => `${pr.id}:${pr.label}`).join('|');
+        if (switcher.dataset.sig !== desired) {
+          switcher.dataset.sig = desired;
+          switcher.innerHTML = avail.map(pr => `<option value="${esc(pr.id)}">${esc(pr.label)}</option>`).join('');
+        }
+        if (st.active_profile_id) switcher.value = st.active_profile_id;
+      } else if (switcher) {
+        switcher.classList.add('hidden');
+      }
+
       // Daily Goal progress
       const appliedToday = s.applied_today || 0;
       const goalPct = Math.min(100, Math.round((appliedToday / Math.max(1, dailyGoal)) * 100));
@@ -1794,6 +1810,16 @@
         const modeMeta = j.work_mode ? `<span class="tag" style="border-color:var(--accent-border); color:var(--accent);">${esc(j.work_mode)}</span>` : '';
         const cvMeta = j.cv_used ? `<span class="tag cv">${esc(j.cv_used)}</span>` : '';
         const noteMeta = j.notes ? `<div class="job-meta" style="color:var(--ink-2);">${esc(j.notes)}</div>` : '';
+        let followUpBadge = '';
+        if (j.status === 'applied') {
+          const refDate = j.applied_at || j.discovered_at;
+          if (refDate) {
+            const days = Math.floor((Date.now() - new Date(refDate).getTime()) / 86400000);
+            if (days >= 7) {
+              followUpBadge = `<span class="badge shortlisted" style="margin-top:4px;" title="Applied ${days} days ago">Follow up (${days}d)</span>`;
+            }
+          }
+        }
         return `
           <tr class="${idx === kbIndex ? 'kb-focus' : ''}">
             <td><input type="checkbox" class="job-chk" ${selectedJobIds.has(j.id) ? 'checked' : ''} onchange="toggleJobSelect(${j.id}, this.checked)" /></td>
@@ -1812,7 +1838,7 @@
             </td>
             <td>${j.salary ? `<span class="tag cv" style="white-space:nowrap;">${esc(j.salary)}</span>` : '<span style="color:var(--muted); font-size:12px;">—</span>'}</td>
             <td><span class="tag">${esc(j.platform)}</span></td>
-            <td><span class="badge ${esc(j.status)}">${esc(j.status)}</span></td>
+            <td><span class="badge ${esc(j.status)}">${esc(j.status)}</span>${followUpBadge}</td>
             <td>
               <div class="row-acts">
                 <button class="btn primary xs" onclick="prepareApply(${j.id})">Prepare</button>
@@ -1966,6 +1992,23 @@
       toast(`Job #${jobId} marked ${status}`);
       await refreshAll();
       if (thenNext) await prepareApply(null);
+    }
+
+    async function switchProfile(profileId) {
+      const res = await api('/api/profile/switch', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ profile_id: profileId }),
+      });
+      if (!res.ok) {
+        toast(res.message || 'Failed to switch profile', 'error');
+        return;
+      }
+      quickFormLoaded = false;
+      currentPreset = 'all';
+      clearSelection();
+      toast(`Switched to ${res.message}`);
+      await refreshAll();
     }
 
     function changeDailyGoal() {

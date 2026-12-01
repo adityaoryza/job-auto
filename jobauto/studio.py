@@ -15,7 +15,7 @@ from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 from .browser import DEFAULT_CDP_URL, detect_active_browser, is_cdp_alive, launch_windows_browser, open_context, resolve_cdp_url
-from .config import DEFAULT_PROFILE_PATH, EVIDENCE_DIR, ROOT_DIR, load_config
+from .config import DATA_DIR, DEFAULT_DB_PATH, DEFAULT_PROFILE_PATH, EVIDENCE_DIR, ROOT_DIR, load_config
 from .platforms import ADAPTERS, get_adapter
 from .platforms.base import prefill_common_fields, scan_jd_highlights
 from .scoring import evaluate_job, extract_salary, extract_work_mode
@@ -47,6 +47,58 @@ class StudioState:
             self.logs.append({"ts": ts, "level": level, "message": message})
             if len(self.logs) > 250:
                 self.logs = self.logs[-250:]
+
+    def list_profiles(self) -> list[dict[str, str]]:
+        profiles: list[dict[str, str]] = []
+        if DEFAULT_PROFILE_PATH.is_file():
+            try:
+                name = load_config(DEFAULT_PROFILE_PATH).candidate.full_name or "Default"
+            except Exception:
+                name = "Default"
+            profiles.append(
+                {
+                    "id": "default",
+                    "label": name,
+                    "config_path": str(DEFAULT_PROFILE_PATH),
+                    "db_path": str(DEFAULT_DB_PATH),
+                }
+            )
+        profiles_dir = ROOT_DIR / "profiles"
+        if profiles_dir.is_dir():
+            for p in sorted(profiles_dir.glob("*.json")):
+                try:
+                    name = load_config(p).candidate.full_name or p.stem
+                except Exception:
+                    name = p.stem
+                profiles.append(
+                    {
+                        "id": p.stem,
+                        "label": name,
+                        "config_path": str(p),
+                        "db_path": str(DATA_DIR / f"{p.stem}.db"),
+                    }
+                )
+        return profiles
+
+    def active_profile_id(self) -> str:
+        resolved = self.config_path.resolve()
+        if resolved == DEFAULT_PROFILE_PATH.resolve():
+            return "default"
+        return resolved.stem
+
+    def switch_profile(self, profile_id: str) -> tuple[bool, str]:
+        with self.lock:
+            if self.busy:
+                return False, f"Sedang berjalan: {self.current_task}"
+        target = next((p for p in self.list_profiles() if p["id"] == profile_id), None)
+        if not target:
+            return False, f"Profile '{profile_id}' tidak ditemukan."
+        with self.lock:
+            self.config_path = Path(target["config_path"])
+            self.db_path = Path(target["db_path"])
+            self.active_apply = None
+        self.log("ok", f"Pindah ke profil: {target['label']} ({profile_id})")
+        return True, target["label"]
 
     def snapshot_status(self) -> dict[str, Any]:
         tracker = self.tracker()
@@ -115,6 +167,8 @@ class StudioState:
                 "cdp_alive": cdp_alive,
                 "active_browser": active_browser,
                 "config_exists": cfg_ok,
+                "active_profile_id": self.active_profile_id(),
+                "available_profiles": self.list_profiles(),
                 "profile": profile_summary,
                 "resumes": resumes_status,
                 "stats": stats,
@@ -662,6 +716,12 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                     self._send_json({"ok": True, "skipped": skipped})
                 except Exception as exc:
                     self._send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
+                return
+
+            if path == "/api/profile/switch":
+                pid = str(body.get("profile_id") or "").strip()
+                ok, msg = state.switch_profile(pid)
+                self._send_json({"ok": ok, "message": msg}, HTTPStatus.OK if ok else HTTPStatus.BAD_REQUEST)
                 return
 
             if path == "/api/profile/quick":
