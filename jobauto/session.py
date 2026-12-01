@@ -11,6 +11,7 @@ LOGIN_URLS: dict[str, str] = {
     "linkedin": "https://www.linkedin.com/login",
     "jobstreet": "https://id.jobstreet.com/id/oauth/login",
     "glints": "https://glints.com/id/login",
+    "dealls": "https://dealls.com/sign-in",
     "kalibrr": "https://www.kalibrr.com/login",
     "indeed": "https://secure.indeed.com/auth",
 }

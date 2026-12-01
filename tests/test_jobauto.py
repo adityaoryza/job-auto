@@ -88,6 +88,11 @@ class TestPlatformUrls(unittest.TestCase):
             elif name == "ats":
                 self.assertIn("greenhouse.io", url)
                 self.assertIn("df=d", url)
+            elif name == "dealls":
+                self.assertIn("dealls.com/loker", url)
+                self.assertIn("sortParam=publishedAt", url)
+            elif name == "remoteok":
+                self.assertIn("remoteok.com/remote-", url)
 
     def test_ats_url_helpers(self) -> None:
         ddg = "https://duckduckgo.com/l/?uddg=https%3A%2F%2Fboards.greenhouse.io%2Facme%2Fjobs%2F49102"
@@ -255,6 +260,20 @@ class TestTrackerAndStudioApi(unittest.TestCase):
                 res4 = json.loads(urllib.request.urlopen(req4).read().decode())
                 self.assertTrue(res4["ok"])
                 self.assertEqual(res4["auto_watch_minutes"], 60)
+
+                # Teach Q&A + Analytics endpoints
+                req5 = urllib.request.Request(
+                    f"http://127.0.0.1:{port}/api/profile/qa",
+                    data=json.dumps({"question_key": "timezone", "answer": "Flexible"}).encode(),
+                    headers={"Content-Type": "application/json"},
+                )
+                res5 = json.loads(urllib.request.urlopen(req5).read().decode())
+                self.assertTrue(res5["ok"])
+                self.assertEqual(json.loads(cfg.read_text(encoding="utf-8"))["screening_answers"]["timezone"], "Flexible")
+
+                an = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{port}/api/analytics").read().decode())
+                self.assertIn("by_platform", an)
+                self.assertIn("by_cv", an)
             finally:
                 srv.shutdown()
                 srv.server_close()

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from .ats import AtsAdapter
 from .base import BaseAdapter, JobListing, PrefillReport
+from .dealls import DeallsAdapter, RemoteOkAdapter
 from .glints import GlintsAdapter, KalibrrAdapter
 from .indeed import IndeedAdapter
 from .jobstreet import JobStreetAdapter
@@ -12,9 +13,11 @@ ADAPTERS: dict[str, BaseAdapter] = {
     "linkedin": LinkedInAdapter(),
     "jobstreet": JobStreetAdapter(),
     "glints": GlintsAdapter(),
+    "dealls": DeallsAdapter(),
     "kalibrr": KalibrrAdapter(),
     "indeed": IndeedAdapter(),
     "ats": AtsAdapter(),
+    "remoteok": RemoteOkAdapter(),
 }
 
 

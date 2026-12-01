@@ -40,6 +40,8 @@ class StudioState:
         self.auto_watch_minutes: int = 0
         self.auto_watch_platforms: list[str] = ["linkedin", "jobstreet", "glints"]
         self.next_watch_ts: float = 0.0
+        self.alert_seq: int = 0
+        self.last_alert: dict[str, Any] | None = None
 
     def configure_autowatch(self, interval_minutes: int, platforms: list[str] | None = None) -> None:
         mins = max(0, int(interval_minutes))
@@ -213,6 +215,7 @@ class StudioState:
                 "platforms": sorted(ADAPTERS),
                 "auto_watch_minutes": self.auto_watch_minutes,
                 "next_watch_in_sec": max(0, int(self.next_watch_ts - time.time())) if self.auto_watch_minutes > 0 else 0,
+                "last_alert": self.last_alert,
                 "active_apply": self.active_apply,
                 "logs": self.logs[-80:],
             }
@@ -274,6 +277,7 @@ class StudioState:
                 total_found = 0
                 errors = 0
                 stopped_early = False
+                best_new: tuple[int, str, str] | None = None
 
                 with sync_playwright() as p:
                     for plat in platforms:
@@ -342,6 +346,8 @@ class StudioState:
                                             )
                                             if is_new:
                                                 new_c += 1
+                                                if best_new is None or match.score > best_new[0]:
+                                                    best_new = (match.score, item.title, item.company)
                                         total_new += new_c
                                         self.log("ok", f"{label}: {len(listings)} found, {acc_c} matched, {new_c} new")
                                     except Exception as exc:
@@ -363,6 +369,16 @@ class StudioState:
                             if is_cdp:
                                 page.close(run_before_unload=False)
 
+                if total_new > 0 and best_new is not None:
+                    with self.lock:
+                        self.alert_seq += 1
+                        self.last_alert = {
+                            "seq": self.alert_seq,
+                            "new_count": total_new,
+                            "top_score": best_new[0],
+                            "top_title": best_new[1],
+                            "top_company": best_new[2],
+                        }
                 prefix = "Search dihentikan" if stopped_early else "Search selesai"
                 self.log("ok", f"{prefix}: {total_found} ditemukan, {total_new} baru disimpan, {errors} error ({done_queries}/{total_queries} query).")
             except Exception as exc:
@@ -571,6 +587,10 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                 self._send_json(state.snapshot_status())
                 return
 
+            if path == "/api/analytics":
+                self._send_json(state.tracker().analytics())
+                return
+
             if path == "/api/profile":
                 if not state.config_path.is_file():
                     self._send_json({"error": "profile.json not found"}, HTTPStatus.NOT_FOUND)
@@ -764,6 +784,25 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                     skipped = state.tracker().skip_company(company)
                     state.log("warn", f"Perusahaan '{company}' diblokir ({skipped} lowongan di-skip).")
                     self._send_json({"ok": True, "skipped": skipped})
+                except Exception as exc:
+                    self._send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
+                return
+
+            if path == "/api/profile/qa":
+                q_key = str(body.get("question_key") or "").strip().lower()
+                ans = str(body.get("answer") or "").strip()
+                if not q_key or not ans:
+                    self._send_json({"ok": False, "error": "Question keyword and answer required"}, HTTPStatus.BAD_REQUEST)
+                    return
+                try:
+                    cfg_raw = json.loads(state.config_path.read_text(encoding="utf-8"))
+                    qa = cfg_raw.setdefault("screening_answers", {})
+                    qa[q_key] = ans
+                    state.config_path.write_text(json.dumps(cfg_raw, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+                    state.log("ok", f"Q&A baru disimpan: '{q_key}' -> '{ans}'")
+                    if body.get("re_prefill") and state.active_apply and not state.busy:
+                        state.start_reprefill()
+                    self._send_json({"ok": True})
                 except Exception as exc:
                     self._send_json({"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST)
                 return

@@ -320,6 +320,49 @@ class JobTracker:
         counts["applied_today"] = applied_today
         return counts
 
+    def analytics(self) -> dict[str, object]:
+        """Compute conversion rates by platform and by CV file."""
+        by_platform: list[dict[str, object]] = []
+        by_cv: list[dict[str, object]] = []
+        with self._connect() as conn:
+            plat_rows = conn.execute(
+                """
+                SELECT platform,
+                       COUNT(*) AS total,
+                       SUM(CASE WHEN status IN ('applied','interview','offer','rejected') THEN 1 ELSE 0 END) AS sent,
+                       SUM(CASE WHEN status IN ('interview','offer') THEN 1 ELSE 0 END) AS positive
+                FROM jobs
+                GROUP BY platform
+                ORDER BY sent DESC, total DESC
+                """
+            ).fetchall()
+            for r in plat_rows:
+                sent = int(r["sent"] or 0)
+                pos = int(r["positive"] or 0)
+                rate = round((pos / sent) * 100, 1) if sent > 0 else 0.0
+                by_platform.append(
+                    {"platform": str(r["platform"]), "total": int(r["total"]), "sent": sent, "positive": pos, "rate_pct": rate}
+                )
+
+            cv_rows = conn.execute(
+                """
+                SELECT CASE WHEN cv_used = '' THEN '(Unspecified)' ELSE cv_used END AS cv_label,
+                       COUNT(*) AS sent,
+                       SUM(CASE WHEN status IN ('interview','offer') THEN 1 ELSE 0 END) AS positive
+                FROM jobs
+                WHERE status IN ('applied','interview','offer','rejected')
+                GROUP BY cv_label
+                ORDER BY sent DESC
+                """
+            ).fetchall()
+            for r in cv_rows:
+                sent = int(r["sent"] or 0)
+                pos = int(r["positive"] or 0)
+                rate = round((pos / sent) * 100, 1) if sent > 0 else 0.0
+                by_cv.append({"cv": str(r["cv_label"]), "sent": sent, "positive": pos, "rate_pct": rate})
+
+        return {"by_platform": by_platform, "by_cv": by_cv, "counts": self.stats()}
+
     def skip_company(self, company_name: str) -> int:
         target = company_name.strip().lower()
         if not target:

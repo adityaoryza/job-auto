@@ -114,6 +114,17 @@
               <div id="railQueueMeta" class="truncate text-[11.5px] text-zinc-500">0 queued</div>
             </div>
           </button>
+
+          <button id="nav-insights" onclick="setView('insights')" class="nav-btn group flex w-full items-start gap-2.5 rounded-lg border border-transparent px-2.5 py-2 text-left transition hover:bg-zinc-100 dark:hover:bg-zinc-800/70">
+            <svg class="ico mt-0.5 text-zinc-400 group-hover:text-zinc-700 dark:group-hover:text-zinc-200" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 16v-4"/><path d="M12 16V8"/><path d="M17 16v-6"/></svg>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center justify-between gap-1 text-[13px] font-medium">
+                <span>Insights</span>
+                <span class="font-mono text-[10.5px] text-zinc-400">04</span>
+              </div>
+              <div class="truncate text-[11.5px] text-zinc-500">CV &amp; platform rates</div>
+            </div>
+          </button>
         </div>
       </div>
 
@@ -208,6 +219,11 @@
           <div id="dockStrip" class="flex flex-wrap gap-3 rounded-lg bg-zinc-100 px-3 py-2 text-xs text-zinc-700 dark:bg-zinc-800/80 dark:text-zinc-200"></div>
           <div id="dockBlocker" class="hidden items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-300"></div>
           <div id="dockCopyBar" class="flex flex-wrap items-center gap-1.5"></div>
+          <div id="teachQaRow" class="hidden flex-wrap items-center gap-2 rounded-lg border border-zinc-200 bg-zinc-50 p-2 dark:border-zinc-800 dark:bg-zinc-950/60">
+            <input id="qaKeyInput" type="text" placeholder="Question keyword (e.g. timezone, english, visa)..." class="h-7 min-w-[160px] flex-1 rounded border border-zinc-300 bg-white px-2 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900" />
+            <input id="qaAnsInput" type="text" placeholder="Answer to auto-fill..." class="h-7 min-w-[140px] flex-1 rounded border border-zinc-300 bg-white px-2 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900" />
+            <button onclick="saveLearnedQa()" class="h-7 rounded bg-blue-600 px-2.5 text-xs font-medium text-white hover:bg-blue-700">Save &amp; Fill</button>
+          </div>
           <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
             <input id="dockNote" type="text" placeholder="Optional note (e.g. asked 15M, follow up Friday)..." class="h-8 flex-1 rounded-md border border-zinc-300 bg-white px-2.5 text-xs outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 dark:border-zinc-700 dark:bg-zinc-950" />
             <div id="dockActions" class="flex flex-wrap gap-1.5"></div>
@@ -351,6 +367,10 @@
                     <option value="120">Every 2h</option>
                   </select>
                 </label>
+                <button id="btnDesktopNotif" onclick="enableDesktopAlerts()" class="inline-flex h-8 items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
+                  <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                  <span id="notifBtnLabel">Enable Alerts</span>
+                </button>
               </div>
 
               <div id="searchProgressWrap" class="hidden rounded-lg border border-blue-200 bg-blue-50 p-3 dark:border-blue-900/60 dark:bg-blue-950/40">
@@ -414,9 +434,11 @@
                   <option value="linkedin">LinkedIn</option>
                   <option value="jobstreet">JobStreet</option>
                   <option value="glints">Glints</option>
+                  <option value="dealls">Dealls</option>
                   <option value="kalibrr">Kalibrr</option>
                   <option value="indeed">Indeed</option>
                   <option value="ats">ATS (Greenhouse/Lever)</option>
+                  <option value="remoteok">RemoteOK</option>
                 </select>
                 <select id="filterWorkMode" onchange="loadJobs()" class="ui-select h-8 w-full rounded-md border border-zinc-300 bg-white pl-2.5 text-xs text-zinc-800 outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
                   <option value="">All work modes</option>
@@ -458,6 +480,31 @@
             <!-- Adaptive Job List (Zero horizontal clipping on any screen!) -->
             <div id="jobsList" class="divide-y divide-zinc-200 dark:divide-zinc-800">
               <div class="py-12 text-center text-xs text-zinc-400">Loading jobs...</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 04: INSIGHTS (CV & Platform Conversion) -->
+        <section id="view-insights" class="view hidden flex-col gap-4">
+          <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div class="rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
+              <div class="border-b border-zinc-200 px-5 py-3.5 dark:border-zinc-800">
+                <h2 class="text-sm font-semibold">Conversion by Resume (CV)</h2>
+                <p class="text-xs text-zinc-500">Perbandingan CV mana yang paling banyak menghasilkan Interview / Offer.</p>
+              </div>
+              <div id="insightsCvList" class="divide-y divide-zinc-200 dark:divide-zinc-800">
+                <div class="p-5 text-xs text-zinc-400">No applications recorded yet.</div>
+              </div>
+            </div>
+
+            <div class="rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
+              <div class="border-b border-zinc-200 px-5 py-3.5 dark:border-zinc-800">
+                <h2 class="text-sm font-semibold">Conversion by Platform</h2>
+                <p class="text-xs text-zinc-500">Performa lamaran dan respon interview di tiap sumber loker.</p>
+              </div>
+              <div id="insightsPlatList" class="divide-y divide-zinc-200 dark:divide-zinc-800">
+                <div class="p-5 text-xs text-zinc-400">No data yet.</div>
+              </div>
             </div>
           </div>
         </section>
@@ -558,9 +605,10 @@
     let dailyGoal = Number(localStorage.getItem('jobauto-daily-goal') || '15') || 15;
     let sortKey = 'score';
     let sortDir = 'desc';
-    const defaultChecked = new Set(['linkedin', 'jobstreet', 'glints']);
+    let seenAlertSeq = -1;
+    const defaultChecked = new Set(['linkedin', 'jobstreet', 'glints', 'dealls']);
 
-    const VIEW_TITLES = { setup: 'Browser & Profile', search: 'Search Jobs', queue: 'Queue & Apply' };
+    const VIEW_TITLES = { setup: 'Browser & Profile', search: 'Search Jobs', queue: 'Queue & Apply', insights: 'Insights' };
 
     const STATUS_BADGE_CLS = {
       new: 'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300',
@@ -595,17 +643,20 @@
     function setView(name) {
       currentView = name;
       document.getElementById('viewTitle').textContent = VIEW_TITLES[name] || name;
-      for (const k of ['setup', 'search', 'queue']) {
+      for (const k of ['setup', 'search', 'queue', 'insights']) {
         const sec = document.getElementById('view-' + k);
+        if (!sec) continue;
         sec.classList.toggle('hidden', k !== name);
         sec.classList.toggle('flex', k === name);
         const nav = document.getElementById('nav-' + k);
+        if (!nav) continue;
         nav.classList.toggle('bg-zinc-100', k === name);
         nav.classList.toggle('dark:bg-zinc-800', k === name);
         nav.classList.toggle('border-zinc-200', k === name);
         nav.classList.toggle('dark:border-zinc-700', k === name);
         nav.classList.toggle('border-transparent', k !== name);
       }
+      if (name === 'insights') loadInsights();
       closeSidebar();
     }
 
@@ -878,6 +929,7 @@
           ).join('');
 
         document.getElementById('dockActions').innerHTML = `
+          <button onclick="toggleTeachQa()" class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">+ Teach Q&amp;A</button>
           <button onclick="reprefillActive()" class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">Re-Prefill</button>
           <button onclick="markJobFromDock(${act.job_id}, 'applied', true)" class="h-8 rounded-md bg-emerald-600 px-3 text-xs font-medium text-white hover:bg-emerald-700">Applied &amp; Next</button>
           <button onclick="markJobFromDock(${act.job_id}, 'applied', false)" class="h-8 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 text-xs font-medium text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">Applied</button>
@@ -904,6 +956,20 @@
 
       if (lastBusy && !st.busy) loadJobs();
       lastBusy = st.busy;
+
+      // Fire Desktop Notification when new jobs arrive after initial load
+      const alertObj = st.last_alert;
+      if (seenAlertSeq === -1) {
+        seenAlertSeq = alertObj ? alertObj.seq : 0;
+      } else if (alertObj && alertObj.seq > seenAlertSeq) {
+        seenAlertSeq = alertObj.seq;
+        const msg = `${alertObj.new_count} new job(s) · Top: ${alertObj.top_title} @ ${alertObj.top_company} (score ${alertObj.top_score})`;
+        toast(msg);
+        if ('Notification' in window && Notification.permission === 'granted' && alertObj.top_score >= 5) {
+          new Notification('Job-Auto: New High-Match Job', { body: msg });
+        }
+      }
+      updateNotifBtnLabel();
     }
 
     function renderDynamicPresets(keywords) {
@@ -1207,6 +1273,76 @@
       const boxes = [...document.querySelectorAll('input[name="plat"]')];
       const all = boxes.every(b => b.checked);
       boxes.forEach(b => b.checked = !all);
+    }
+
+    function toggleTeachQa() {
+      const row = document.getElementById('teachQaRow');
+      row.classList.toggle('hidden');
+      row.classList.toggle('flex');
+      if (!row.classList.contains('hidden')) document.getElementById('qaKeyInput').focus();
+    }
+
+    async function saveLearnedQa() {
+      const k = document.getElementById('qaKeyInput').value.trim();
+      const a = document.getElementById('qaAnsInput').value.trim();
+      if (!k || !a) { toast('Enter both question keyword and answer', 'error'); return; }
+      const res = await api('/api/profile/qa', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ question_key: k, answer: a, re_prefill: true }),
+      });
+      if (res.ok) {
+        document.getElementById('qaKeyInput').value = '';
+        document.getElementById('qaAnsInput').value = '';
+        toggleTeachQa();
+        toast(`Saved Q&A "${k}" & re-prefilling`);
+        await loadStatus();
+      } else {
+        toast(res.error || 'Failed to save Q&A', 'error');
+      }
+    }
+
+    function updateNotifBtnLabel() {
+      const lbl = document.getElementById('notifBtnLabel');
+      if (!lbl || !('Notification' in window)) return;
+      lbl.textContent = Notification.permission === 'granted' ? 'Alerts On' : 'Enable Alerts';
+    }
+
+    async function enableDesktopAlerts() {
+      if (!('Notification' in window)) { toast('Browser notifications not supported', 'error'); return; }
+      const perm = await Notification.requestPermission();
+      updateNotifBtnLabel();
+      if (perm === 'granted') toast('Desktop alerts enabled');
+      else toast('Notification permission denied', 'error');
+    }
+
+    async function loadInsights() {
+      const data = await api('/api/analytics');
+      const cvEl = document.getElementById('insightsCvList');
+      const byCv = data.by_cv || [];
+      cvEl.innerHTML = byCv.length
+        ? byCv.map(r => `
+            <div class="flex items-center justify-between gap-3 px-5 py-3">
+              <div class="min-w-0 flex-1">
+                <div class="truncate font-mono text-xs font-semibold">${esc(r.cv)}</div>
+                <div class="text-xs text-zinc-500">${r.sent} applied · ${r.positive} interview/offer</div>
+              </div>
+              <span class="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-mono text-xs font-semibold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">${r.rate_pct}%</span>
+            </div>`).join('')
+        : '<div class="p-5 text-xs text-zinc-400">Mark jobs as Applied / Interview to see CV conversion rates.</div>';
+
+      const platEl = document.getElementById('insightsPlatList');
+      const byPlat = data.by_platform || [];
+      platEl.innerHTML = byPlat.length
+        ? byPlat.map(r => `
+            <div class="flex items-center justify-between gap-3 px-5 py-3">
+              <div class="min-w-0 flex-1">
+                <div class="text-xs font-semibold capitalize">${esc(r.platform)}</div>
+                <div class="text-xs text-zinc-500">${r.total} discovered · ${r.sent} applied · ${r.positive} interview/offer</div>
+              </div>
+              <span class="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 font-mono text-xs font-semibold text-blue-700 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300">${r.rate_pct}%</span>
+            </div>`).join('')
+        : '<div class="p-5 text-xs text-zinc-400">Run a search first to see platform metrics.</div>';
     }
 
     async function updateAutoWatch(val) {
