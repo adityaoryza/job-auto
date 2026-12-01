@@ -4,6 +4,12 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.4] - 2026-12-01
+
+### Fixed
+- **Accurate Playwright-Bound Loading Spinners**: Made `/api/browser/open-url` (`Open Job`, `Find HR`, `Reply HR Chat`, `Follow-Up HR`) and `/api/browser/open-logins` await actual Chrome tab opening & page load, and wired `prepareApply` / `reprefillActive` to poll until Playwright finishes pre-filling in Chrome — so loading spinners stay accurate until Chrome is truly ready, plus wired `Refresh` icon spinner.
+- **Browser Connection Card Alignment**: Fixed the `Single portal` collapsible section inside `Browser Connection (CDP)` so expanded portal buttons align flush-left across the full card width instead of floating right with dead space on the left.
+
 ## [2.2.3] - 2026-12-01
 
 ### Added

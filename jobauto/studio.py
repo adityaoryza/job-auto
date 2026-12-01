@@ -1550,30 +1550,31 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                     self._send_json({"ok": False, "error": "No valid portals"}, HTTPStatus.BAD_REQUEST)
                     return
 
-                def _open_tabs() -> None:
-                    try:
-                        from playwright.sync_api import sync_playwright
+                try:
+                    from playwright.sync_api import sync_playwright
 
-                        cdp = resolve_cdp_url(state.cdp_url)
-                        if not cdp or not is_cdp_alive(cdp, timeout=1.0):
-                            cdp = launch_windows_browser("chrome", headless=False)
-                            state.cdp_url = cdp
-                        with sync_playwright() as p:
-                            with open_context(p, headless=False, slow_mo=0, cdp_url=cdp) as (ctx, _):
-                                for idx_u, u in enumerate(targets):
-                                    pg = ctx.new_page()
-                                    if idx_u == 0:
-                                        set_browser_window_state(ctx, pg, "normal")
-                                    try:
-                                        pg.goto(u, wait_until="domcontentloaded", timeout=15000)
-                                    except Exception:
-                                        pass
-                        state.log("ok", f"Membuka {len(targets)} tab login portal di Chrome. Silakan login 1x (session tersimpan permanen).")
-                    except Exception as exc:
-                        state.log("error", f"Gagal buka tab login: {exc}")
-
-                threading.Thread(target=_open_tabs, daemon=True).start()
-                self._send_json({"ok": True, "count": len(targets)})
+                    preferred = "brave" if ":9223" in (state.cdp_url or "") else "chrome"
+                    cdp = resolve_cdp_url(state.cdp_url)
+                    if not cdp or not is_cdp_alive(cdp, timeout=1.0):
+                        cdp = launch_windows_browser(preferred, headless=False)
+                        state.cdp_url = cdp
+                    if not is_cdp_alive(cdp, timeout=2.5):
+                        raise RuntimeError("Chrome CDP gagal dibuka. Klik 'Launch Chrome' di pojok kanan atas.")
+                    with sync_playwright() as p:
+                        with open_context(p, headless=False, slow_mo=0, cdp_url=cdp) as (ctx, _):
+                            for idx_u, u in enumerate(targets):
+                                pg = ctx.new_page()
+                                if idx_u == 0:
+                                    set_browser_window_state(ctx, pg, "normal")
+                                try:
+                                    pg.goto(u, wait_until="domcontentloaded", timeout=15000)
+                                except Exception:
+                                    pass
+                    state.log("ok", f"Membuka {len(targets)} tab login portal di Chrome. Silakan login 1x (session tersimpan permanen).")
+                    self._send_json({"ok": True, "count": len(targets)})
+                except Exception as exc:
+                    state.log("error", f"Gagal buka tab login: {exc}")
+                    self._send_json({"ok": False, "error": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
                 return
 
             if path == "/api/profile":
@@ -1592,36 +1593,33 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                     self._send_json({"ok": False, "error": "Invalid URL (must start with http:// or https://)"}, HTTPStatus.BAD_REQUEST)
                     return
 
-                def _open_single_tab() -> None:
-                    try:
-                        from playwright.sync_api import sync_playwright
+                try:
+                    from playwright.sync_api import sync_playwright
 
-                        preferred = "brave" if ":9223" in (state.cdp_url or "") else "chrome"
-                        cdp = resolve_cdp_url(state.cdp_url)
-                        if not cdp or not is_cdp_alive(cdp, timeout=1.0):
-                            cdp = launch_windows_browser(preferred, headless=False)
-                            state.cdp_url = cdp
-                        if not is_cdp_alive(cdp, timeout=2.0):
-                            state.log("error", "Gagal membuka Chrome Job-Auto untuk tautan eksternal.")
-                            return
-                        with sync_playwright() as p:
-                            browser = p.chromium.connect_over_cdp(cdp)
-                            ctx = browser.contexts[0] if browser.contexts else browser.new_context()
-                            page = ctx.new_page()
-                            set_browser_window_state(ctx, page, "normal")
-                            try:
-                                page.bring_to_front()
-                            except Exception:
-                                pass
-                            try:
-                                page.goto(target_url, wait_until="domcontentloaded", timeout=20000)
-                            except Exception:
-                                pass
-                    except Exception as exc:
-                        state.log("warn", f"Gagal membuka tab di Chrome Job-Auto: {exc}")
-
-                threading.Thread(target=_open_single_tab, daemon=True).start()
-                self._send_json({"ok": True, "url": target_url})
+                    preferred = "brave" if ":9223" in (state.cdp_url or "") else "chrome"
+                    cdp = resolve_cdp_url(state.cdp_url)
+                    if not cdp or not is_cdp_alive(cdp, timeout=1.0):
+                        cdp = launch_windows_browser(preferred, headless=False)
+                        state.cdp_url = cdp
+                    if not is_cdp_alive(cdp, timeout=2.5):
+                        raise RuntimeError("Chrome Job-Auto gagal dibuka. Klik 'Launch Chrome' di pojok kanan atas.")
+                    with sync_playwright() as p:
+                        browser = p.chromium.connect_over_cdp(cdp)
+                        ctx = browser.contexts[0] if browser.contexts else browser.new_context()
+                        page = ctx.new_page()
+                        set_browser_window_state(ctx, page, "normal")
+                        try:
+                            page.bring_to_front()
+                        except Exception:
+                            pass
+                        try:
+                            page.goto(target_url, wait_until="domcontentloaded", timeout=20000)
+                        except Exception:
+                            pass
+                    self._send_json({"ok": True, "url": target_url})
+                except Exception as exc:
+                    state.log("warn", f"Gagal membuka tab di Chrome Job-Auto: {exc}")
+                    self._send_json({"ok": False, "error": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
                 return
 
             if path == "/api/autowatch":

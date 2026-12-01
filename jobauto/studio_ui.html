@@ -463,26 +463,30 @@
                     class="h-7 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">Brave</button>
                 </div>
               </div>
-              <div class="mt-3 flex flex-wrap items-center gap-2 border-t border-zinc-200 pt-3 dark:border-zinc-800">
-                <button onclick="openLoginPortals(['linkedin','jobstreet','glints','dealls','kalibrr','indeed','gmail'])"
-                  class="inline-flex h-7 items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-800 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
-                  data-i18n="btn_open_all_logins">Open All Login Tabs</button>
-                <button onclick="reopenOnboarding()"
-                  class="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
-                  data-i18n="btn_setup_guide">Setup Checklist</button>
-                <details class="ml-auto">
-                  <summary class="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200">
+              <div class="mt-3 flex flex-col gap-2.5 border-t border-zinc-200 pt-3 dark:border-zinc-800">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <button onclick="openLoginPortals(['linkedin','jobstreet','glints','dealls','kalibrr','indeed','gmail'])"
+                      class="inline-flex h-7 items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-800 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
+                      data-i18n="btn_open_all_logins">Open All Login Tabs</button>
+                    <button onclick="reopenOnboarding()"
+                      class="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                      data-i18n="btn_setup_guide">Setup Checklist</button>
+                  </div>
+                </div>
+                <details class="w-full">
+                  <summary class="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200 select-none">
                     <span>Single portal</span>
                     <svg class="ico ico-sm acc-chev transition-transform" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
                   </summary>
-                  <div class="mt-2 flex flex-wrap gap-1">
-                    <button onclick="openLoginPortals(['linkedin'])" class="h-6 rounded border border-zinc-200 bg-zinc-50 px-2 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">LinkedIn</button>
-                    <button onclick="openLoginPortals(['jobstreet'])" class="h-6 rounded border border-zinc-200 bg-zinc-50 px-2 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">JobStreet</button>
-                    <button onclick="openLoginPortals(['glints'])" class="h-6 rounded border border-zinc-200 bg-zinc-50 px-2 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">Glints</button>
-                    <button onclick="openLoginPortals(['dealls'])" class="h-6 rounded border border-zinc-200 bg-zinc-50 px-2 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">Dealls</button>
-                    <button onclick="openLoginPortals(['kalibrr'])" class="h-6 rounded border border-zinc-200 bg-zinc-50 px-2 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">Kalibrr</button>
-                    <button onclick="openLoginPortals(['indeed'])" class="h-6 rounded border border-zinc-200 bg-zinc-50 px-2 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">Indeed</button>
-                    <button onclick="openLoginPortals(['gmail'])" class="h-6 rounded border border-zinc-200 bg-zinc-50 px-2 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">Gmail</button>
+                  <div class="mt-2 flex flex-wrap gap-1.5">
+                    <button onclick="openLoginPortals(['linkedin'])" class="inline-flex h-7 items-center justify-center rounded-md border border-zinc-200 bg-zinc-50 px-2.5 text-[11.5px] font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700">LinkedIn</button>
+                    <button onclick="openLoginPortals(['jobstreet'])" class="inline-flex h-7 items-center justify-center rounded-md border border-zinc-200 bg-zinc-50 px-2.5 text-[11.5px] font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700">JobStreet</button>
+                    <button onclick="openLoginPortals(['glints'])" class="inline-flex h-7 items-center justify-center rounded-md border border-zinc-200 bg-zinc-50 px-2.5 text-[11.5px] font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700">Glints</button>
+                    <button onclick="openLoginPortals(['dealls'])" class="inline-flex h-7 items-center justify-center rounded-md border border-zinc-200 bg-zinc-50 px-2.5 text-[11.5px] font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700">Dealls</button>
+                    <button onclick="openLoginPortals(['kalibrr'])" class="inline-flex h-7 items-center justify-center rounded-md border border-zinc-200 bg-zinc-50 px-2.5 text-[11.5px] font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700">Kalibrr</button>
+                    <button onclick="openLoginPortals(['indeed'])" class="inline-flex h-7 items-center justify-center rounded-md border border-zinc-200 bg-zinc-50 px-2.5 text-[11.5px] font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700">Indeed</button>
+                    <button onclick="openLoginPortals(['gmail'])" class="inline-flex h-7 items-center justify-center rounded-md border border-zinc-200 bg-zinc-50 px-2.5 text-[11.5px] font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700">Gmail</button>
                   </div>
                 </details>
               </div>
@@ -954,7 +958,7 @@
                   <option value="salary:desc" data-i18n="sort_sal_desc">Sort: Highest salary</option>
                   <option value="id:desc" data-i18n="sort_newest">Sort: Newest</option>
                 </select>
-                <button onclick="refreshAll()" title="Refresh"
+                <button onclick="refreshAll(this)" title="Refresh"
                   class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
                   <svg class="ico ico-sm" viewBox="0 0 24 24">
                     <path d="M21 12a9 9 0 1 1-2.64-6.36" />
@@ -2547,15 +2551,13 @@
     function openInJobChrome(url, triggerEl = null) {
       if (!url || !/^https?:\/\//i.test(url)) return;
       return withBtnLoading(triggerEl, async () => {
-        try {
-          await api('/api/browser/open-url', { method: 'POST', body: JSON.stringify({ url }) });
-          await new Promise(r => setTimeout(r, 350));
-          return true;
-        } catch {
-          window.open(url, '_blank', 'noopener');
+        const res = await api('/api/browser/open-url', { method: 'POST', body: JSON.stringify({ url }) });
+        if (!res.ok) {
+          toast(res.error || 'Gagal membuka tab di Chrome Job-Auto', 'error');
           return false;
         }
-      }, 'Opening...');
+        return true;
+      }, 'Opening...', 'Opened');
     }
 
     document.addEventListener('click', (ev) => {
@@ -2568,19 +2570,25 @@
       openInJobChrome(href, a);
     });
 
-    function followupHr(company, title, days) {
+    async function followupHr(company, title, days) {
       const btn = _captureClickedBtn();
-      const me = (lastStatus && lastStatus.profile && lastStatus.profile.full_name) || '';
-      const msg = currentLang === 'id'
-        ? `Halo tim HR ${company}, saya ${me || 'kandidat'} yang melamar posisi ${title} sekitar ${days} hari lalu. Saya sangat tertarik dengan peran ini dan siap diskusi jika ada informasi tambahan yang dibutuhkan. Terima kasih!`
-        : `Hi ${company} Recruiting Team, I applied for the ${title} role about ${days} days ago and remain very interested in contributing to the team. Happy to share any additional details if helpful — thank you!`;
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(msg).catch(() => {});
-      }
-      flashBtnSuccess(btn, 'DM Copied');
-      toast(currentLang === 'id' ? `DM follow-up untuk ${company} disalin — membuka HR LinkedIn di Chrome Job-Auto...` : `Follow-up DM for ${company} copied — opening LinkedIn HR in Job-Auto Chrome...`, 'ok');
-      const url = 'https://www.linkedin.com/search/results/people/?keywords=' + encodeURIComponent(`Talent Acquisition OR HR ${company}`);
-      api('/api/browser/open-url', { method: 'POST', body: JSON.stringify({ url }) }).catch(() => { window.open(url, '_blank', 'noopener'); });
+      return withBtnLoading(btn, async () => {
+        const me = (lastStatus && lastStatus.profile && lastStatus.profile.full_name) || '';
+        const msg = currentLang === 'id'
+          ? `Halo tim HR ${company}, saya ${me || 'kandidat'} yang melamar posisi ${title} sekitar ${days} hari lalu. Saya sangat tertarik dengan peran ini dan siap diskusi jika ada informasi tambahan yang dibutuhkan. Terima kasih!`
+          : `Hi ${company} Recruiting Team, I applied for the ${title} role about ${days} days ago and remain very interested in contributing to the team. Happy to share any additional details if helpful — thank you!`;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(msg).catch(() => {});
+        }
+        const url = 'https://www.linkedin.com/search/results/people/?keywords=' + encodeURIComponent(`Talent Acquisition OR HR ${company}`);
+        const res = await api('/api/browser/open-url', { method: 'POST', body: JSON.stringify({ url }) });
+        if (res.ok) {
+          toast(currentLang === 'id' ? `DM follow-up untuk ${company} disalin & tab HR terbuka di Chrome` : `Follow-up DM for ${company} copied & HR tab opened in Chrome`, 'ok');
+          return true;
+        }
+        toast(res.error || 'Gagal membuka Chrome Job-Auto', 'error');
+        return false;
+      }, 'Opening...', 'DM Copied');
     }
 
     async function loadStatus() {
@@ -3555,24 +3563,46 @@
       toast('Stopping after current query...');
       await loadStatus();
     }
-    async function prepareApply(jobId) {
-      return withBtnLoading(null, async () => {
+    async function _waitWhileBusy(maxMs = 45000) {
+      const deadline = Date.now() + maxMs;
+      while (Date.now() < deadline) {
+        await new Promise(r => setTimeout(r, 500));
+        try {
+          const st = await api('/api/status');
+          if (!st || !st.busy) break;
+        } catch {
+          break;
+        }
+      }
+      await loadStatus();
+    }
+
+    async function prepareApply(jobId, triggerEl = null) {
+      return withBtnLoading(triggerEl, async () => {
         setView('queue');
         const res = await api('/api/apply/prepare', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ job_id: jobId }) });
-        if (res.ok) toast(`Preparing Job #${res.job_id}`);
-        else toast(res.error || res.message, 'error');
-        await loadStatus();
-        return !!res.ok;
-      }, 'Opening...');
+        if (!res.ok) {
+          toast(res.error || res.message, 'error');
+          await loadStatus();
+          return false;
+        }
+        toast(`Opening Job #${res.job_id} in Chrome...`);
+        await _waitWhileBusy(45000);
+        return true;
+      }, 'Opening...', 'Ready');
     }
     async function reprefillActive() {
       return withBtnLoading(null, async () => {
         const res = await api('/api/apply/reprefill', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
-        if (res.ok) toast('Re-prefilling active tab...');
-        else toast(res.error || res.message, 'error');
-        await loadStatus();
-        return !!res.ok;
-      }, 'Filling...', 'Done');
+        if (!res.ok) {
+          toast(res.error || res.message, 'error');
+          await loadStatus();
+          return false;
+        }
+        toast('Re-prefilling active tab...');
+        await _waitWhileBusy(30000);
+        return true;
+      }, 'Filling...', 'Filled');
     }
     async function copySnippet(label, text) {
       const btn = _captureClickedBtn();
@@ -3993,7 +4023,10 @@
       if (j.salary_target && j.salary_target.status) badges.push(`<span class="rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300">${esc(j.salary_target.label)}</span>`);
       document.getElementById('jdBadges').innerHTML = badges.join('');
 
-      document.getElementById('jdPrepareBtn').onclick = () => { closeJobDetail(); prepareApply(j.id); };
+      document.getElementById('jdPrepareBtn').onclick = async (ev) => {
+        await prepareApply(j.id, ev.currentTarget);
+        closeJobDetail();
+      };
       document.getElementById('jdStatusSelect').value = j.status || 'new';
       document.getElementById('jdOpenUrl').href = j.url || '#';
       document.getElementById('jdFindHr').href = 'https://www.linkedin.com/search/results/people/?keywords=' + encodeURIComponent(`Talent Acquisition OR HR ${j.company}`);
@@ -4823,11 +4856,18 @@
       }).join('');
     }
 
-    async function refreshAll() {
-      const tasks = [loadStatus(), loadJobs()];
-      if (currentView === 'tracker') tasks.push(loadTrackerBoard());
-      if (currentView === 'insights') tasks.push(loadInsights());
-      await Promise.all(tasks);
+    async function refreshAll(triggerEl = null) {
+      const run = async () => {
+        const tasks = [loadStatus(), loadJobs()];
+        if (currentView === 'tracker') tasks.push(loadTrackerBoard());
+        if (currentView === 'insights') tasks.push(loadInsights());
+        await Promise.all(tasks);
+        return true;
+      };
+      if (triggerEl && triggerEl.nodeType === 1) {
+        return withBtnLoading(triggerEl, run);
+      }
+      return run();
     }
 
     applyI18n();
