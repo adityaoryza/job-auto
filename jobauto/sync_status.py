@@ -121,7 +121,7 @@ def _extract_id_from_url(url: str) -> str:
 def _company_tokens(company: str) -> str:
     c = (company or "").lower()
     c = re.sub(r"\([^)]*\)", " ", c)
-    c = re.sub(r"\b(pt|cv|tbk|persero|inc|ltd|pte|llc|co|corp|indonesia|group|global|teknologi|digital)\b\.?", " ", c)
+    c = re.sub(r"\b(pt|cv|tbk|persero|inc|ltd|pte|llc|co|corp|indonesia|group|global|teknologi|digital|solutions|services|consulting|service|internasional)\b\.?", " ", c)
     c = re.sub(r"[^a-z0-9]+", " ", c).strip()
     return c
 
@@ -132,8 +132,9 @@ def match_email_to_jobs(
     snippet: str,
     active_jobs: list[TrackedJob],
 ) -> list[SyncedApplication]:
-    """Match an HR email row against active applied/interview jobs by company name."""
+    """Match an HR email row against active applied/interview jobs by company name or brand token."""
     combined = f"{sender} {subject} {snippet}".lower()
+    combined_compact = re.sub(r"[^a-z0-9]+", "", combined)
     mapped, label = classify_portal_status(f"{subject} {snippet}")
     # Only emit email updates for decisive HR signals (interview / offer / rejected)
     if mapped not in ("interview", "offer", "rejected"):
@@ -146,8 +147,14 @@ def match_email_to_jobs(
         comp_core = _company_tokens(job.company)
         if len(comp_core) < 3:
             continue
-        # Match full core company string or strong multi-char token
-        if re.search(r"\b" + re.escape(comp_core) + r"\b", combined):
+        comp_compact = re.sub(r"[^a-z0-9]+", "", comp_core)
+        first_tok = comp_core.split()[0] if comp_core.split() else ""
+        is_hit = bool(
+            re.search(r"\b" + re.escape(comp_core) + r"\b", combined)
+            or (len(comp_compact) >= 5 and comp_compact in combined_compact)
+            or (len(first_tok) >= 5 and re.search(r"\b" + re.escape(first_tok) + r"\b", sender.lower()))
+        )
+        if is_hit:
             subj_short = " ".join(subject.split()).strip()[:46]
             matches.append(
                 SyncedApplication(
@@ -262,7 +269,7 @@ def scrape_portal_applications(page: Any, platform: str) -> tuple[list[SyncedApp
         except Exception:
             break
 
-    # Extract structured card texts + links in one fast DOM evaluation
+    # Extract structured card texts + links in one fast DOM evaluation (CSS selectors + universal anchor fallback)
     selectors_js = list(spec["card_selectors"])
     raw_items: list[dict[str, str]] = page.evaluate(
         """(selectors) => {
@@ -271,12 +278,33 @@ def scrape_portal_applications(page: Any, platform: str) -> tuple[list[SyncedApp
                 const found = Array.from(document.querySelectorAll(sel));
                 if (found.length > 0) { nodes = found; break; }
             }
+            // Universal fallback: locate job links and walk up to their card wrapper
+            if (nodes.length === 0) {
+                const anchors = Array.from(document.querySelectorAll(
+                    'a[href*="/jobs/view/"], a[href*="/job/"], a[href*="/loker/"], a[href*="/opportunities/jobs/"], a[href*="/c/"], a[href*="viewjob"], a[href*="jk="]'
+                ));
+                const seenNodes = new Set();
+                for (const a of anchors) {
+                    let cur = a;
+                    for (let i = 0; i < 5 && cur && cur.parentElement; i++) {
+                        const parent = cur.parentElement;
+                        const txt = (parent.innerText || '').trim();
+                        if (txt.length >= 25 && txt.length <= 700 && (parent.tagName === 'LI' || parent.tagName === 'ARTICLE' || parent.tagName === 'DIV')) {
+                            cur = parent;
+                            if (parent.tagName === 'LI' || parent.tagName === 'ARTICLE') break;
+                        } else {
+                            break;
+                        }
+                    }
+                    if (!seenNodes.has(cur)) { seenNodes.add(cur); nodes.push(cur); }
+                }
+            }
             const out = [];
             const seen = new Set();
             for (const el of nodes.slice(0, 80)) {
                 const text = (el.innerText || '').trim();
                 if (!text || text.length < 10) continue;
-                const a = el.matches('a[href]') ? el : el.querySelector('a[href*="/jobs/"], a[href*="/job/"], a[href*="/loker/"], a[href*="/opportunities/"], a[href]');
+                const a = el.matches('a[href]') ? el : el.querySelector('a[href*="/jobs/"], a[href*="/job/"], a[href*="/loker/"], a[href*="/opportunities/"], a[href*="/c/"], a[href]');
                 const href = a ? (a.getAttribute('href') || '') : '';
                 const lines = text.split('\\n').map(s => s.trim()).filter(Boolean);
                 const key = (href || lines.slice(0, 2).join('|')).slice(0, 140);
@@ -333,6 +361,8 @@ def scrape_portal_applications(page: Any, platform: str) -> tuple[list[SyncedApp
             )
         )
 
+    if not records:
+        return [], f"{platform}: 0 lamaran dicek (url: {cur_url[:70]})"
     return records, f"{platform}: {len(records)} lamaran dicek"
 
 

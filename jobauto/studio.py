@@ -388,7 +388,11 @@ class StudioState:
 
                 keywords = cfg.search.keywords or ["Software Engineer"]
                 locations = cfg.search.locations or [""]
-                total_queries = len(platforms) * len(keywords) * len(locations)
+                # Location-agnostic global boards (e.g. remoteok) only need 1 pass per keyword
+                def _locs_for(plat_name: str) -> list[str]:
+                    return ["Remote"] if plat_name == "remoteok" else locations
+
+                total_queries = sum(len(keywords) * len(_locs_for(pl)) for pl in platforms)
                 with self.lock:
                     self.progress = {"done": 0, "total": total_queries}
 
@@ -423,7 +427,7 @@ class StudioState:
                                         with stats_lock:
                                             counters["stopped"] = True
                                         break
-                                    for loc in locations:
+                                    for loc in _locs_for(plat):
                                         if self.stop_event.is_set():
                                             with stats_lock:
                                                 counters["stopped"] = True

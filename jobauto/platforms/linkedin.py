@@ -67,17 +67,24 @@ class LinkedInAdapter(BaseAdapter):
             posted_within_minutes=posted_within_minutes,
             early_applicant_only=early_applicant_only,
         )
-        page.goto(url, timeout=35000)
-        page.wait_for_timeout(2500)
+        page.goto(url, wait_until="domcontentloaded", timeout=35000)
+        try:
+            page.wait_for_selector("a[href*='/jobs/view/']", timeout=6500)
+        except Exception:
+            page.wait_for_timeout(2000)
 
         blocker = detect_blocker(page)
         if blocker:
             raise RuntimeError(blocker)
 
         card_selectors = (
+            "li[data-occludable-job-id]",
+            "li.scaffold-layout__list-item",
             "li.jobs-search-results__list-item",
+            "div[data-job-id]",
             "div.job-card-container",
             "ul.jobs-search__results-list > li",
+            "div.base-card",
         )
         cards = None
         for sel in card_selectors:

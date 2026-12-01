@@ -116,7 +116,7 @@
           <span class="text-sm font-semibold tracking-tight">Job-Auto</span>
         </div>
         <button id="verBadge" onclick="manualCheckUpdate()" title="Click to check for updates"
-          class="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-500 transition hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-700">v1.4.1</button>
+          class="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-500 transition hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-700">v1.4.2</button>
       </div>
       <div id="updateBanner"
         class="hidden flex-col gap-1.5 rounded-lg border border-blue-200 bg-blue-50 p-2.5 text-xs dark:border-blue-800 dark:bg-blue-950/60">
@@ -1260,9 +1260,8 @@
         <!-- ACTIVITY LOG -->
         <section
           class="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
-          <div onclick="toggleLogs()"
-            class="flex cursor-pointer select-none items-center justify-between gap-2 px-4 py-2.5">
-            <div class="flex min-w-0 items-center gap-2">
+          <div class="flex items-center justify-between gap-2 px-4 py-2.5">
+            <div onclick="toggleLogs()" class="flex min-w-0 flex-1 cursor-pointer select-none items-center gap-2">
               <svg class="ico ico-sm text-zinc-400" viewBox="0 0 24 24">
                 <polyline points="4 17 10 11 4 5" />
                 <line x1="12" y1="19" x2="20" y2="19" />
@@ -1270,7 +1269,14 @@
               <span class="text-xs font-semibold">Activity Log</span>
               <span id="lastLogPreview" class="truncate font-mono text-[11px] text-zinc-400">—</span>
             </div>
-            <span id="logChevron" class="text-xs text-zinc-400">Hide</span>
+            <div class="flex shrink-0 items-center gap-2">
+              <button onclick="copyAllLogs()" title="Copy full logs & diagnostics to paste to AI agent"
+                class="inline-flex h-6 items-center gap-1 rounded border border-zinc-200 bg-zinc-50 px-2 text-[11px] font-medium text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-900 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700">
+                <svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span>Copy Logs</span>
+              </button>
+              <button onclick="toggleLogs()" id="logChevron" class="text-xs text-zinc-400 hover:text-zinc-600">Hide</button>
+            </div>
           </div>
           <div id="logBox"
             class="max-h-44 overflow-y-auto border-t border-zinc-200 bg-zinc-50 px-4 py-2.5 font-mono text-[11.5px] leading-relaxed dark:border-zinc-800 dark:bg-zinc-950/60">
@@ -1570,6 +1576,28 @@
     let lastBusy = false;
     let platformsRendered = false;
     let syncPortalsRendered = false;
+    let lastStatusSnapshot = null;
+
+    async function copyAllLogs() {
+      const st = lastStatusSnapshot || {};
+      const logs = st.logs || [];
+      const s = st.stats || {};
+      const header = [
+        `=== Job-Auto Studio Diagnostics ===`,
+        `Version: v${st.version || '?'} | Browser: ${st.cdp_alive ? `${st.active_browser} (${st.cdp_url})` : 'Offline'}`,
+        `Profile: ${st.active_profile_id || 'default'} | Stats: total=${s.total || 0}, new=${s.new || 0}, applied=${s.applied || 0}, interview=${s.interview || 0}, rejected=${s.rejected || 0}`,
+        st.last_sync_summary ? `Last Sync: ${JSON.stringify(st.last_sync_summary)}` : '',
+        `=== Activity Log (${logs.length} lines) ===`,
+      ].filter(Boolean);
+      const body = logs.map(l => `[${l.ts}] [${(l.level || 'info').toUpperCase()}] ${l.message}`);
+      const fullText = [...header, ...body].join('\n');
+      try {
+        await navigator.clipboard.writeText(fullText);
+        toast(`Copied ${logs.length} log lines + diagnostics`);
+      } catch {
+        toast('Clipboard unavailable', 'error');
+      }
+    }
     let logsOpen = true;
     let pendingCvSlot = 'default';
     let currentPreset = 'all';
@@ -2057,6 +2085,7 @@
       }
 
       // Logs
+      lastStatusSnapshot = st;
       const logs = st.logs || [];
       if (logs.length) {
         const last = logs[logs.length - 1];

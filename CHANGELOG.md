@@ -4,6 +4,16 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.2] - 2026-12-01
+
+### Added
+- **1-Click `Copy Logs` Diagnostics Button**: Copy full timestamped Activity Log plus version, browser CDP status, stats, and sync summary directly from the Activity Log header.
+
+### Fixed
+- **LinkedIn Search Selectors**: Updated logged-in LinkedIn Jobs card selectors (`li[data-occludable-job-id]`, `li.scaffold-layout__list-item`, `div[data-job-id]`) with SPA hydration wait so LinkedIn stops returning 0 results.
+- **Universal Anchor-Driven Portal Sync & Smarter Gmail Matching**: Added universal job-link fallback extraction + diagnostic URL logging in `sync_status.py`, plus compact brand-token matching for HR emails in Gmail.
+- **Faster RemoteOK Scans**: Deduplicated redundant per-location queries for location-agnostic RemoteOK searches.
+
 ## [1.4.1] - 2026-12-01
 
 ### Fixed
