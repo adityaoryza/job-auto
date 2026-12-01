@@ -1069,6 +1069,91 @@ class TestTrackerAndStudioApi(unittest.TestCase):
                 srv.shutdown()
                 srv.server_close()
 
+    def test_v210_rejected_never_downgraded_and_followup_due(self) -> None:
+        from datetime import datetime, timedelta, timezone
+        from types import SimpleNamespace
+
+        with tempfile.TemporaryDirectory() as td:
+            tr = JobTracker(Path(td) / "jobs.db")
+            _, j_rej = tr.upsert_job(
+                platform="linkedin",
+                external_id="blibli-1",
+                title="Senior Software Engineer",
+                company="Blibli",
+                location="Jakarta",
+                url="https://www.linkedin.com/jobs/view/999001",
+                easy_apply=True,
+                score=8,
+                match_reason="odoo",
+            )
+            tr.update_status(j_rej, "rejected", "Not selected")
+
+            # Portal sync reporting Applied/Archived or old Gmail interview must NOT resurrect rejected jobs
+            res = tr.apply_portal_sync(
+                [
+                    SimpleNamespace(
+                        platform="linkedin",
+                        external_id="blibli-1",
+                        title="Senior Software Engineer",
+                        company="Blibli",
+                        url="https://www.linkedin.com/jobs/view/999001",
+                        mapped_status="applied",
+                        stage_label="Archived",
+                        source="portal",
+                    ),
+                    SimpleNamespace(
+                        platform="linkedin",
+                        external_id="blibli-1",
+                        title="Senior Software Engineer",
+                        company="Blibli",
+                        url="https://www.linkedin.com/jobs/view/999001",
+                        mapped_status="interview",
+                        stage_label="Gmail: Initial Assessment",
+                        source="gmail",
+                    ),
+                ],
+                import_missing=False,
+            )
+            self.assertEqual(res["promoted"], [])
+            self.assertEqual(tr.get_job(j_rej).status, "rejected")
+
+            # Follow-up due returns applied jobs aged 3..21 days only
+            now = datetime.now(timezone.utc)
+            _, j_due = tr.upsert_job(
+                platform="glints",
+                external_id="due-1",
+                title="Odoo Developer",
+                company="Acme Corp",
+                location="Remote",
+                url="https://glints.com/id/opportunities/jobs/due-1",
+                easy_apply=False,
+                score=9,
+                match_reason="odoo",
+            )
+            _, j_old = tr.upsert_job(
+                platform="glints",
+                external_id="old-1",
+                title="Odoo Developer",
+                company="Old Corp",
+                location="Remote",
+                url="https://glints.com/id/opportunities/jobs/old-1",
+                easy_apply=False,
+                score=9,
+                match_reason="odoo",
+            )
+            with tr._connect() as conn:
+                conn.execute(
+                    "UPDATE jobs SET status='applied', applied_at=? WHERE id=?",
+                    ((now - timedelta(days=7)).isoformat(), j_due),
+                )
+                conn.execute(
+                    "UPDATE jobs SET status='applied', applied_at=? WHERE id=?",
+                    ((now - timedelta(days=45)).isoformat(), j_old),
+                )
+            due = tr.list_followup_due(min_days=3, max_days=21, limit=5)
+            self.assertEqual([j.id for j, _ in due], [j_due])
+            self.assertEqual(due[0][1], 7)
+
 
 if __name__ == "__main__":
     unittest.main()

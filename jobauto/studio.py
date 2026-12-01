@@ -415,6 +415,19 @@ class StudioState:
             }
             for j in tracker.list_upcoming_interviews(limit=6)
         ]
+        followup_due = [
+            {
+                "id": j.id,
+                "title": j.title,
+                "company": j.company,
+                "platform": j.platform,
+                "url": j.url,
+                "score": j.score,
+                "days_ago": days,
+                "hr_name": j.hr_name,
+            }
+            for j, days in tracker.list_followup_due(min_days=3, max_days=21, limit=5)
+        ]
         env_req = check_environment_requirements()
         cv_uploaded = bool(any(r.get("exists") for r in resumes_status))
         profile_ready = bool(
@@ -450,6 +463,7 @@ class StudioState:
                 },
                 "stats": stats,
                 "upcoming_interviews": upcoming,
+                "followup_due": followup_due,
                 "platforms": sorted(ADAPTERS),
                 "syncable_portals": list(SYNCABLE_PORTALS),
                 "last_sync_summary": self.last_sync_summary,
@@ -1105,25 +1119,47 @@ class StudioState:
 
                 cfg = load_config(self.config_path)
                 adapter = get_adapter(job.platform)
+                preferred = "brave" if ":9223" in (self.cdp_url or "") else "chrome"
                 active_cdp = resolve_cdp_url(self.cdp_url)
                 if not active_cdp:
-                    self.log("info", "Membuka Chrome otomatis untuk review lamaran...")
-                    active_cdp = launch_windows_browser("chrome", headless=False)
+                    self.log("info", f"Membuka {preferred.title()} otomatis untuk review lamaran...")
+                    active_cdp = launch_windows_browser(preferred, headless=False)
                     self.cdp_url = active_cdp
-                if not is_cdp_alive(active_cdp, timeout=1.0):
+                if not is_cdp_alive(active_cdp, timeout=1.5):
                     raise RuntimeError("Chrome CDP gagal dibuka. Klik 'Launch Chrome' di pojok kanan atas.")
 
+                def _run_prepare(cdp_endpoint: str) -> tuple[object, list[str]]:
+                    with sync_playwright() as p:
+                        browser = p.chromium.connect_over_cdp(cdp_endpoint)
+                        ctx = browser.contexts[0] if browser.contexts else browser.new_context()
+                        page = ctx.new_page()
+                        set_browser_window_state(ctx, page, "normal")
+                        rep = adapter.prepare_application(page, job.url, cfg)
+                        hl = scan_jd_highlights(page)
+                        return rep, hl
+
                 self.log("info", f"Membuka Job #{job.id} ({job.title} @ {job.company}) di browser...")
-                with sync_playwright() as p:
-                    browser = p.chromium.connect_over_cdp(active_cdp)
-                    ctx = browser.contexts[0] if browser.contexts else browser.new_context()
-                    page = ctx.new_page()
-                    set_browser_window_state(ctx, page, "normal")
-                    report = adapter.prepare_application(page, job.url, cfg)
-                    highlights = scan_jd_highlights(page)
-                    cv_path = cfg.candidate.resolved_resume_path(job.title)
-                    cv_name = cv_path.name if cv_path else ""
-                    tailored_note = cfg.candidate.resolved_cover_note(job.title)
+                try:
+                    report, highlights = _run_prepare(active_cdp)
+                except Exception as first_exc:
+                    err_low = str(first_exc).lower()
+                    if any(k in err_low for k in ("has been closed", "target closed", "connection closed", "browser closed")):
+                        if not is_cdp_alive(active_cdp, timeout=1.0):
+                            self.log("warn", "Browser sempat tertutup — menyalakan ulang Chrome & mencoba lagi...")
+                            active_cdp = launch_windows_browser(preferred, headless=False)
+                            self.cdp_url = active_cdp
+                            if is_cdp_alive(active_cdp, timeout=2.0):
+                                report, highlights = _run_prepare(active_cdp)
+                            else:
+                                raise RuntimeError("Browser tertutup dan gagal dibuka ulang. Klik 'Launch Chrome' lalu coba lagi.") from first_exc
+                        else:
+                            raise RuntimeError("Tab/halaman tertutup sebelum form selesai diisi. Klik 'Open & Auto-Fill' lagi.") from first_exc
+                    else:
+                        raise
+
+                cv_path = cfg.candidate.resolved_resume_path(job.title)
+                cv_name = cv_path.name if cv_path else ""
+                tailored_note = cfg.candidate.resolved_cover_note(job.title)
 
                 with self.lock:
                     self.active_apply = {
@@ -1147,7 +1183,7 @@ class StudioState:
                     self.log("warn", f"Job #{job.id} butuh tindakan manual: {report.blocker}")
                 else:
                     fields_txt = ", ".join(report.filled_fields) if report.filled_fields else "tidak ada field baru"
-                    self.log("ok", f"Job #{job.id} siap direview di Brave (pre-filled: {fields_txt}). Klik Submit di Brave lalu tandai statusnya.")
+                    self.log("ok", f"Job #{job.id} siap direview di browser (pre-filled: {fields_txt}). Klik Submit lalu tandai statusnya.")
             except Exception as exc:
                 self.log("error", f"Prepare Apply Job #{job.id} gagal: {exc}")
                 with self.lock:

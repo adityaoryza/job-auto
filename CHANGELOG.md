@@ -4,6 +4,17 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.0] - 2026-12-01
+
+### Added
+- **Cross-Platform Already-Applied Guard**: `Today · Apply` now automatically hides `New` jobs that you have already applied to (`Applied` / `Interview` / `Offer`) on another portal (with count surfaced in the noise indicator), eliminating duplicate cross-portal applications.
+- **1-Click HR Follow-Up Queue (Applied 3–21 Days)**: Added `list_followup_due()` to surface warm recent applications right in the top priority banner with a 1-click `Follow-Up HR ↗` button that copies a personalized follow-up DM and opens LinkedIn HR search for that company.
+
+### Fixed
+- **Prevent Portal/Gmail Sync from Resurrecting Rejected Jobs**: Fixed a status transition bug in `sync_portal_applications()` where `rejected` jobs were downgraded back to `applied` during LinkedIn sync and then re-promoted to fake `interview`s by older Gmail assessment emails.
+- **Auto-Reconnect Chrome During `Open & Auto-Fill`**: `start_prepare_apply()` now detects closed browser/CDP sessions, automatically relaunches Chrome/Brave once and retries form pre-fill instead of failing with raw `Target page, context or browser has been closed` errors.
+- **Complete EN / ID Language Consistency**: Wired all new v2.0+ UI labels (`Open Scan Panel`, `More filters`, `Submitted & Next`, `Reply HR Chat`, `Follow-Up HR`, noise counters) into `I18N` so English and Bahasa Indonesia modes stay 100% consistent.
+
 ## [2.0.1] - 2026-12-01
 
 ### Fixed

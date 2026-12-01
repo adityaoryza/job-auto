@@ -488,7 +488,7 @@ class JobTracker:
                     if new_st == "rejected":
                         if old_st not in ("offer", "rejected"):
                             target_st = "rejected"
-                    elif stage_rank.get(new_st, 0) > stage_rank.get(old_st, 0):
+                    elif old_st not in ("rejected", "offer") and stage_rank.get(new_st, 0) > stage_rank.get(old_st, 0):
                         target_st = new_st
 
                     changed_stage = target_st != old_st
@@ -605,6 +605,36 @@ class JobTracker:
                 (int(limit),),
             ).fetchall()
             return [self._row_to_job(r) for r in rows]
+
+    def list_followup_due(self, min_days: int = 5, max_days: int = 14, limit: int = 5) -> list[tuple[TrackedJob, int]]:
+        """Return applied jobs aged [min_days..max_days] without response, ordered by best match."""
+        now = datetime.datetime.now(datetime.timezone.utc)
+        with self._connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT * FROM jobs
+                WHERE status = 'applied' AND applied_at != ''
+                ORDER BY score DESC, applied_at DESC
+                LIMIT 250
+                """
+            ).fetchall()
+        due: list[tuple[TrackedJob, int]] = []
+        for r in rows:
+            raw_ts = str(r["applied_at"] or "").strip()
+            if not raw_ts:
+                continue
+            try:
+                dt = datetime.datetime.fromisoformat(raw_ts.replace("Z", "+00:00"))
+                if dt.tzinfo is None:
+                    dt = dt.replace(tzinfo=datetime.timezone.utc)
+            except ValueError:
+                continue
+            days = (now - dt).days
+            if min_days <= days <= max_days:
+                due.append((self._row_to_job(r), days))
+                if len(due) >= limit:
+                    break
+        return due
 
     def skip_company(self, company_name: str) -> int:
         target = company_name.strip().lower()
