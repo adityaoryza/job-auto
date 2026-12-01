@@ -4,6 +4,11 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.1] - 2026-12-01
+
+### Fixed
+- **Auto-Relaunch Chrome When Previous CDP Endpoint Closed**: Fixed `start_prepare_apply()` and `open-login-tabs` so that when `self.cdp_url` is already stored from an earlier session but Chrome was later closed, Job-Auto checks `is_cdp_alive()` first and automatically relaunches Chrome instead of failing with `Chrome CDP gagal dibuka`.
+
 ## [2.1.0] - 2026-12-01
 
 ### Added

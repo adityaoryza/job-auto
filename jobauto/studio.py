@@ -1121,11 +1121,11 @@ class StudioState:
                 adapter = get_adapter(job.platform)
                 preferred = "brave" if ":9223" in (self.cdp_url or "") else "chrome"
                 active_cdp = resolve_cdp_url(self.cdp_url)
-                if not active_cdp:
+                if not active_cdp or not is_cdp_alive(active_cdp, timeout=1.0):
                     self.log("info", f"Membuka {preferred.title()} otomatis untuk review lamaran...")
                     active_cdp = launch_windows_browser(preferred, headless=False)
                     self.cdp_url = active_cdp
-                if not is_cdp_alive(active_cdp, timeout=1.5):
+                if not is_cdp_alive(active_cdp, timeout=2.0):
                     raise RuntimeError("Chrome CDP gagal dibuka. Klik 'Launch Chrome' di pojok kanan atas.")
 
                 def _run_prepare(cdp_endpoint: str) -> tuple[object, list[str]]:
@@ -1522,7 +1522,7 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                         from playwright.sync_api import sync_playwright
 
                         cdp = resolve_cdp_url(state.cdp_url)
-                        if not cdp:
+                        if not cdp or not is_cdp_alive(cdp, timeout=1.0):
                             cdp = launch_windows_browser("chrome", headless=False)
                             state.cdp_url = cdp
                         with sync_playwright() as p:
