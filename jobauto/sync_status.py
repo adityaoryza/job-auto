@@ -452,11 +452,45 @@ def _wait_for_dom_change(
                     continue
             if cur_sig != prev_sig:
                 # Settle briefly after new cards appear so all card text & pagination controls finish hydrating
-                page.wait_for_timeout(650)
+                page.wait_for_timeout(380)
                 return True
         except Exception:
             pass
     return False
+
+
+def _wait_for_ready(page: Any, selector: str, *, timeout_ms: int = 3200, settle_ms: int = 350) -> None:
+    """Wait dynamically for a portal's primary card selector instead of sleeping a blind 3.2s."""
+    try:
+        page.wait_for_selector(selector, timeout=timeout_ms)
+        if settle_ms > 0:
+            page.wait_for_timeout(settle_ms)
+    except Exception:
+        page.wait_for_timeout(min(900, timeout_ms))
+
+
+def _page_all_known_unchanged(
+    page_recs: list[SyncedApplication],
+    known_state: dict[str, tuple[str, str]] | None,
+) -> bool:
+    """Return True iff every record on a page already exists in DB with the same status & stage."""
+    if not known_state or not page_recs:
+        return False
+    generic_stages = {"", "applied", "lamaran terkirim", "archived", "synced"}
+    for rec in page_recs:
+        fp = role_company_fingerprint(rec.title, rec.company)
+        hit = (known_state.get(rec.external_id) if rec.external_id else None) or (known_state.get(fp) if fp else None)
+        if not hit:
+            return False
+        known_st, known_stage = hit
+        if known_st in ("archived", "offer", "rejected"):
+            continue
+        if rec.mapped_status != known_st:
+            return False
+        st_lbl = (rec.stage_label or "").strip().lower()
+        if st_lbl not in generic_stages and st_lbl != (known_stage or "").strip().lower():
+            return False
+    return True
 
 
 _DISABLED_CLASS_RE = re.compile(
@@ -693,11 +727,13 @@ def _scrape_linkedin(
     *,
     progress_cb: Callable[[str], None] | None = None,
     stop_event: Any = None,
+    known_state: dict[str, tuple[str, str]] | None = None,
+    full_history: bool = False,
 ) -> tuple[list[SyncedApplication], str]:
-    """Sync ALL LinkedIn applications from /jobs-tracker/ (and /my-items/ fallback) across every page."""
+    """Sync LinkedIn applications from /jobs-tracker/ (incremental early-stop in quick mode, full pages in full_history)."""
     _report_progress(progress_cb, "Opening LinkedIn Jobs Tracker...")
     page.goto("https://www.linkedin.com/jobs-tracker/", wait_until="domcontentloaded", timeout=25000)
-    page.wait_for_timeout(3200)
+    _wait_for_ready(page, 'a[href*="/jobs/view/"], label', timeout_ms=3200, settle_ms=400)
     cur = (page.url or "").lower()
     if any(m in cur for m in ("/login", "/checkpoint", "/uas/login")):
         return [], "linkedin: belum login di browser, dilewati"
@@ -726,23 +762,22 @@ def _scrape_linkedin(
                 continue
             if not _click_locator_reliable(pill):
                 continue
-            try:
-                page.wait_for_selector('a[href*="/jobs/view/"]', timeout=6000)
-            except Exception:
-                pass
-            page.wait_for_timeout(1200)
+            _wait_for_ready(page, 'a[href*="/jobs/view/"]', timeout_ms=4500, settle_ms=350)
         except Exception:
             continue
 
         stagnant_pages = 0
+        unchanged_pages = 0
+        stopped_quick = False
         pages_visited = 0
         tab_before = len(records)
+        allow_quick_stop = bool((not full_history) and known_state and tab_label != "Interview")
         for p_idx in range(max_pages):
             if _is_stopped(stop_event):
                 break
             pages_visited = p_idx + 1
             _scroll_all_containers_to_bottom(page)
-            page.wait_for_timeout(700)
+            page.wait_for_timeout(350)
 
             items = _extract_linkedin_cards_on_page(page)
             page_ids = [str(it.get("jid") or "") for it in items]
@@ -751,6 +786,14 @@ def _scrape_linkedin(
             added = _parse_linkedin_items(items, seen_ids=seen_ids, forced_st=forced_st, default_lbl=default_lbl)
             records.extend(added)
             _report_progress(progress_cb, f"{tab_label} p.{pages_visited} · {len(records)} found")
+
+            if allow_quick_stop and _page_all_known_unchanged(added, known_state):
+                unchanged_pages += 1
+                if unchanged_pages >= 2:
+                    stopped_quick = True
+                    break
+            else:
+                unchanged_pages = 0
 
             if not added and p_idx > 0:
                 stagnant_pages += 1
@@ -765,7 +808,8 @@ def _scrape_linkedin(
 
         tab_added = len(records) - tab_before
         if pages_visited:
-            tab_stats.append(f"{tab_label}:{tab_added}/{pages_visited}p")
+            q_tag = " quick" if stopped_quick else ""
+            tab_stats.append(f"{tab_label}:{tab_added}/{pages_visited}p{q_tag}")
 
     # Fallback: if /jobs-tracker/ yielded 0 (e.g. account still on classic /my-items/ UI), try classic Applied Jobs
     if not records and not _is_stopped(stop_event):
@@ -805,12 +849,14 @@ def _scrape_jobstreet(
     *,
     progress_cb: Callable[[str], None] | None = None,
     stop_event: Any = None,
+    known_state: dict[str, tuple[str, str]] | None = None,
+    full_history: bool = False,
 ) -> tuple[list[SyncedApplication], str]:
-    """Sync JobStreet's /id/my-activity/applied-jobs across ALL pagination pages."""
+    """Sync JobStreet's /id/my-activity/applied-jobs (incremental early-stop in quick mode)."""
     _report_progress(progress_cb, "Opening JobStreet Applied Jobs...")
     base = "https://id.jobstreet.com/id/my-activity/applied-jobs"
     page.goto(base, wait_until="domcontentloaded", timeout=25000)
-    page.wait_for_timeout(3200)
+    _wait_for_ready(page, '[data-automation^="job-item-"]', timeout_ms=3200, settle_ms=350)
     cur = (page.url or "").lower()
     if any(m in cur for m in ("/login", "/oauth/authorize")):
         return [], "jobstreet: belum login di browser, dilewati"
@@ -818,6 +864,7 @@ def _scrape_jobstreet(
     records: list[SyncedApplication] = []
     seen_fps: set[str] = set()
     stagnant_pages = 0
+    unchanged_pages = 0
 
     def _read_cards() -> list[dict[str, Any]]:
         return (
@@ -899,6 +946,14 @@ def _scrape_jobstreet(
 
         _report_progress(progress_cb, f"p.{page_num} · {len(records)} found")
 
+        page_added = records[before_js:]
+        if (not full_history) and known_state and _page_all_known_unchanged(page_added, known_state):
+            unchanged_pages += 1
+            if unchanged_pages >= 2:
+                break
+        else:
+            unchanged_pages = 0
+
         if len(records) == before_js and page_num > 1:
             stagnant_pages += 1
             if stagnant_pages >= 2:
@@ -947,18 +1002,21 @@ def _scrape_glints(
     *,
     progress_cb: Callable[[str], None] | None = None,
     stop_event: Any = None,
+    known_state: dict[str, tuple[str, str]] | None = None,
+    full_history: bool = False,
 ) -> tuple[list[SyncedApplication], str]:
-    """Sync Glints /id/user/applications across ALL pagination pages."""
+    """Sync Glints /id/user/applications (incremental early-stop in quick mode)."""
     _report_progress(progress_cb, "Opening Glints Applications...")
     url = "https://glints.com/id/user/applications?status=All&sortBy=Most+Recent"
     page.goto(url, wait_until="domcontentloaded", timeout=25000)
-    page.wait_for_timeout(3200)
+    _wait_for_ready(page, 'a[href*="/user/applications/"]', timeout_ms=3200, settle_ms=350)
     if "/login" in (page.url or "").lower():
         return [], "glints: belum login di browser, dilewati"
 
     records: list[SyncedApplication] = []
     seen_ids: set[str] = set()
     stagnant_pages = 0
+    unchanged_pages = 0
 
     def _read_glints() -> list[dict[str, Any]]:
         return (
@@ -1023,6 +1081,14 @@ def _scrape_glints(
 
         _report_progress(progress_cb, f"p.{page_num} · {len(records)} found")
 
+        page_added = records[before_gl:]
+        if (not full_history) and known_state and _page_all_known_unchanged(page_added, known_state):
+            unchanged_pages += 1
+            if unchanged_pages >= 2:
+                break
+        else:
+            unchanged_pages = 0
+
         if len(records) == before_gl and page_num > 1:
             stagnant_pages += 1
             if stagnant_pages >= 2:
@@ -1075,12 +1141,14 @@ def _scrape_dealls(
     *,
     progress_cb: Callable[[str], None] | None = None,
     stop_event: Any = None,
+    known_state: dict[str, tuple[str, str]] | None = None,
+    full_history: bool = False,
 ) -> tuple[list[SyncedApplication], str]:
     """Sync ALL Dealls /loker/applied cards (full scroll + Load More / pagination)."""
     _report_progress(progress_cb, "Opening Dealls Applied Jobs...")
     base = "https://dealls.com/loker/applied"
     page.goto(base, wait_until="domcontentloaded", timeout=25000)
-    page.wait_for_timeout(3200)
+    _wait_for_ready(page, 'a[href*="/loker/"], main', timeout_ms=2600, settle_ms=300)
     cur = (page.url or "").lower()
     if any(m in cur for m in ("/sign-in", "/login")):
         return [], "dealls: belum login di browser, dilewati"
@@ -1197,12 +1265,14 @@ def _scrape_kalibrr(
     *,
     progress_cb: Callable[[str], None] | None = None,
     stop_event: Any = None,
+    known_state: dict[str, tuple[str, str]] | None = None,
+    full_history: bool = False,
 ) -> tuple[list[SyncedApplication], str]:
     """Sync ALL Kalibrr /candidate/applications (ACTIVE and INACTIVE tabs with full scroll/pagination)."""
     _report_progress(progress_cb, "Opening Kalibrr Applications...")
     base = "https://jobseeker.kalibrr.com/candidate/applications"
     page.goto(base, wait_until="domcontentloaded", timeout=25000)
-    page.wait_for_timeout(3200)
+    _wait_for_ready(page, "button:has-text('MESSAGE'), main", timeout_ms=3200, settle_ms=350)
     cur = (page.url or "").lower()
     if any(m in cur for m in ("/login", "/sign_in")):
         return [], "kalibrr: belum login di browser, dilewati"
@@ -1310,12 +1380,14 @@ def _scrape_indeed(
     *,
     progress_cb: Callable[[str], None] | None = None,
     stop_event: Any = None,
+    known_state: dict[str, tuple[str, str]] | None = None,
+    full_history: bool = False,
 ) -> tuple[list[SyncedApplication], str]:
     """Sync ALL Indeed myjobs.indeed.com/applied cards (full scroll + Show More / Next pagination)."""
     _report_progress(progress_cb, "Opening Indeed Applied Jobs...")
     base = "https://myjobs.indeed.com/applied"
     page.goto(base, wait_until="domcontentloaded", timeout=25000)
-    page.wait_for_timeout(3200)
+    _wait_for_ready(page, 'a[href*="viewjob"], main', timeout_ms=2800, settle_ms=350)
     cur = (page.url or "").lower()
     if any(m in cur for m in ("secure.indeed.com/auth", "/account/login")):
         return [], "indeed: belum login di browser, dilewati"
@@ -1453,12 +1525,20 @@ def scrape_portal_applications(
     *,
     progress_cb: Callable[[str], None] | None = None,
     stop_event: Any = None,
+    known_state: dict[str, tuple[str, str]] | None = None,
+    full_history: bool = False,
 ) -> tuple[list[SyncedApplication], str]:
     """Visit a portal's real 'My Applications' page using its verified extractor."""
     fn = _PORTAL_SCRAPERS.get(platform.lower())
     if not fn:
         return [], f"{platform}: sync belum didukung"
-    return fn(page, progress_cb=progress_cb, stop_event=stop_event)
+    return fn(
+        page,
+        progress_cb=progress_cb,
+        stop_event=stop_event,
+        known_state=known_state,
+        full_history=full_history,
+    )
 
 
 def scrape_gmail_hr_updates(
@@ -1467,19 +1547,22 @@ def scrape_gmail_hr_updates(
     *,
     progress_cb: Callable[[str], None] | None = None,
     stop_event: Any = None,
+    quick_mode: bool = False,
 ) -> tuple[list[SyncedApplication], str]:
     """Scan authenticated Gmail across multiple pages for real HR replies & portal viewed/interview/rejection emails."""
     if not active_jobs:
         return [], "gmail: belum ada lamaran aktif untuk dicocokkan"
 
     _report_progress(progress_cb, "Opening Gmail HR search...")
+    window_days = "30d" if quick_mode else "120d"
+    max_gmail_pages = 2 if quick_mode else 5
     search_url = (
         "https://mail.google.com/mail/u/0/#search/"
         "-from:jobalerts-noreply@linkedin.com+-subject:%22is+hiring+for%22+-subject:%22You+may+be+a+fit%22+"
         "(interview+OR+wawancara+OR+assessment+OR+psikotes+OR+%22technical+test%22+OR+%22offer+letter%22+"
         "OR+%22job+offer%22+OR+%22not+selected%22+OR+%22unlikely+to+progress%22+OR+unfortunately+"
         "OR+%22telah+melihat+lamaranmu%22+OR+%22application+was+viewed%22+OR+%22resume+was+downloaded%22+"
-        "OR+undangan)+newer_than:120d"
+        f"OR+undangan)+newer_than:{window_days}"
     )
     page.goto(search_url, wait_until="domcontentloaded", timeout=25000)
     try:
@@ -1513,7 +1596,7 @@ def scrape_gmail_hr_updates(
 
     all_rows: list[dict[str, str]] = []
     seen_row_keys: set[str] = set()
-    for p_idx in range(5):
+    for p_idx in range(max_gmail_pages):
         if _is_stopped(stop_event):
             break
         rows = _read_gmail_rows()
@@ -1533,7 +1616,7 @@ def scrape_gmail_hr_updates(
         _report_progress(progress_cb, f"p.{p_idx + 1} · {len(all_rows)} emails")
         if added_here == 0 and p_idx > 0:
             break
-        if p_idx + 1 < 5:
+        if p_idx + 1 < max_gmail_pages:
             clicked = _click_first_clickable(
                 page,
                 (

@@ -61,7 +61,7 @@ from .sync_status import (
     scrape_linkedin_inbox,
     scrape_portal_applications,
 )
-from .tracker import VALID_STATUSES, JobTracker
+from .tracker import VALID_STATUSES, JobTracker, role_company_fingerprint
 from .updater import check_for_update, install_update
 
 UI_HTML_PATH = BUNDLE_DIR / "jobauto" / "studio_ui.html"
@@ -1109,6 +1109,7 @@ class StudioState:
         include_gmail: bool = True,
         include_linkedin_inbox: bool = True,
         import_missing: bool = True,
+        full_history: bool = False,
         headed: bool | None = None,
         stop_headless_after: bool = False,
     ) -> tuple[bool, str]:
@@ -1192,7 +1193,20 @@ class StudioState:
                         self.sync_progress["message"] = f"Connected ({vis_txt}) — scanning {total_steps} source(s)..."
 
                 cfg = load_config(self.config_path) if self.config_path.is_file() else None
+                sync_t0 = time.monotonic()
                 tracker = self.tracker()
+                known_by_plat: dict[str, dict[str, tuple[str, str]]] = {}
+                if not full_history:
+                    for kj in tracker.list_jobs(limit=5000):
+                        if kj.status not in ("applied", "interview", "offer", "rejected", "archived"):
+                            continue
+                        pmap = known_by_plat.setdefault(kj.platform.lower(), {})
+                        val = (kj.status, (kj.portal_stage or "").strip().lower())
+                        if kj.external_id:
+                            pmap[kj.external_id] = val
+                        kfp = role_company_fingerprint(kj.title, kj.company)
+                        if kfp:
+                            pmap[kfp] = val
                 all_records: list[Any] = []
                 rec_lock = threading.Lock()
                 done_steps = {"n": 0}
@@ -1216,6 +1230,8 @@ class StudioState:
                                             plat, state="running", detail=d, message=f"{plat}: {d}"
                                         ),
                                         stop_event=self.stop_event,
+                                        known_state=known_by_plat.get(plat),
+                                        full_history=full_history,
                                     )
                                     with rec_lock:
                                         all_records.extend(recs)
@@ -1247,7 +1263,7 @@ class StudioState:
                         _update_sync_target(plat, done_n=dn)
 
                 if clean_portals:
-                    max_w = min(3, len(clean_portals))
+                    max_w = min(4, len(clean_portals))
                     with ThreadPoolExecutor(max_workers=max_w) as pool:
                         futs = [pool.submit(_sync_one_portal, pl) for pl in clean_portals]
                         for fut in as_completed(futs):
@@ -1259,12 +1275,19 @@ class StudioState:
                         self.sync_progress["message"] = f"Saving {len(all_records)} portal records..."
                 summary = tracker.apply_portal_sync(all_records, import_missing=import_missing)
 
-                if include_gmail and not self.stop_event.is_set():
+                # Stage 2: Run Gmail HR Inbox & LinkedIn HR Inbox IN PARALLEL for maximum speed!
+                active_jobs_s2 = [
+                    j for j in tracker.list_jobs(limit=5000) if j.status in ("applied", "interview", "shortlisted")
+                ]
+                inbox_res: dict[str, Any] = {"g_recs": [], "li_reachouts": None, "li_updates": []}
+                use_quick_gmail = bool((not full_history) and bool(known_by_plat))
+
+                def _run_gmail_sync() -> None:
+                    if self.stop_event.is_set():
+                        _update_sync_target("gmail", state="skipped", detail="Stopped")
+                        return
                     _update_sync_target("gmail", state="running", detail="Scanning Gmail...", message="Scanning Gmail HR Inbox...")
                     try:
-                        active_jobs = [
-                            j for j in tracker.list_jobs(limit=5000) if j.status in ("applied", "interview", "shortlisted")
-                        ]
                         g_recs: list[Any] = []
                         with sync_playwright() as p:
                             with open_context(p, headless=False, slow_mo=0, cdp_url=active_cdp) as (ctx, is_cdp):
@@ -1274,11 +1297,12 @@ class StudioState:
                                 try:
                                     g_recs, g_note = scrape_gmail_hr_updates(
                                         page,
-                                        active_jobs,
+                                        active_jobs_s2,
                                         progress_cb=lambda d: _update_sync_target(
                                             "gmail", state="running", detail=d, message=f"Gmail: {d}"
                                         ),
                                         stop_event=self.stop_event,
+                                        quick_mode=use_quick_gmail,
                                     )
                                     self.log("info", f"Sync {g_note}")
                                     is_skip_g = "belum login" in g_note.lower()
@@ -1295,11 +1319,7 @@ class StudioState:
                                                 page.close(run_before_unload=False)
                                         except Exception:
                                             pass
-                        if g_recs:
-                            g_sum = tracker.apply_portal_sync(g_recs, import_missing=False)
-                            summary["checked"] = int(summary["checked"]) + int(g_sum["checked"])
-                            summary["updated"] = int(summary["updated"]) + int(g_sum["updated"])
-                            summary["promoted"] = [*summary["promoted"], *g_sum["promoted"]]
+                        inbox_res["g_recs"] = g_recs
                     except Exception as exc:
                         err_g = str(exc).splitlines()[0]
                         self.log("warn", f"Sync gmail dilewati: {err_g}")
@@ -1311,17 +1331,15 @@ class StudioState:
                         with self.lock:
                             self.progress = {"done": dn, "total": total_steps}
                         _update_sync_target("gmail", done_n=dn)
-                elif include_gmail:
-                    _update_sync_target("gmail", state="skipped", detail="Stopped")
 
-                if include_linkedin_inbox and not self.stop_event.is_set():
+                def _run_li_inbox_sync() -> None:
+                    if self.stop_event.is_set():
+                        _update_sync_target("linkedin-inbox", state="skipped", detail="Stopped")
+                        return
                     _update_sync_target(
                         "linkedin-inbox", state="running", detail="Scanning LinkedIn Inbox...", message="Scanning LinkedIn HR Inbox..."
                     )
                     try:
-                        active_jobs = [
-                            j for j in tracker.list_jobs(limit=5000) if j.status in ("applied", "interview", "shortlisted")
-                        ]
                         li_reachouts: list[dict[str, Any]] = []
                         li_updates: list[Any] = []
                         with sync_playwright() as p:
@@ -1332,7 +1350,7 @@ class StudioState:
                                 try:
                                     li_reachouts, li_updates, li_note = scrape_linkedin_inbox(
                                         page,
-                                        active_jobs,
+                                        active_jobs_s2,
                                         progress_cb=lambda d: _update_sync_target(
                                             "linkedin-inbox", state="running", detail=d, message=f"LinkedIn Inbox: {d}"
                                         ),
@@ -1353,13 +1371,8 @@ class StudioState:
                                                 page.close(run_before_unload=False)
                                         except Exception:
                                             pass
-                        self.save_reachouts(li_reachouts)
-                        summary["reachouts"] = len(li_reachouts)
-                        if li_updates:
-                            li_sum = tracker.apply_portal_sync(li_updates, import_missing=False)
-                            summary["checked"] = int(summary["checked"]) + int(li_sum["checked"])
-                            summary["updated"] = int(summary["updated"]) + int(li_sum["updated"])
-                            summary["promoted"] = [*summary["promoted"], *li_sum["promoted"]]
+                        inbox_res["li_reachouts"] = li_reachouts
+                        inbox_res["li_updates"] = li_updates
                     except Exception as exc:
                         err_li = str(exc).splitlines()[0]
                         self.log("warn", f"Sync linkedin-inbox dilewati: {err_li}")
@@ -1371,8 +1384,35 @@ class StudioState:
                         with self.lock:
                             self.progress = {"done": dn, "total": total_steps}
                         _update_sync_target("linkedin-inbox", done_n=dn)
-                elif include_linkedin_inbox:
-                    _update_sync_target("linkedin-inbox", state="skipped", detail="Stopped")
+
+                s2_tasks = []
+                if include_gmail:
+                    s2_tasks.append(_run_gmail_sync)
+                if include_linkedin_inbox:
+                    s2_tasks.append(_run_li_inbox_sync)
+                if s2_tasks:
+                    with ThreadPoolExecutor(max_workers=len(s2_tasks)) as pool2:
+                        futs2 = [pool2.submit(fn) for fn in s2_tasks]
+                        for fut2 in as_completed(futs2):
+                            fut2.result()
+
+                if inbox_res["g_recs"]:
+                    g_sum = tracker.apply_portal_sync(inbox_res["g_recs"], import_missing=False)
+                    summary["checked"] = int(summary["checked"]) + int(g_sum["checked"])
+                    summary["updated"] = int(summary["updated"]) + int(g_sum["updated"])
+                    summary["promoted"] = [*summary["promoted"], *g_sum["promoted"]]
+                if inbox_res["li_reachouts"] is not None:
+                    self.save_reachouts(inbox_res["li_reachouts"])
+                    summary["reachouts"] = len(inbox_res["li_reachouts"])
+                if inbox_res["li_updates"]:
+                    li_sum = tracker.apply_portal_sync(inbox_res["li_updates"], import_missing=False)
+                    summary["checked"] = int(summary["checked"]) + int(li_sum["checked"])
+                    summary["updated"] = int(summary["updated"]) + int(li_sum["updated"])
+                    summary["promoted"] = [*summary["promoted"], *li_sum["promoted"]]
+
+                elapsed_s = round(time.monotonic() - sync_t0, 1)
+                summary["elapsed_sec"] = elapsed_s
+                summary["mode"] = "full" if full_history else "quick"
 
                 summary["synced_at"] = datetime.datetime.now().strftime("%H:%M:%S")
                 with self.lock:
@@ -1438,7 +1478,8 @@ class StudioState:
 
                 self.log(
                     "ok",
-                    f"Sync selesai: {summary['checked']} dicek, {summary['updated']} diperbarui, {summary['imported']} lamaran baru di-import.",
+                    f"Sync selesai dalam {elapsed_s}s ({'Full' if full_history else 'Quick'}): "
+                    f"{summary['checked']} dicek, {summary['updated']} diperbarui, {summary['imported']} lamaran baru di-import.",
                 )
                 self.trigger_cloud_auto_sync_if_enabled()
             except Exception as exc:
@@ -2432,12 +2473,14 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                 include_gmail = bool(body.get("include_gmail", True))
                 include_linkedin_inbox = bool(body.get("include_linkedin_inbox", True))
                 import_missing = bool(body.get("import_missing", True))
+                full_history = bool(body.get("full_history", False))
                 headed = body.get("headed") if "headed" in body else None
                 ok, msg = state.start_sync_status(
                     portals,
                     include_gmail=include_gmail,
                     include_linkedin_inbox=include_linkedin_inbox,
                     import_missing=import_missing,
+                    full_history=full_history,
                     headed=headed,
                 )
                 self._send_json({"ok": ok, "message": msg}, HTTPStatus.OK if ok else HTTPStatus.CONFLICT)

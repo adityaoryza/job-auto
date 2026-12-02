@@ -790,6 +790,27 @@ class TestTrackerAndStudioApi(unittest.TestCase):
         self.assertIn("250", note)
         self.assertTrue(any("Applied p.25" in ev for ev in progress_events))
 
+        # Verify Incremental Quick Sync stops early after 2 consecutive unchanged pages (20 instead of 250!)
+        all_known = {str(10000 + i): ("applied", "applied") for i in range(250)}
+        fake_quick = _FakeLinkedInPage(total_pages=25, per_page=10)
+        recs_quick, note_quick = _scrape_linkedin(fake_quick, known_state=all_known, full_history=False)
+        self.assertEqual(len(recs_quick), 20)
+        self.assertIn("quick", note_quick)
+
+        # Verify Canary Accuracy: if page 2 has even 1 unseen/changed job, Quick Sync does NOT stop early on page 2!
+        known_missing_p2 = dict(all_known)
+        known_missing_p2.pop("10015")  # 6th job on page 2 is new/changed!
+        fake_canary = _FakeLinkedInPage(total_pages=25, per_page=10)
+        recs_canary, _ = _scrape_linkedin(fake_canary, known_state=known_missing_p2, full_history=False)
+        self.assertEqual(len(recs_canary), 40)  # p1 (unchanged=1) -> p2 (changed -> reset=0) -> p3 (1) -> p4 (2 -> stop!)
+        self.assertTrue(any(r.external_id == "10015" for r in recs_canary))
+
+        # Verify full_history=True still scans ALL 25 pages (250 jobs) even when all_known is populated
+        fake_full = _FakeLinkedInPage(total_pages=25, per_page=10)
+        recs_full, note_full = _scrape_linkedin(fake_full, known_state=all_known, full_history=True)
+        self.assertEqual(len(recs_full), 250)
+        self.assertNotIn("quick", note_full)
+
         # Verify stop_event halts pagination early
         stop_ev = threading.Event()
         stop_ev.set()
@@ -1803,6 +1824,46 @@ class TestTrackerAndStudioApi(unittest.TestCase):
             # Reload fresh StudioState -> auto_sync_minutes must persist from profile.json!
             state2 = StudioState(cfg_p, db_p, None)
             self.assertEqual(state2.auto_sync_minutes, 120)
+
+    def test_v281_incremental_quick_sync_early_stop_and_accuracy(self) -> None:
+        from jobauto.sync_status import SyncedApplication, _page_all_known_unchanged
+
+        known = {
+            "li-1": ("applied", "applied"),
+            "li-2": ("applied", "applied"),
+            "li-3": ("rejected", "not selected"),
+            "li-4": ("archived", "applied"),
+        }
+
+        # 1) Page where all items are already known with identical status/stage -> True (can early-stop!)
+        rec_same = [
+            SyncedApplication(platform="linkedin", title="Role 1", company="Co A", url="https://linkedin.com/jobs/view/1", raw_status="Applied", mapped_status="applied", stage_label="Applied", external_id="li-1"),
+            SyncedApplication(platform="linkedin", title="Role 4", company="Co D", url="https://linkedin.com/jobs/view/4", raw_status="Applied", mapped_status="applied", stage_label="Applied", external_id="li-4"),
+        ]
+        self.assertTrue(_page_all_known_unchanged(rec_same, known))
+
+        # 2) Any brand-new job on the page -> MUST return False (never early-stop!)
+        rec_new = [
+            *rec_same,
+            SyncedApplication(platform="linkedin", title="Brand New", company="Co New", url="https://linkedin.com/jobs/view/99", raw_status="Applied", mapped_status="applied", stage_label="Applied", external_id="li-99"),
+        ]
+        self.assertFalse(_page_all_known_unchanged(rec_new, known))
+
+        # 3) Any status transition (applied -> rejected) -> MUST return False!
+        rec_rej = [
+            SyncedApplication(platform="linkedin", title="Role 1", company="Co A", url="https://linkedin.com/jobs/view/1", raw_status="No longer considering", mapped_status="rejected", stage_label="Not selected", external_id="li-1"),
+        ]
+        self.assertFalse(_page_all_known_unchanged(rec_rej, known))
+
+        # 4) Any HR stage progress (Applied -> HR Chat Started) -> MUST return False!
+        rec_hr = [
+            SyncedApplication(platform="linkedin", title="Role 2", company="Co B", url="https://linkedin.com/jobs/view/2", raw_status="Chat Dimulai", mapped_status="applied", stage_label="HR Chat Started", external_id="li-2"),
+        ]
+        self.assertFalse(_page_all_known_unchanged(rec_hr, known))
+
+        # 5) Empty known_state (first-time sync) -> MUST return False!
+        self.assertFalse(_page_all_known_unchanged(rec_same, {}))
+        self.assertFalse(_page_all_known_unchanged(rec_same, None))
 
 
 if __name__ == "__main__":

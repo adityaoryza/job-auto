@@ -4,6 +4,16 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.8.1] - 2026-12-02
+
+### Changed & Optimized
+- **6x–8x Faster Incremental Quick Sync (Default + Background Auto-Sync Cron)**:
+  - Paginated portals (LinkedIn, JobStreet, Glints) now stop early once 2 consecutive pages consist solely of unchanged, already-synced history — cutting LinkedIn from ~29 pages (~3m25s) down to ~2–3 pages (~15–20s) without missing any new application, rejection, interview, or HR stage change.
+  - Added an optional **`Full History` / `Riwayat Penuh`** checkbox inside Sync Sources whenever you want a deep full-archive sweep (first-time sync automatically runs full history).
+  - Parallelized **Gmail HR Inbox** and **LinkedIn HR Inbox** in Stage 2 (plus 4 parallel portal workers in Stage 1), replaced fixed 3.2s sleeps with dynamic selector waits (`_wait_for_ready`), and persisted checked Sync Sources in `localStorage`.
+- **Filter-Aware `Enrich Top 10`**: Clicking `Enrich Top 10` now strictly enriches up to 10 un-enriched jobs from your **currently active Queue filter & sort** (e.g. `Odoo Developer`) instead of scanning global top-10 jobs outside the filter.
+- **Cleaner User-Facing Cloud Sync Copy**: Replaced developer jargon (`100% Free · No Server` / `appDataFolder`) with clear user-friendly wording (`Private & Free` / `Privat & Gratis`).
+
 ## [2.8.0] - 2026-12-02
 
 ### Added

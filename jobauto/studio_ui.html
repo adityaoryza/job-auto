@@ -770,9 +770,9 @@
                 <div class="flex flex-wrap items-center gap-2">
                   <h3 class="text-sm font-semibold tracking-tight" data-i18n="cloud_title">Google Drive Cloud Sync</h3>
                   <span id="cloudSyncBadge" class="rounded-full border border-zinc-200 bg-zinc-100 px-2 py-0.5 text-[10.5px] font-medium text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300" data-i18n="cloud_st_not_connected">Not connected</span>
-                  <span class="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-mono text-[10px] font-medium text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300" data-i18n="cloud_free_badge">100% Free · No Server</span>
+                  <span class="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-mono text-[10px] font-medium text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300" data-i18n="cloud_free_badge">Private &amp; Free</span>
                 </div>
-                <p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400" data-i18n="cloud_desc">Sync your profiles, CVs, and application history to your own private Google Drive appDataFolder (smart merge across devices).</p>
+                <p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400" data-i18n="cloud_desc">Sync your profiles, CVs, and application history privately to your own Google Drive (auto-merges across devices).</p>
               </div>
               <div class="flex flex-wrap items-center gap-2">
                 <button id="btnCloudSignIn" onclick="startGoogleCloudAuth(this)"
@@ -1154,12 +1154,12 @@
               <div id="syncOptionsBar" class="mt-2.5 flex flex-wrap items-center gap-1.5">
                 <div id="syncPortalChecks" class="flex flex-wrap items-center gap-1.5"></div>
                 <label class="sync-opt-pill inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-zinc-200 bg-zinc-50/70 px-2.5 py-1 text-xs font-medium text-zinc-600 hover:border-zinc-300 has-[:checked]:border-zinc-400 has-[:checked]:bg-white has-[:checked]:text-zinc-900 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-400 dark:hover:border-zinc-700 dark:has-[:checked]:border-zinc-600 dark:has-[:checked]:bg-zinc-800/80 dark:has-[:checked]:text-zinc-100">
-                  <input type="checkbox" id="syncIncludeGmail" class="sync-opt-chk" checked />
+                  <input type="checkbox" id="syncIncludeGmail" class="sync-opt-chk" onchange="saveSyncSourcesPref()" checked />
                   <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="4" fill="#EA4335"/><path fill="#fff" d="M4.5 7.5 12 13l7.5-5.5v9.5a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1v-9.5Zm15-1.5-7.5 5.4L4.5 6h15Z"/></svg>
                   <span data-i18n="lbl_gmail_inbox">Gmail HR Inbox</span>
                 </label>
                 <label class="sync-opt-pill inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-zinc-200 bg-zinc-50/70 px-2.5 py-1 text-xs font-medium text-zinc-600 hover:border-zinc-300 has-[:checked]:border-zinc-400 has-[:checked]:bg-white has-[:checked]:text-zinc-900 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-400 dark:hover:border-zinc-700 dark:has-[:checked]:border-zinc-600 dark:has-[:checked]:bg-zinc-800/80 dark:has-[:checked]:text-zinc-100">
-                  <input type="checkbox" id="syncIncludeLinkedinInbox" class="sync-opt-chk" checked />
+                  <input type="checkbox" id="syncIncludeLinkedinInbox" class="sync-opt-chk" onchange="saveSyncSourcesPref()" checked />
                   <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="4" fill="#0A66C2"/><path fill="#fff" d="M5 7.5A1.5 1.5 0 0 1 6.5 6h11A1.5 1.5 0 0 1 19 7.5v7A1.5 1.5 0 0 1 17.5 16H11l-4 3v-3h-.5A1.5 1.5 0 0 1 5 14.5v-7Z"/></svg>
                   <span data-i18n="lbl_li_inbox">LinkedIn HR Inbox</span>
                 </label>
@@ -1168,8 +1168,12 @@
                     <input type="checkbox" class="headed-mode-chk" onchange="toggleHeadedMode(this.checked)" />
                     <span data-i18n="lbl_show_browser">Show Browser</span>
                   </label>
+                  <label class="sync-opt-pill inline-flex cursor-pointer items-center gap-1.5 text-xs text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200" title="Default OFF = Fast incremental sync (stops once old unchanged history is reached)" data-i18n-title="full_history_tip">
+                    <input type="checkbox" id="syncFullHistory" class="sync-opt-chk" />
+                    <span data-i18n="lbl_full_history">Full History</span>
+                  </label>
                   <label class="sync-opt-pill inline-flex cursor-pointer items-center gap-1.5 text-xs text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200">
-                    <input type="checkbox" id="syncImportMissing" class="sync-opt-chk" checked />
+                    <input type="checkbox" id="syncImportMissing" class="sync-opt-chk" onchange="saveSyncSourcesPref()" checked />
                     <span data-i18n="lbl_import_missing">Auto-import external applications</span>
                   </label>
                 </div>
@@ -2016,8 +2020,8 @@
         pager_prev: 'Prev',
         pager_next: 'Next',
         cloud_title: 'Google Drive Cloud Sync',
-        cloud_free_badge: '100% Free · No Server',
-        cloud_desc: 'Sync your profiles, CVs, and application history to your own private Google Drive appDataFolder (smart merge across devices).',
+        cloud_free_badge: 'Private & Free',
+        cloud_desc: 'Sync your profiles, CVs, and application history privately to your own Google Drive (auto-merges across devices).',
         cloud_signin: 'Sign in with Google',
         cloud_sync_now: 'Sync Now',
         cloud_disconnect: 'Disconnect',
@@ -2064,6 +2068,8 @@
         btn_confirm_archive: 'Confirm Archive {n}?',
         kpi_active_30d: '30d active',
         badge_updated: 'Updated',
+        lbl_full_history: 'Full History',
+        full_history_tip: 'Default OFF = Fast incremental sync (stops early once old unchanged history is reached)',
         pager_per_page: '/ page',
         sync_started: 'Syncing portals, Gmail & LinkedIn Inbox...',
       },
@@ -2329,8 +2335,8 @@
         pager_prev: 'Sebelumnya',
         pager_next: 'Berikutnya',
         cloud_title: 'Sinkronisasi Cloud Google Drive',
-        cloud_free_badge: '100% Gratis · Tanpa Server',
-        cloud_desc: 'Sinkronkan profil, CV, dan riwayat lamaran ke folder privat appDataFolder di Google Drive Anda sendiri (smart merge antar perangkat).',
+        cloud_free_badge: 'Privat & Gratis',
+        cloud_desc: 'Sinkronkan profil, CV, dan riwayat lamaran secara privat ke Google Drive Anda sendiri (otomatis tergabung antar perangkat).',
         cloud_signin: 'Masuk dengan Google',
         cloud_sync_now: 'Sinkronkan Sekarang',
         cloud_disconnect: 'Putuskan',
@@ -2377,6 +2383,8 @@
         btn_confirm_archive: 'Yakin Arsip {n}?',
         kpi_active_30d: 'aktif 30h',
         badge_updated: 'Baru Update',
+        lbl_full_history: 'Riwayat Penuh',
+        full_history_tip: 'Default MATI = Sync cepat (berhenti otomatis saat masuk riwayat lama yang tidak berubah)',
         pager_per_page: '/ halaman',
         sync_started: 'Menyinkronkan portal, Gmail & Kotak Masuk LinkedIn...',
       },
@@ -3455,16 +3463,27 @@
       }
       if (!syncPortalsRendered && st.syncable_portals) {
         syncPortalsRendered = true;
+        const savedPref = loadSyncSourcesPref();
+        const savedPlats = savedPref && Array.isArray(savedPref.portals) ? new Set(savedPref.portals) : null;
         const wrap = document.getElementById('syncPortalChecks');
         if (wrap) {
           wrap.innerHTML = st.syncable_portals.map(pl => {
             const meta = PLATFORM_META[pl] || { label: pl };
+            const isChk = savedPlats ? savedPlats.has(pl) : true;
             return `<label class="sync-opt-pill inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-zinc-200 bg-zinc-50/70 px-2.5 py-1 text-xs font-medium text-zinc-600 hover:border-zinc-300 has-[:checked]:border-zinc-400 has-[:checked]:bg-white has-[:checked]:text-zinc-900 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-400 dark:hover:border-zinc-700 dark:has-[:checked]:border-zinc-600 dark:has-[:checked]:bg-zinc-800/80 dark:has-[:checked]:text-zinc-100">
-              <input type="checkbox" name="syncPlat" value="${pl}" checked />
+              <input type="checkbox" name="syncPlat" value="${pl}" onchange="saveSyncSourcesPref()" ${isChk ? 'checked' : ''} />
               ${platformIconHtml(pl)}
               <span>${esc(meta.label)}</span>
             </label>`;
           }).join('');
+        }
+        if (savedPref) {
+          const gEl = document.getElementById('syncIncludeGmail');
+          const liEl = document.getElementById('syncIncludeLinkedinInbox');
+          const impEl = document.getElementById('syncImportMissing');
+          if (gEl && typeof savedPref.include_gmail === 'boolean') gEl.checked = savedPref.include_gmail;
+          if (liEl && typeof savedPref.include_linkedin_inbox === 'boolean') liEl.checked = savedPref.include_linkedin_inbox;
+          if (impEl && typeof savedPref.import_missing === 'boolean') impEl.checked = savedPref.import_missing;
         }
       }
       const stopBtn = document.getElementById('btnStopSearch');
@@ -3774,7 +3793,30 @@
 
     async function runBatchIntel(jobIds = null, btnEl = null) {
       return withBtnLoading(btnEl || document.getElementById('btnBatchIntel'), async () => {
-        const payload = (Array.isArray(jobIds) && jobIds.length) ? { job_ids: jobIds } : { limit: 10 };
+        let payload;
+        if (Array.isArray(jobIds) && jobIds.length) {
+          payload = { job_ids: jobIds };
+        } else {
+          // Respect the currently active Queue filters & sorting (renderedJobs)!
+          const filteredUnenriched = (renderedJobs || [])
+            .filter(j => {
+              const hasIntel = j.intel && Object.keys(j.intel).length > 0;
+              const u = String(j.url || '');
+              return !hasIntel && u.startsWith('http') && !u.includes('/messaging/') && !u.includes('?jobauto_sync=');
+            })
+            .slice(0, 10)
+            .map(j => Number(j.id));
+          if (!filteredUnenriched.length) {
+            toast(
+              currentLang === 'id'
+                ? 'Semua lowongan di filter aktif sudah punya data Intel.'
+                : 'All jobs in the active filter already have Intel data.',
+              'info'
+            );
+            return false;
+          }
+          payload = { job_ids: filteredUnenriched };
+        }
         const res = await api('/api/jobs/intel-batch', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -5462,11 +5504,30 @@
       }
     }
 
+    function loadSyncSourcesPref() {
+      try {
+        const raw = localStorage.getItem('jobauto-sync-sources');
+        return raw ? JSON.parse(raw) : null;
+      } catch (_e) { return null; }
+    }
+
+    function saveSyncSourcesPref() {
+      try {
+        const portals = [...document.querySelectorAll('input[name="syncPlat"]:checked')].map(b => b.value);
+        const include_gmail = !!(document.getElementById('syncIncludeGmail') && document.getElementById('syncIncludeGmail').checked);
+        const include_linkedin_inbox = !!(document.getElementById('syncIncludeLinkedinInbox') && document.getElementById('syncIncludeLinkedinInbox').checked);
+        const import_missing = !!(document.getElementById('syncImportMissing') && document.getElementById('syncImportMissing').checked);
+        localStorage.setItem('jobauto-sync-sources', JSON.stringify({ portals, include_gmail, include_linkedin_inbox, import_missing }));
+      } catch (_e) {}
+    }
+
     async function runPortalSync() {
+      saveSyncSourcesPref();
       const portals = [...document.querySelectorAll('input[name="syncPlat"]:checked')].map(b => b.value);
       const includeGmail = !!(document.getElementById('syncIncludeGmail') && document.getElementById('syncIncludeGmail').checked);
       const includeLinkedinInbox = !!(document.getElementById('syncIncludeLinkedinInbox') && document.getElementById('syncIncludeLinkedinInbox').checked);
       const importMissing = !!(document.getElementById('syncImportMissing') && document.getElementById('syncImportMissing').checked);
+      const fullHistory = !!(document.getElementById('syncFullHistory') && document.getElementById('syncFullHistory').checked);
       if (!portals.length && !includeGmail && !includeLinkedinInbox) {
         toast('Pilih minimal 1 portal, Gmail, atau LinkedIn Inbox untuk disinkronkan.', 'error');
         return;
@@ -5495,7 +5556,13 @@
         const res = await api('/api/sync/status', {
           method: 'POST',
           headers: {'Content-Type':'application/json'},
-          body: JSON.stringify({ portals, include_gmail: includeGmail, include_linkedin_inbox: includeLinkedinInbox, import_missing: importMissing }),
+          body: JSON.stringify({
+            portals,
+            include_gmail: includeGmail,
+            include_linkedin_inbox: includeLinkedinInbox,
+            import_missing: importMissing,
+            full_history: fullHistory,
+          }),
         });
         if (res.ok) {
           toast(t('sync_started'));
