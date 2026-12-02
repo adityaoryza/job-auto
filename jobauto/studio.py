@@ -1956,7 +1956,8 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                                     if ln > 0:
                                         buf = ctypes.create_unicode_buffer(ln + 1)
                                         user32.GetWindowTextW(hwnd, buf, ln + 1)
-                                        if "chrome" in buf.value.lower() or "brave" in buf.value.lower():
+                                        t_low = buf.value.lower()
+                                        if ("google chrome" in t_low or "chrome" in t_low or "brave" in t_low) and "job-auto studio" not in t_low:
                                             found.append(int(hwnd))
                                 return True
 

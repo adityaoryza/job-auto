@@ -765,19 +765,19 @@
             <div class="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <div class="flex flex-wrap items-center gap-2">
-                  <h3 class="text-sm font-semibold tracking-tight">Google Drive Cloud Sync</h3>
-                  <span id="cloudSyncBadge" class="rounded-full border border-zinc-200 bg-zinc-100 px-2 py-0.5 text-[10.5px] font-medium text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">Not connected</span>
-                  <span class="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-mono text-[10px] font-medium text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">100% Free · No Server</span>
+                  <h3 class="text-sm font-semibold tracking-tight" data-i18n="cloud_title">Google Drive Cloud Sync</h3>
+                  <span id="cloudSyncBadge" class="rounded-full border border-zinc-200 bg-zinc-100 px-2 py-0.5 text-[10.5px] font-medium text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300" data-i18n="cloud_st_not_connected">Not connected</span>
+                  <span class="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-mono text-[10px] font-medium text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300" data-i18n="cloud_free_badge">100% Free · No Server</span>
                 </div>
-                <p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">Sync profil, CV, dan riwayat lamaran ke folder privat <code>appDataFolder</code> di Google Drive Anda sendiri (smart merge antar perangkat).</p>
+                <p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400" data-i18n="cloud_desc">Sync your profiles, CVs, and application history to your own private Google Drive appDataFolder (smart merge across devices).</p>
               </div>
               <div class="flex flex-wrap items-center gap-2">
                 <button id="btnCloudSignIn" onclick="startGoogleCloudAuth(this)"
-                  class="inline-flex h-8 items-center gap-1.5 rounded-md bg-zinc-900 px-3 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white">Sign in with Google</button>
+                  class="inline-flex h-8 items-center gap-1.5 rounded-md bg-zinc-900 px-3 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white" data-i18n="cloud_signin">Sign in with Google</button>
                 <button id="btnCloudSyncNow" onclick="runGoogleCloudSync(this)"
-                  class="hidden h-8 items-center gap-1.5 rounded-md bg-zinc-900 px-3 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white">Sync Now</button>
+                  class="hidden h-8 items-center gap-1.5 rounded-md bg-zinc-900 px-3 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white" data-i18n="cloud_sync_now">Sync Now</button>
                 <button id="btnCloudDisconnect" onclick="disconnectGoogleCloud(this)"
-                  class="hidden h-8 items-center rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-rose-700 hover:bg-rose-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-rose-300">Disconnect</button>
+                  class="hidden h-8 items-center rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-rose-700 hover:bg-rose-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-rose-300" data-i18n="cloud_disconnect">Disconnect</button>
               </div>
             </div>
 
@@ -789,25 +789,25 @@
               </div>
               <label class="inline-flex cursor-pointer items-center gap-1.5 text-[11.5px] font-medium text-emerald-800 dark:text-emerald-200">
                 <input type="checkbox" id="cloudAutoSyncChk" onchange="saveCloudAutoSync(this.checked)" checked />
-                <span>Auto-Sync after Portal Sync</span>
+                <span data-i18n="cloud_autosync">Auto-Sync after Portal Sync</span>
               </label>
             </div>
 
             <details id="cloudOAuthConfigDetails" class="mt-3">
               <summary class="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200">
-                <span>Advanced: Custom Google OAuth Client ID (optional)</span>
+                <span data-i18n="cloud_adv_oauth">Advanced: Custom Google OAuth Client ID (optional)</span>
                 <svg class="ico ico-sm acc-chev transition-transform" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
               </summary>
               <div class="mt-2.5 space-y-2.5 rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-xs dark:border-zinc-800 dark:bg-zinc-950/60">
-                <div class="text-[11.5px] leading-relaxed text-zinc-600 dark:text-zinc-400">
-                  1. Buka <strong>Google Cloud Console &rarr; APIs &amp; Services &rarr; Library</strong> &rarr; aktifkan <strong>Google Drive API</strong>.<br />
-                  2. Masuk ke <strong>Credentials &rarr; Create Credentials &rarr; OAuth client ID &rarr; Desktop app</strong>.<br />
-                  3. Tempel <strong>Client ID</strong> (dan Client Secret jika ada) di bawah lalu klik <strong>Sign in with Google</strong>.
+                <div class="space-y-0.5 text-[11.5px] leading-relaxed text-zinc-600 dark:text-zinc-400">
+                  <div data-i18n="cloud_step1">1. Open Google Cloud Console → APIs &amp; Services → Library → enable Google Drive API.</div>
+                  <div data-i18n="cloud_step2">2. Go to Credentials → Create Credentials → OAuth client ID → Desktop app.</div>
+                  <div data-i18n="cloud_step3">3. Paste the Client ID (and Client Secret if provided) below, then click Sign in with Google.</div>
                 </div>
                 <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   <input id="cloudClientIdInput" type="text" placeholder="xxx.apps.googleusercontent.com"
                     class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 font-mono text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900" />
-                  <input id="cloudClientSecretInput" type="password" placeholder="Client Secret (optional for PKCE / Desktop)"
+                  <input id="cloudClientSecretInput" type="password" placeholder="Client Secret (optional)"
                     class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 font-mono text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900" />
                 </div>
                 <div class="flex flex-wrap items-center justify-between gap-2">
@@ -815,10 +815,10 @@
                     <span>Callback:</span>
                     <code id="cloudRedirectUriCode" class="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10.5px] dark:bg-zinc-800">http://127.0.0.1:8765/api/auth/google/callback</code>
                     <button onclick="copySnippet('Callback URL', document.getElementById('cloudRedirectUriCode').textContent)"
-                      class="rounded border border-zinc-300 bg-white px-1.5 py-0.5 text-[10.5px] font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">Copy</button>
+                      class="rounded border border-zinc-300 bg-white px-1.5 py-0.5 text-[10.5px] font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200" data-i18n="btn_copy">Copy</button>
                   </div>
                   <button onclick="saveCloudConfig(this)"
-                    class="inline-flex h-7 items-center rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">Save OAuth ID</button>
+                    class="inline-flex h-7 items-center rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200" data-i18n="cloud_save_id">Save OAuth ID</button>
                 </div>
               </div>
             </details>
@@ -1913,6 +1913,24 @@
         pager_showing: 'Showing {start}–{end} of {total} jobs',
         pager_prev: 'Prev',
         pager_next: 'Next',
+        cloud_title: 'Google Drive Cloud Sync',
+        cloud_free_badge: '100% Free · No Server',
+        cloud_desc: 'Sync your profiles, CVs, and application history to your own private Google Drive appDataFolder (smart merge across devices).',
+        cloud_signin: 'Sign in with Google',
+        cloud_sync_now: 'Sync Now',
+        cloud_disconnect: 'Disconnect',
+        cloud_autosync: 'Auto-Sync after Portal Sync',
+        cloud_adv_oauth: 'Advanced: Custom Google OAuth Client ID (optional)',
+        cloud_step1: '1. Open Google Cloud Console → APIs & Services → Library → enable Google Drive API.',
+        cloud_step2: '2. Go to Credentials → Create Credentials → OAuth client ID → Desktop app.',
+        cloud_step3: '3. Paste the Client ID (and Client Secret if provided) below, then click Sign in with Google.',
+        cloud_save_id: 'Save OAuth ID',
+        cloud_st_connected: 'Connected',
+        cloud_st_ready: '1-Click Ready',
+        cloud_st_not_connected: 'Not connected',
+        cloud_ready_sync: 'Ready to sync',
+        cloud_last_sync: 'Last sync',
+        btn_copy: 'Copy',
         pager_per_page: '/ page',
         sync_started: 'Syncing portals, Gmail & LinkedIn Inbox...',
       },
@@ -2177,6 +2195,24 @@
         pager_showing: 'Menampilkan {start}–{end} dari {total} lowongan',
         pager_prev: 'Sebelumnya',
         pager_next: 'Berikutnya',
+        cloud_title: 'Sinkronisasi Cloud Google Drive',
+        cloud_free_badge: '100% Gratis · Tanpa Server',
+        cloud_desc: 'Sinkronkan profil, CV, dan riwayat lamaran ke folder privat appDataFolder di Google Drive Anda sendiri (smart merge antar perangkat).',
+        cloud_signin: 'Masuk dengan Google',
+        cloud_sync_now: 'Sinkronkan Sekarang',
+        cloud_disconnect: 'Putuskan',
+        cloud_autosync: 'Sinkron Otomatis setelah Sync Portal',
+        cloud_adv_oauth: 'Lanjutan: Custom Google OAuth Client ID (opsional)',
+        cloud_step1: '1. Buka Google Cloud Console → APIs & Services → Library → aktifkan Google Drive API.',
+        cloud_step2: '2. Masuk ke Credentials → Create Credentials → OAuth client ID → Desktop app.',
+        cloud_step3: '3. Tempel Client ID (dan Client Secret jika ada) di bawah lalu klik Masuk dengan Google.',
+        cloud_save_id: 'Simpan OAuth ID',
+        cloud_st_connected: 'Terhubung',
+        cloud_st_ready: 'Siap 1-Klik',
+        cloud_st_not_connected: 'Belum terhubung',
+        cloud_ready_sync: 'Siap disinkronkan',
+        cloud_last_sync: 'Sinkron terakhir',
+        btn_copy: 'Salin',
         pager_per_page: '/ halaman',
         sync_started: 'Menyinkronkan portal, Gmail & Kotak Masuk LinkedIn...',
       },
@@ -2215,6 +2251,7 @@
         renderOnboarding(lastStatusSnapshot);
         renderReachouts(lastStatusSnapshot.linkedin_reachouts || []);
       }
+      if (typeof loadCloudStatus === 'function') loadCloudStatus();
       if (currentView === 'tracker' && trackerJobsCache.length) {
         renderTrackerFromCache();
       }
@@ -5249,7 +5286,7 @@
 
         if (st.connected) {
           if (badge) {
-            badge.textContent = 'Connected';
+            badge.textContent = t('cloud_st_connected');
             badge.className = 'rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10.5px] font-medium text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300';
           }
           if (btnSign) btnSign.classList.add('hidden');
@@ -5260,14 +5297,14 @@
           if (lastLbl) {
             const s = st.last_sync_summary;
             lastLbl.textContent = st.last_sync_at
-              ? `· Last sync ${String(st.last_sync_at).replace('T', ' ').slice(0, 16)}${s ? ` (${s.total_jobs || 0} jobs · ${s.size_kb || 0} KB)` : ''}`
-              : '· Ready to sync';
+              ? `· ${t('cloud_last_sync')} ${String(st.last_sync_at).replace('T', ' ').slice(0, 16)}${s ? ` (${s.total_jobs || 0} jobs · ${s.size_kb || 0} KB)` : ''}`
+              : `· ${t('cloud_ready_sync')}`;
           }
           if (cfgDet) cfgDet.open = false;
           if (_cloudPollTimer) { clearInterval(_cloudPollTimer); _cloudPollTimer = null; }
         } else {
           if (badge) {
-            badge.textContent = st.has_client_id ? '1-Click Ready' : 'Not connected';
+            badge.textContent = st.has_client_id ? t('cloud_st_ready') : t('cloud_st_not_connected');
             badge.className = st.has_client_id
               ? 'rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10.5px] font-medium text-blue-700 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300'
               : 'rounded-full border border-zinc-200 bg-zinc-100 px-2 py-0.5 text-[10.5px] font-medium text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300';
@@ -5328,8 +5365,16 @@
           toast(res.error || 'Google OAuth Client ID required', 'error');
           return false;
         }
-        window.open(res.auth_url, '_blank');
-        toast(currentLang === 'id' ? 'Halaman login Google dibuka — selesaikan izin di browser.' : 'Google sign-in opened — approve access in your browser.', 'ok');
+        // Open Google OAuth inside the SAME Chrome Job-Auto profile (already logged into Gmail!)
+        const opened = await api('/api/browser/open-url', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url: res.auth_url }),
+        });
+        if (!opened || !opened.ok) {
+          window.open(res.auth_url, '_blank');
+        }
+        toast(currentLang === 'id' ? 'Halaman izin Google dibuka di Chrome Job-Auto — cukup klik Allow.' : 'Google consent opened in Job-Auto Chrome — just click Allow.', 'ok');
         if (_cloudPollTimer) clearInterval(_cloudPollTimer);
         let tries = 0;
         _cloudPollTimer = setInterval(async () => {

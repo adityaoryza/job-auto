@@ -4,6 +4,12 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.5.3] - 2026-12-02
+
+### Fixed
+- **Unified Chrome Job-Auto Profile for `Sign in with Google`**: `startGoogleCloudAuth()` now opens the Google OAuth consent screen directly inside the same **Chrome Job-Auto** browser profile (via `/api/browser/open-url`) where your Gmail & job portals are already logged in — eliminating the need to sign in to Google all over again in a separate browser profile.
+- **Full EN / ID Localization for Google Drive Cloud Sync Card**: Localized all Cloud Sync headings, descriptions, badges, buttons, and setup steps into both Pure English (`EN`) and Pure Bahasa Indonesia (`ID`) with 100% key parity.
+
 ## [2.5.2] - 2026-12-02
 
 ### Fixed
