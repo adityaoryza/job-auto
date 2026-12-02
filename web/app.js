@@ -298,6 +298,7 @@
 
   function saveLocalCache() {
     try {
+      localStorage.setItem("ja_web_profile_id", state.profileId || "default");
       localStorage.setItem(
         cacheKey(state.profileId),
         JSON.stringify({
@@ -807,7 +808,7 @@
     if ($("railQueueMeta")) $("railQueueMeta").textContent = `${queueCount} ready to apply`;
     if ($("railTrackerMeta")) $("railTrackerMeta").textContent = `${trackedCount} tracked jobs`;
     if ($("welcomeCard")) {
-      const showWelcome = state.jobs.length === 0 && !hasValidToken();
+      const showWelcome = state.jobs.length === 0 && !hasValidToken() && state.activeTab !== "setup";
       $("welcomeCard").classList.toggle("hidden", !showWelcome);
       $("welcomeCard").classList.toggle("flex", showWelcome);
     }
@@ -1592,6 +1593,7 @@
         : "mob-nav-btn flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-medium text-zinc-500 dark:text-zinc-400";
     });
     closeSidebar();
+    renderHeader();
   }
 
   function wireEvents() {
@@ -1759,6 +1761,13 @@
       await state.deferredInstallPrompt.userChoice;
       state.deferredInstallPrompt = null;
       $("installPwaBtn").classList.add("hidden");
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return;
+      if (!$("appModal").classList.contains("hidden")) closeModal();
+      else if (!$("detailSheet").classList.contains("hidden")) closeJobSheet();
+      else if (!$("sidebarBackdrop").classList.contains("hidden")) closeSidebar();
     });
 
     document.addEventListener("visibilitychange", () => {
