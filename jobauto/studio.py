@@ -27,12 +27,17 @@ from .ai_helper import analyze_skill_gap, generate_application_text
 from .backup import export_workspace_zip, import_workspace_zip
 from .cloud_sync import (
     build_google_auth_url,
+    cloud_snapshot_filename,
+    ensure_valid_access_token,
     exchange_code_for_tokens,
     fetch_google_userinfo,
+    find_cloud_snapshot,
     generate_pkce_pair,
     load_cloud_auth,
+    load_mobile_requests,
     resolve_oauth_credentials,
     save_cloud_auth,
+    save_mobile_requests,
     sync_with_google_drive,
 )
 from .browser import (
@@ -62,7 +67,7 @@ from .sync_status import (
     scrape_linkedin_inbox,
     scrape_portal_applications,
 )
-from .tracker import VALID_STATUSES, JobTracker, role_company_fingerprint
+from .tracker import VALID_STATUSES, JobTracker, normalize_url, role_company_fingerprint
 from .updater import check_for_update, install_update
 
 UI_HTML_PATH = BUNDLE_DIR / "jobauto" / "studio_ui.html"
@@ -143,6 +148,7 @@ def _run_initial_cloud_sync(state: "StudioState", profile_id: str | None = None)
             f"Google Drive Sync awal ({pid}) selesai: {res['total_jobs']} job · {res['size_kb']} KB "
             f"(+{res['pulled_new_jobs']} baru, {res['merged_jobs']} merge, +{res['restored_resumes']} CV).",
         )
+        state.process_mobile_remote_requests(pid)
     except Exception as exc:
         state.log("warn", f"Google Drive Sync awal gagal: {str(exc).splitlines()[0]}")
 
@@ -240,6 +246,8 @@ class StudioState:
                         f"Google Drive Auto-Sync{tag} [{cur_pid}] selesai: {res['total_jobs']} job · {res['size_kb']} KB "
                         f"(+{res['pulled_new_jobs']} baru, {res['merged_jobs']} merge).",
                     )
+                    if cur_pid == self.active_profile_id():
+                        self.process_mobile_remote_requests(cur_pid)
                 except Exception as exc:
                     self.log("warn", f"Google Drive Auto-Sync dilewati: {str(exc).splitlines()[0]}")
                 with self._cloud_sync_lock:
@@ -252,6 +260,76 @@ class StudioState:
                     break
 
         threading.Thread(target=_bg, daemon=True).start()
+
+    def process_mobile_remote_requests(self, profile_id: str | None = None) -> bool:
+        """Execute pending Mobile Companion remote commands (Sync / Search / Fetch Intel) when Desktop is idle."""
+        pid = (profile_id or self.active_profile_id() or "default").strip().lower()
+        req = load_mobile_requests(ROOT_DIR, pid)
+        if not req:
+            return False
+        want_sync = bool(req.get("request_sync"))
+        want_search = bool(req.get("request_search"))
+        intel_urls = [str(u).strip() for u in (req.get("intel_urls") or []) if str(u).strip()]
+        if not want_sync and not want_search and not intel_urls:
+            return False
+
+        with self.lock:
+            if self.busy:
+                return False
+
+        now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+        if want_sync:
+            req["request_sync"] = False
+            req["last_fulfilled_at"] = now_iso
+            req["last_fulfilled_summary"] = "Remote Portal & Gmail Sync dijalankan di Desktop"
+            save_mobile_requests(ROOT_DIR, pid, req)
+            self.log("info", "📱 Perintah Mobile Companion: menjalankan Sync Portal & Gmail...")
+            ok, msg = self.start_sync_status(
+                list(SYNCABLE_PORTALS),
+                include_gmail=True,
+                include_linkedin_inbox=True,
+                import_missing=True,
+                headed=False,
+            )
+            if not ok:
+                self.log("warn", f"Mobile remote sync ditunda: {msg}")
+            return ok
+
+        if want_search:
+            kw = str(req.get("search_query") or "").strip()
+            req["request_search"] = False
+            req["search_query"] = ""
+            req["last_fulfilled_at"] = now_iso
+            req["last_fulfilled_summary"] = f"Remote Search Jobs{f' ({kw})' if kw else ''} dijalankan di Desktop"
+            save_mobile_requests(ROOT_DIR, pid, req)
+            plats = list(self.auto_watch_platforms) or ["linkedin", "jobstreet", "glints"]
+            self.log("info", f"📱 Perintah Mobile Companion: menjalankan Search Jobs ({', '.join(plats)})...")
+            ok, msg = self.start_search(plats, then_sync=False, headed=False)
+            if not ok:
+                self.log("warn", f"Mobile remote search ditunda: {msg}")
+            return ok
+
+        if intel_urls:
+            tr = self.tracker()
+            norm_targets = {normalize_url(u) for u in intel_urls}
+            matched_ids = [
+                int(j.id)
+                for j in tr.list_jobs(limit=5000)
+                if normalize_url(j.url) in norm_targets
+            ]
+            req["intel_urls"] = []
+            req["last_fulfilled_at"] = now_iso
+            req["last_fulfilled_summary"] = f"Remote Fetch Intel ({len(matched_ids)} job) dijalankan di Desktop"
+            save_mobile_requests(ROOT_DIR, pid, req)
+            if matched_ids:
+                self.log("info", f"📱 Perintah Mobile Companion: Fetch Intel untuk {len(matched_ids)} lowongan...")
+                ok, msg, _ = self.start_batch_intel(job_ids=matched_ids)
+                if not ok:
+                    self.log("warn", f"Mobile remote Fetch Intel ditunda: {msg}")
+                return ok
+            self.schedule_cloud_auto_sync("mobile-intel-clear", delay_sec=2.0)
+            return True
+        return False
 
     def _load_autowatch_from_config(self) -> None:
         if not self.config_path.is_file():
@@ -420,6 +498,7 @@ class StudioState:
         self.schedule_cloud_auto_sync("startup", delay_sec=3.0)
 
         def _loop() -> None:
+            last_remote_poll_ts = 0.0
             while True:
                 time.sleep(5)
                 should_watch = False
@@ -432,12 +511,13 @@ class StudioState:
                 s_li = True
                 now_ts = time.time()
                 with self.lock:
-                    if self.auto_watch_minutes > 0 and not self.busy and now_ts >= self.next_watch_ts:
+                    is_busy = self.busy
+                    if self.auto_watch_minutes > 0 and not is_busy and now_ts >= self.next_watch_ts:
                         mins = self.auto_watch_minutes
                         plats = list(self.auto_watch_platforms) or ["linkedin"]
                         self.next_watch_ts = now_ts + mins * 60
                         should_watch = True
-                    elif self.auto_sync_minutes > 0 and not self.busy and now_ts >= self.next_sync_ts:
+                    elif self.auto_sync_minutes > 0 and not is_busy and now_ts >= self.next_sync_ts:
                         s_mins = self.auto_sync_minutes
                         s_plats = list(self.auto_sync_portals) or list(SYNCABLE_PORTALS)
                         s_gmail = self.auto_sync_gmail
@@ -461,6 +541,31 @@ class StudioState:
                         import_missing=True,
                         headed=False,
                     )
+                elif not is_busy and (now_ts - last_remote_poll_ts) >= 20.0:
+                    last_remote_poll_ts = now_ts
+                    try:
+                        pid = self.active_profile_id()
+                        auth_p = self.cloud_auth_path(pid)
+                        auth = load_cloud_auth(auth_p)
+                        if auth.get("auto_sync") and (auth.get("refresh_token") or auth.get("access_token")):
+                            tok, _ = ensure_valid_access_token(auth_p)
+                            meta = find_cloud_snapshot(tok, filename=cloud_snapshot_filename(pid))
+                            rem_mod = str((meta or {}).get("modifiedTime") or "").strip()
+                            last_loc = str(auth.get("last_sync_at") or "").strip()
+                            is_newer = False
+                            if rem_mod and not last_loc:
+                                is_newer = True
+                            elif rem_mod and last_loc:
+                                try:
+                                    dt_rem = datetime.datetime.fromisoformat(rem_mod.replace("Z", "+00:00"))
+                                    dt_loc = datetime.datetime.fromisoformat(last_loc.replace("Z", "+00:00"))
+                                    is_newer = dt_rem > dt_loc
+                                except Exception:
+                                    is_newer = rem_mod > last_loc
+                            if is_newer:
+                                self.trigger_cloud_auto_sync_if_enabled("mobile-remote", profile_id=pid)
+                    except Exception:
+                        pass
 
         threading.Thread(target=_loop, daemon=True).start()
 
@@ -1333,6 +1438,8 @@ class StudioState:
                 if not full_history:
                     for kj in tracker.list_jobs(limit=5000):
                         if kj.status not in ("applied", "interview", "offer", "rejected", "archived"):
+                            continue
+                        if "?jobauto_sync=" in (kj.url or ""):
                             continue
                         pmap = known_by_plat.setdefault(kj.platform.lower(), {})
                         val = (kj.status, (kj.portal_stage or "").strip().lower())
@@ -2266,6 +2373,7 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                         f"Google Drive Sync selesai: {res['total_jobs']} job · {res['size_kb']} KB "
                         f"(+{res['pulled_new_jobs']} baru, {res['merged_jobs']} merge, +{res['restored_resumes']} CV).",
                     )
+                    state.process_mobile_remote_requests(cur_pid)
                     self._send_json(res)
                 except Exception as exc:
                     state.log("warn", f"Google Drive Sync gagal: {exc}")

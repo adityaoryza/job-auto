@@ -1,0 +1,54 @@
+name: Deploy Web Companion (GitHub Pages)
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "web/**"
+      - ".github/workflows/deploy-web.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Inject Google OAuth Web Client ID (from GitHub Secrets)
+        env:
+          WEB_CLIENT_ID: ${{ secrets.JOBAUTO_GOOGLE_WEB_CLIENT_ID }}
+          FALLBACK_CLIENT_ID: ${{ secrets.JOBAUTO_GOOGLE_CLIENT_ID }}
+        run: |
+          CID="${WEB_CLIENT_ID:-$FALLBACK_CLIENT_ID}"
+          cat > web/config.js <<EOF
+          window.JOBAUTO_WEB_CONFIG = {
+            googleClientId: "${CID}",
+            appVersion: "1.0.0",
+          };
+          EOF
+          echo "Configured web/config.js (client_id present: $([ -n "$CID" ] && echo yes || echo no))"
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "web"
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

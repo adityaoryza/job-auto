@@ -4,6 +4,24 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.10.2] - 2026-12-02
+
+### Improved
+- **Web Companion Exact Desktop UI Parity**: Refactored `/web` to reuse Desktop `studio.css`, exact Quiet Neutral Graphite dark/light theme, exact `PLATFORM_META` SVG icons, 4-column Kanban Board / List toggle, and slide-over Detail Drawer (zero AI-slop styling).
+- **Faster & More Reliable Mobile → Desktop Remote Control (20s)**:
+  - Web Companion now persists OAuth session across reloads (`sessionStorage`), immediately uploads remote Sync/Search/Intel triggers to Google Drive, and prompts sign-in if the session expired.
+  - Desktop Remote Command Poller now checks every **20s** with timezone-aware ISO datetime comparison and also fulfills pending mobile commands on manual `Sync Now`.
+
+## [2.10.1] - 2026-12-02
+
+### Added
+- **Web / Mobile Companion PWA & Desktop Remote Control (`https://adityaoryza.github.io/job-auto/`)**:
+  - **Desktop Online Heartbeat (`desktop_heartbeat_at`)**: Cloud snapshots now include a live Desktop heartbeat so the Mobile/Web Companion app displays whether your Desktop is currently online/idle.
+  - **45-Second Lightweight Remote Command Poller (`data/mobile_requests.json`)**: When Desktop is running with Google Drive Auto-Sync enabled, it checks Drive snapshot `modifiedTime` every 45s (zero bandwidth when unchanged) and automatically executes remote commands sent from your phone — **Trigger Portal Sync**, **Trigger Search Jobs**, or **Queue Fetch Intel** — then pushes the fresh results right back to Google Drive.
+
+### Fixed
+- **Quick Sync Synthetic URL Guard**: Quick Sync's `known_by_plat` early-stop cache now skips jobs whose URL still contains `?jobauto_sync=`, ensuring older synced JobStreet entries always upgrade to real public `/id/job/{id}` URLs on the very first sync.
+
 ## [2.10.0] - 2026-12-02
 
 ### Added

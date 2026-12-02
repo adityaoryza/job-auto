@@ -715,6 +715,60 @@ def _referenced_resume_names(prof_obj: dict[str, Any]) -> set[str]:
     return {n for n in names if n}
 
 
+def mobile_requests_path(root_dir: Path, profile_id: str = "default") -> Path:
+    pid = (profile_id or "default").strip().lower() or "default"
+    if pid == "default":
+        return root_dir / "data" / "mobile_requests.json"
+    safe = "".join(ch if (ch.isalnum() or ch in ("-", "_")) else "-" for ch in pid).strip("-")[:48] or "profile"
+    return root_dir / "data" / f"{safe}_mobile_requests.json"
+
+
+def load_mobile_requests(root_dir: Path, profile_id: str = "default") -> dict[str, Any]:
+    p = mobile_requests_path(root_dir, profile_id)
+    if not p.is_file():
+        return {"intel_urls": [], "request_sync": False, "request_search": False, "search_query": "", "requested_at": "", "last_fulfilled_at": "", "last_fulfilled_summary": ""}
+    try:
+        d = json.loads(p.read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) else {}
+    except Exception:
+        return {}
+
+
+def save_mobile_requests(root_dir: Path, profile_id: str, req: dict[str, Any]) -> None:
+    p = mobile_requests_path(root_dir, profile_id)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(req, indent=2, ensure_ascii=False), encoding="utf-8")
+
+
+def _merge_mobile_requests(local_req: dict[str, Any], cloud_req: dict[str, Any]) -> dict[str, Any]:
+    a = local_req if isinstance(local_req, dict) else {}
+    b = cloud_req if isinstance(cloud_req, dict) else {}
+    urls: list[str] = []
+    seen: set[str] = set()
+    for raw_u in list(a.get("intel_urls") or []) + list(b.get("intel_urls") or []):
+        nu = normalize_url(str(raw_u or ""))
+        if nu and nu not in seen:
+            seen.add(nu)
+            urls.append(nu)
+    ful_a = str(a.get("last_fulfilled_at") or "")
+    ful_b = str(b.get("last_fulfilled_at") or "")
+    last_ful_at = ful_a if ful_a >= ful_b else ful_b
+    last_ful_sum = (
+        str(a.get("last_fulfilled_summary") or b.get("last_fulfilled_summary") or "")
+        if ful_a >= ful_b
+        else str(b.get("last_fulfilled_summary") or a.get("last_fulfilled_summary") or "")
+    )
+    return {
+        "intel_urls": urls[:50],
+        "request_sync": bool(a.get("request_sync") or b.get("request_sync")),
+        "request_search": bool(a.get("request_search") or b.get("request_search")),
+        "search_query": str(a.get("search_query") or b.get("search_query") or "").strip(),
+        "requested_at": max(str(a.get("requested_at") or ""), str(b.get("requested_at") or "")),
+        "last_fulfilled_at": last_ful_at,
+        "last_fulfilled_summary": last_ful_sum,
+    }
+
+
 def build_cloud_snapshot(root_dir: Path, *, profile_id: str | None = None) -> tuple[bytes, dict[str, Any]]:
     """Build a portable ZIP snapshot of profiles, resumes, reachouts, and JSON job exports.
 
@@ -802,11 +856,28 @@ def build_cloud_snapshot(root_dir: Path, *, profile_id: str | None = None) -> tu
                     if ev_rows:
                         zf.writestr(f"data/{dbf.stem}_events_snapshot.json", json.dumps(ev_rows, ensure_ascii=False))
 
+        # 4. Mobile Companion Remote Handoff state (if present for this profile)
+        mreq_path = mobile_requests_path(root_dir, scoped_pid or "default")
+        if mreq_path.is_file():
+            try:
+                mreq_obj = json.loads(mreq_path.read_text(encoding="utf-8"))
+                if isinstance(mreq_obj, dict) and (
+                    mreq_obj.get("intel_urls")
+                    or mreq_obj.get("request_sync")
+                    or mreq_obj.get("request_search")
+                    or mreq_obj.get("last_fulfilled_at")
+                ):
+                    zf.writestr("data/mobile_requests.json", json.dumps(mreq_obj, indent=2, ensure_ascii=False))
+            except Exception:
+                pass
+
+        now_iso = _utc_now()
         manifest = {
             "format_version": 1,
             "profile_id": scoped_pid or "all",
             "device": _platform.node() or "JobAuto-Device",
-            "synced_at": _utc_now(),
+            "synced_at": now_iso,
+            "desktop_heartbeat_at": now_iso,
             "profiles_packed": profiles_packed,
             "resumes_packed": resumes_packed,
             "reachouts_packed": reachouts_packed,
@@ -818,7 +889,7 @@ def build_cloud_snapshot(root_dir: Path, *, profile_id: str | None = None) -> tu
     return buf.getvalue(), manifest
 
 
-def merge_cloud_snapshot(root_dir: Path, zip_bytes: bytes) -> dict[str, Any]:
+def merge_cloud_snapshot(root_dir: Path, zip_bytes: bytes, *, profile_id: str = "default") -> dict[str, Any]:
     """Safely smart-merge a cloud snapshot ZIP into the local workspace (never overwrites newer local work)."""
     summary: dict[str, Any] = {
         "jobs_inserted": 0,
@@ -827,6 +898,7 @@ def merge_cloud_snapshot(root_dir: Path, zip_bytes: bytes) -> dict[str, Any]:
         "resumes_restored": 0,
         "reachouts_merged": 0,
         "cloud_manifest": {},
+        "mobile_requests": {},
     }
     root_resolved = root_dir.resolve()
     with zipfile.ZipFile(io.BytesIO(zip_bytes), "r") as zf:
@@ -982,6 +1054,18 @@ def merge_cloud_snapshot(root_dir: Path, zip_bytes: bytes) -> dict[str, Any]:
                 except Exception:
                     continue
 
+            # 6. Mobile Companion remote handoff commands (intel_urls, request_sync, request_search)
+            if raw_name == "data/mobile_requests.json":
+                try:
+                    c_mreq = json.loads(zf.read(info).decode("utf-8"))
+                    if isinstance(c_mreq, dict):
+                        loc_mreq = load_mobile_requests(root_dir, profile_id)
+                        merged_mreq = _merge_mobile_requests(loc_mreq, c_mreq)
+                        save_mobile_requests(root_dir, profile_id, merged_mreq)
+                        summary["mobile_requests"] = merged_mreq
+                except Exception:
+                    continue
+
     return summary
 
 
@@ -1000,7 +1084,7 @@ def sync_with_google_drive(root_dir: Path, auth_path: Path, *, profile_id: str =
     }
     if existing and existing.get("id"):
         cloud_bytes = download_cloud_snapshot(access_token, str(existing["id"]))
-        merge_summary = merge_cloud_snapshot(root_dir, cloud_bytes)
+        merge_summary = merge_cloud_snapshot(root_dir, cloud_bytes, profile_id=profile_id)
 
     zip_bytes, manifest = build_cloud_snapshot(root_dir, profile_id=profile_id)
     uploaded = upload_cloud_snapshot(
@@ -1021,6 +1105,7 @@ def sync_with_google_drive(root_dir: Path, auth_path: Path, *, profile_id: str =
         "pulled_new_jobs": int(merge_summary.get("jobs_inserted") or 0),
         "merged_jobs": int(merge_summary.get("jobs_updated") or 0),
         "restored_resumes": int(merge_summary.get("resumes_restored") or 0),
+        "mobile_requests": merge_summary.get("mobile_requests") or load_mobile_requests(root_dir, profile_id),
     }
     auth["last_sync_at"] = synced_at
     auth["last_sync_summary"] = result

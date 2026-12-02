@@ -1,0 +1,19 @@
+{
+  "name": "Job-Auto Companion",
+  "short_name": "Job-Auto",
+  "description": "Mobile & Web Companion for Job-Auto Studio — synced privately via Google Drive.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

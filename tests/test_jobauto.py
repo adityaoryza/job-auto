@@ -2212,6 +2212,62 @@ class TestTrackerAndStudioApi(unittest.TestCase):
                 srv.shutdown()
                 srv.server_close()
 
+    def test_mobile_companion_handoff_and_heartbeat(self) -> None:
+        """Web/Mobile Companion handoff: desktop_heartbeat_at + mobile_requests.json roundtrip per profile."""
+        import zipfile
+        from jobauto.cloud_sync import (
+            build_cloud_snapshot,
+            load_mobile_requests,
+            merge_cloud_snapshot,
+            save_mobile_requests,
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "data").mkdir(parents=True)
+            (root / "profile.json").write_text(json.dumps({"candidate": {"full_name": "Aditya"}}), encoding="utf-8")
+
+            # 1. Desktop snapshot includes desktop_heartbeat_at
+            z_desk, man = build_cloud_snapshot(root, profile_id="default")
+            self.assertTrue(man.get("desktop_heartbeat_at"))
+
+            # 2. Simulate Mobile Companion writing data/mobile_requests.json into the ZIP
+            buf = io.BytesIO()
+            with zipfile.ZipFile(io.BytesIO(z_desk), "r") as zin, zipfile.ZipFile(buf, "w") as zout:
+                for info in zin.infolist():
+                    zout.writestr(info, zin.read(info))
+                zout.writestr(
+                    "data/mobile_requests.json",
+                    json.dumps(
+                        {
+                            "intel_urls": ["https://id.jobstreet.com/id/job/94947678"],
+                            "request_sync": True,
+                            "request_search": True,
+                            "search_query": "Odoo Remote",
+                            "requested_at": "2026-12-02T07:10:00+00:00",
+                        }
+                    ),
+                )
+
+            # 3. Desktop merges mobile ZIP -> mobile_requests persisted locally & returned in summary
+            merged = merge_cloud_snapshot(root, buf.getvalue(), profile_id="default")
+            mreq = merged.get("mobile_requests") or {}
+            self.assertTrue(mreq.get("request_sync"))
+            self.assertTrue(mreq.get("request_search"))
+            self.assertEqual(mreq.get("search_query"), "Odoo Remote")
+            self.assertEqual(mreq.get("intel_urls"), ["https://id.jobstreet.com/id/job/94947678"])
+
+            # 4. Persisted per profile and re-packed into next Desktop snapshot
+            loaded = load_mobile_requests(root, "default")
+            self.assertTrue(loaded.get("request_sync"))
+            save_mobile_requests(root, "default", {**loaded, "request_sync": False, "last_fulfilled_at": "2026-12-02T07:12:00+00:00", "last_fulfilled_summary": "Done"})
+            z_next, _ = build_cloud_snapshot(root, profile_id="default")
+            with zipfile.ZipFile(io.BytesIO(z_next), "r") as zf:
+                self.assertIn("data/mobile_requests.json", zf.namelist())
+                back = json.loads(zf.read("data/mobile_requests.json").decode("utf-8"))
+                self.assertFalse(back["request_sync"])
+                self.assertEqual(back["last_fulfilled_summary"], "Done")
+
 
 if __name__ == "__main__":
     unittest.main()
