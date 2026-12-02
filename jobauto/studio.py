@@ -1681,7 +1681,6 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                     cdp, started_headless = ensure_task_cdp(
                         state.cdp_url,
                         headed=state.headed_mode,
-                        log_cb=lambda m: state.log("info", m),
                     )
                     if not cdp:
                         raise RuntimeError("Browser CDP tidak tersedia. Klik 'Launch Chrome' terlebih dahulu.")

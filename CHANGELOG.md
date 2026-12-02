@@ -4,6 +4,11 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.4.3] - 2026-12-02
+
+### Fixed
+- **`Fetch Intel` Crash (`ensure_task_cdp` unexpected `log_cb`)**: Removed the invalid `log_cb` keyword argument when calling `ensure_task_cdp()` inside `POST /api/jobs/intel`.
+
 ## [2.4.2] - 2026-12-02
 
 ### Changed
