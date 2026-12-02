@@ -160,8 +160,27 @@ def parse_job_intel_payload(
     if m_hr:
         intel["hr_active"] = " ".join(m_hr.group(1).split())[:48]
 
-    # Compute posted_days if datePosted present
-    if intel["posted_at"]:
+    # Compute posted_days if datePosted present; otherwise fall back to visible relative text ("3 days ago", "13 hours ago")
+    if not intel["posted_at"]:
+        m_posted = re.search(
+            r"\b(?:posted\s+|reposted\s+)?(\d+)\s*(hour|hours|hr|hrs|jam|day|days|hari|week|weeks|minggu|month|months|bulan)\s*(?:ago|lalu)\b",
+            low,
+        )
+        if m_posted:
+            n_val = int(m_posted.group(1))
+            unit = m_posted.group(2)
+            if unit.startswith(("h", "jam")):
+                d_ago = 0
+            elif unit.startswith(("d", "hari")):
+                d_ago = n_val
+            elif unit.startswith(("w", "minggu")):
+                d_ago = n_val * 7
+            else:
+                d_ago = n_val * 30
+            intel["posted_days"] = d_ago
+            intel["posted_at"] = (_dt.date.today() - _dt.timedelta(days=d_ago)).isoformat()
+
+    if intel["posted_at"] and int(intel["posted_days"]) < 0:
         try:
             pdt = _dt.date.fromisoformat(str(intel["posted_at"])[:10])
             intel["posted_days"] = max(0, (_dt.date.today() - pdt).days)

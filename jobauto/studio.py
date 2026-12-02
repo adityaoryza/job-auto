@@ -1973,11 +1973,11 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                 return
 
             if path == "/api/hiring-posts":
-                cfg = state.load_config()
-                req_kw = str(body.get("keyword") or "").strip()
-                kw = req_kw or (cfg.search.keywords[0] if cfg.search.keywords else "")
-                max_posts = max(5, min(25, int(body.get("max_posts") or 15)))
                 try:
+                    cfg = load_config(state.config_path) if state.config_path.is_file() else None
+                    req_kw = str(body.get("keyword") or "").strip()
+                    kw = req_kw or (cfg.search.keywords[0] if cfg and cfg.search.keywords else "")
+                    max_posts = max(5, min(25, int(body.get("max_posts") or 15)))
                     from playwright.sync_api import sync_playwright
 
                     cdp, started_headless = ensure_task_cdp(

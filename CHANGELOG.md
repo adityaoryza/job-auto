@@ -4,6 +4,12 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.5.2] - 2026-12-02
+
+### Fixed
+- **`Hiring Posts Feed` & `Follow-Up HR` Silent Click Bug (`ReferenceError: lastStatus`)**: Fixed 3 references to undefined `lastStatus` (now `lastStatusSnapshot`) in `studio_ui.html` and fixed `state.load_config()` → `load_config(state.config_path)` inside `POST /api/hiring-posts` in `studio.py` so clicking `Hiring Posts Feed` immediately opens the inline panel and scans LinkedIn hiring posts.
+- **`Fetch Intel` Relative Posted Date Extraction**: Added fallback extraction of visible relative posting dates (e.g. `"3 days ago"`, `"13 hours ago"`, `"2 weeks ago"`) in `parse_job_intel_payload()` when a portal omits `ld+json` `datePosted`.
+
 ## [2.5.1] - 2026-12-02
 
 ### Changed

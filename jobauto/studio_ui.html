@@ -2697,7 +2697,7 @@
 
     function openHiringPostsInChrome(btnEl = null) {
       const kwInput = document.getElementById('hiringPostsKw');
-      const kws = (lastStatus && lastStatus.profile && lastStatus.profile.keywords) || [];
+      const kws = (lastStatusSnapshot && lastStatusSnapshot.profile && lastStatusSnapshot.profile.keywords) || [];
       const kw = (kwInput && kwInput.value.trim()) || (kws[0] || '').trim();
       return openInJobChrome(lastHiringPostsUrl || _buildHiringPostsUrl(kw), btnEl);
     }
@@ -2747,7 +2747,7 @@
       const kwInput = document.getElementById('hiringPostsKw');
       const list = document.getElementById('hiringPostsList');
       const st = document.getElementById('hiringPostsStatus');
-      const kws = (lastStatus && lastStatus.profile && lastStatus.profile.keywords) || [];
+      const kws = (lastStatusSnapshot && lastStatusSnapshot.profile && lastStatusSnapshot.profile.keywords) || [];
       if (kwInput && !kwInput.value.trim() && kws[0]) kwInput.value = kws[0];
       const kw = (kwInput && kwInput.value.trim()) || (kws[0] || '').trim();
       if (panel) {
@@ -2822,7 +2822,7 @@
     async function followupHr(company, title, days) {
       const btn = _captureClickedBtn();
       return withBtnLoading(btn, async () => {
-        const prof = (lastStatus && lastStatus.profile) || {};
+        const prof = (lastStatusSnapshot && lastStatusSnapshot.profile) || {};
         const me = prof.full_name || '';
         const portf = (prof.portfolio_url || '').trim();
         const portfId = portf ? ` Portofolio saya: ${portf}.` : '';

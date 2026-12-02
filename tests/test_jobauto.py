@@ -1543,6 +1543,14 @@ class TestTrackerAndStudioApi(unittest.TestCase):
             self.assertIn("User interview", all_b["li-100"].notes)
             self.assertIn("PostgreSQL", all_b["li-100"].description)
 
+        # Static regression guards: no undefined `lastStatus` in studio_ui.html and no `state.load_config` in studio.py
+        import re as _re
+
+        ui_html = (Path(__file__).resolve().parent.parent / "jobauto" / "studio_ui.html").read_text(encoding="utf-8")
+        studio_py = (Path(__file__).resolve().parent.parent / "jobauto" / "studio.py").read_text(encoding="utf-8")
+        self.assertIsNone(_re.search(r"\blastStatus\b", ui_html))
+        self.assertNotIn("state.load_config(", studio_py)
+
 
 if __name__ == "__main__":
     unittest.main()
