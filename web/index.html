@@ -130,11 +130,65 @@
       color: #f4f4f5;
     }
     .mobile-safe-pb {
-      padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+      padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+    }
+    .safe-top-header {
+      padding-top: env(safe-area-inset-top, 0px);
+      min-height: calc(56px + env(safe-area-inset-top, 0px));
+    }
+    .safe-sidebar {
+      padding-top: calc(14px + env(safe-area-inset-top, 0px));
+      padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    }
+    .safe-drawer-header {
+      padding-top: calc(14px + env(safe-area-inset-top, 0px));
+    }
+    .safe-drawer-body {
+      padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+    }
+    .safe-bottom-nav {
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    .safe-bottom-nav .mob-nav-btn {
+      min-height: 52px;
+    }
+    .h-dvh-full {
+      height: 100vh;
+      height: 100dvh;
+    }
+    .mobile-toast {
+      bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+      max-width: calc(100vw - 24px);
     }
     @media (min-width: 1280px) {
       .mobile-safe-pb { padding-bottom: 48px; }
+      .mobile-toast { bottom: 1.5rem; }
       .xl\:bottom-6 { bottom: 1.5rem; }
+    }
+    /* Mobile-only ergonomics (<640px): prevent iOS Safari zoom & ensure comfortable 40px touch targets */
+    @media (max-width: 639px) {
+      input:not([type="checkbox"]):not([type="file"]),
+      select.ui-select,
+      textarea {
+        font-size: 16px !important;
+      }
+      input:not([type="checkbox"]):not([type="file"]),
+      select.ui-select {
+        min-height: 38px;
+      }
+      .mob-pill-scroll {
+        flex-wrap: nowrap !important;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        padding-bottom: 2px;
+      }
+      .mob-pill-scroll::-webkit-scrollbar { display: none; }
+      .mob-pill-scroll > button { flex-shrink: 0; min-height: 32px; }
+      #openSidebarBtn, #closeSheetBtn, #modalCloseBtn {
+        min-width: 36px;
+        min-height: 36px;
+      }
     }
     /* Supplemental utilities for web companion components not present in desktop studio.css */
     .bottom-0 { bottom: 0; }
@@ -145,6 +199,9 @@
     @media (min-width: 640px) {
       .sm\:grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
       .sm\:justify-between { justify-content: space-between; }
+      .sm\:gap-3 { gap: 0.75rem; }
+      .sm\:px-5 { padding-left: 1.25rem; padding-right: 1.25rem; }
+      .sm\:py-4 { padding-top: 1rem; padding-bottom: 1rem; }
     }
     .max-w-\[540px\] { max-width: 540px; }
     .max-w-\[440px\] { max-width: 440px; }
@@ -185,7 +242,7 @@
   <div class="min-h-screen xl:grid xl:grid-cols-[252px_minmax(0,1fr)]">
     <!-- SIDEBAR (Exact Desktop Studio Sidebar) -->
     <aside id="sidebar"
-      class="fixed inset-y-0 left-0 z-40 flex w-[252px] -translate-x-full flex-col gap-4 overflow-y-auto border-r border-zinc-200 bg-white px-3 py-3.5 transition-transform duration-200 dark:border-zinc-800 dark:bg-zinc-900 xl:sticky xl:top-0 xl:h-screen xl:translate-x-0">
+      class="safe-sidebar fixed inset-y-0 left-0 z-40 flex w-[252px] -translate-x-full flex-col gap-4 overflow-y-auto border-r border-zinc-200 bg-white px-3 py-3.5 transition-transform duration-200 dark:border-zinc-800 dark:bg-zinc-900 xl:sticky xl:top-0 xl:h-screen xl:translate-x-0">
       <!-- Brand -->
       <div class="flex items-center justify-between px-2 py-0.5">
         <div class="flex items-center gap-2">
@@ -294,8 +351,8 @@
 
     <!-- MAIN CONTENT -->
     <div class="flex min-w-0 flex-col">
-      <!-- Topbar (Exact Desktop Topbar) -->
-      <header class="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-zinc-200 bg-zinc-50/90 px-4 backdrop-blur-md dark:border-zinc-800 dark:bg-zinc-950/90 sm:px-6">
+      <!-- Topbar (Exact Desktop Topbar + iPhone notch safe-area top) -->
+      <header class="safe-top-header sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-zinc-200 bg-zinc-50/90 px-3 backdrop-blur-md dark:border-zinc-800 dark:bg-zinc-950/90 sm:gap-3 sm:px-6">
         <div class="flex min-w-0 items-center gap-2.5">
           <button id="openSidebarBtn" type="button" aria-label="Open menu"
             class="inline-flex h-8 w-8 items-center justify-center rounded-md border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 xl:hidden">
@@ -409,10 +466,10 @@
             </div>
             <!-- Focus Pills + Stage Pills -->
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <div id="trackerFocusPills" class="flex flex-wrap items-center gap-1.5"></div>
+              <div id="trackerFocusPills" class="mob-pill-scroll flex flex-wrap items-center gap-1.5"></div>
               <div id="trackerCountText" class="font-mono text-[11px] text-zinc-500">0 / 0</div>
             </div>
-            <div id="trackerStagePills" class="flex flex-wrap items-center gap-1.5"></div>
+            <div id="trackerStagePills" class="mob-pill-scroll flex flex-wrap items-center gap-1.5"></div>
           </div>
 
           <!-- Kanban Board (Desktop 4 columns) OR Compact List -->
@@ -523,8 +580,8 @@
     </div>
   </div>
 
-  <!-- Mobile Bottom Bar (<1280px only, exact Desktop zinc hairline styling) -->
-  <nav class="fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 border-t border-zinc-200 bg-white/95 backdrop-blur-md dark:border-zinc-800 dark:bg-zinc-900/95 xl:hidden" style="padding-bottom:env(safe-area-inset-bottom,0px)">
+  <!-- Mobile Bottom Bar (<1280px only, exact Desktop zinc hairline styling + safe-area) -->
+  <nav class="safe-bottom-nav fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 border-t border-zinc-200 bg-white/95 backdrop-blur-md dark:border-zinc-800 dark:bg-zinc-900/95 xl:hidden">
     <button data-tab="tracker" type="button" class="mob-nav-btn flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-medium text-zinc-950 dark:text-zinc-100">
       <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="11" rx="1"/><rect x="17" y="4" width="4" height="14" rx="1"/></svg>
       <span>Applications</span>
@@ -539,20 +596,20 @@
     </button>
   </nav>
 
-  <!-- Exact Desktop Slide-Over Detail Drawer -->
+  <!-- Exact Desktop Slide-Over Detail Drawer (safe-area aware for iPhone notch + bottom home bar) -->
   <div id="detailSheet" class="fixed inset-0 z-50 hidden bg-zinc-950/45 backdrop-blur-[2px]" role="dialog" aria-modal="true">
-    <div class="ml-auto flex h-full w-full max-w-[540px] flex-col border-l border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900">
-      <div class="flex items-start justify-between gap-3 border-b border-zinc-200 px-5 py-4 dark:border-zinc-800">
+    <div class="h-dvh-full ml-auto flex w-full max-w-[540px] flex-col border-l border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900">
+      <div class="safe-drawer-header flex items-start justify-between gap-3 border-b border-zinc-200 px-4 py-3.5 dark:border-zinc-800 sm:px-5 sm:py-4">
         <div class="min-w-0">
           <div id="sheetBadges" class="mb-1.5 flex flex-wrap items-center gap-1.5"></div>
           <h2 id="sheetTitle" class="text-base font-semibold leading-snug tracking-tight text-zinc-950 dark:text-zinc-100"></h2>
           <div id="sheetCompany" class="mt-0.5 text-xs text-zinc-500"></div>
         </div>
         <button id="closeSheetBtn" type="button" aria-label="Close"
-          class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-zinc-200 bg-white text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400">✕</button>
+          class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-zinc-200 bg-white text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400">✕</button>
       </div>
 
-      <div class="flex flex-1 flex-col gap-4 overflow-y-auto px-5 py-4">
+      <div class="safe-drawer-body flex flex-1 flex-col gap-4 overflow-y-auto px-4 py-4 sm:px-5">
         <div class="flex flex-wrap items-center gap-2">
           <a id="sheetOpenLink" target="_blank" rel="noopener noreferrer"
             class="inline-flex h-8 items-center gap-1.5 rounded-md bg-zinc-900 px-3 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white" data-i18n="open_job">Open Job</a>
@@ -627,6 +684,6 @@
   </div>
 
   <!-- Toast -->
-  <div id="toast" class="fixed bottom-16 left-1/2 z-50 hidden -translate-x-1/2 rounded-lg border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-xs font-medium text-white shadow-lg dark:border-zinc-200 dark:bg-zinc-100 dark:text-zinc-950 xl:bottom-6"></div>
+  <div id="toast" class="mobile-toast fixed left-1/2 z-50 hidden -translate-x-1/2 rounded-lg border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-center text-xs font-medium text-white shadow-lg dark:border-zinc-200 dark:bg-zinc-100 dark:text-zinc-950"></div>
 </body>
 </html>

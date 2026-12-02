@@ -1,4 +1,4 @@
-const CACHE_NAME = "jobauto-companion-v2";
+const CACHE_NAME = "jobauto-companion-v3";
 const APP_SHELL = [
   "./",
   "./index.html",

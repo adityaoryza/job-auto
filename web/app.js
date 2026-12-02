@@ -142,7 +142,7 @@
     lang: localStorage.getItem("ja_web_lang") || "id",
     theme: localStorage.getItem("ja_web_theme") || "light",
     activeTab: "tracker",
-    trackerMode: localStorage.getItem("ja_web_tracker_mode") || "board",
+    trackerMode: localStorage.getItem("ja_web_tracker_mode") || (window.innerWidth < 768 ? "list" : "board"),
     accessToken: "",
     tokenExpiresAt: 0,
     user: null,
