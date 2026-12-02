@@ -4,6 +4,13 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.8.2] - 2026-12-02
+
+### Fixed
+- **Dealls Company Name Extraction**: Filtered out employment-type & work-mode badges (`Penuh waktu`, `Kontrak`, `Magang`, `Remote`, `Hybrid`, etc.) when scraping Dealls job cards so the real employer name (including clean fallback from the `~company-slug` URL) is always saved.
+- **Automatic `Ghost Risk` Signal on Old Listings (`≥45 days`)**: `parse_job_intel_payload()` now flags any listing posted 45+ days ago as `Ghost Risk (Nd)` even when the portal doesn't explicitly say `"reposted"`.
+- **LinkedIn `Archived` Tab Status Mapping**: Non-rejected items from LinkedIn's `Archived` tab now map directly to `status='archived'` instead of landing in active `applied` without an applied date, and `archive_ghosted_applied()` also cleans up any legacy `portal_stage='Archived'` rows.
+
 ## [2.8.1] - 2026-12-02
 
 ### Changed & Optimized

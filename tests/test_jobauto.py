@@ -1865,6 +1865,42 @@ class TestTrackerAndStudioApi(unittest.TestCase):
         self.assertFalse(_page_all_known_unchanged(rec_same, {}))
         self.assertFalse(_page_all_known_unchanged(rec_same, None))
 
+    def test_v282_ghost_risk_old_jobs_and_linkedin_archived_status(self) -> None:
+        import datetime as _dt
+        from jobauto.platforms.base import parse_job_intel_payload
+        from jobauto.sync_status import _parse_linkedin_items
+
+        # 1) Old listing (>=45 days) without "reposted" MUST still be flagged Ghost Risk
+        old_date = (_dt.date.today() - _dt.timedelta(days=90)).isoformat()
+        ld = json.dumps({"@type": "JobPosting", "datePosted": old_date})
+        intel = parse_job_intel_payload(body_text="Backend Engineer full description", ld_json_blocks=[ld])
+        self.assertEqual(intel["signal"], "ghost")
+        self.assertIn("Ghost Risk", str(intel["signal_label"]))
+        self.assertGreaterEqual(int(intel["posted_days"]), 89)
+
+        # 2) LinkedIn Archived tab item without rejection text maps directly to 'archived' (not active 'applied')
+        arch_recs = _parse_linkedin_items(
+            [
+                {
+                    "jid": "4440001",
+                    "segs": ["Software Engineer", "GoTo Group · Jakarta"],
+                    "cardText": "Software Engineer\nGoTo Group · Jakarta",
+                },
+                {
+                    "jid": "4440002",
+                    "segs": ["Odoo Developer", "PT Reject Co · Jakarta", "No longer considering"],
+                    "cardText": "Odoo Developer\nPT Reject Co\nApplication status: No longer considering",
+                },
+            ],
+            seen_ids=set(),
+            forced_st="",
+            default_lbl="Archived",
+        )
+        by_id = {r.external_id: r for r in arch_recs}
+        self.assertEqual(by_id["4440001"].mapped_status, "archived")
+        self.assertEqual(by_id["4440001"].stage_label, "Archived")
+        self.assertEqual(by_id["4440002"].mapped_status, "rejected")
+
 
 if __name__ == "__main__":
     unittest.main()

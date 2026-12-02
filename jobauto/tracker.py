@@ -775,10 +775,13 @@ class JobTracker:
             ).fetchall()
             to_archive: list[int] = []
             for r in rows:
+                st_low = str(r["portal_stage"] or "").lower().strip()
+                if st_low == "archived":
+                    to_archive.append(int(r["id"]))
+                    continue
                 ref_ts = str(r["applied_at"] or r["discovered_at"] or "").strip()
                 if not ref_ts or ref_ts >= cutoff:
                     continue
-                st_low = str(r["portal_stage"] or "").lower()
                 if any(w in st_low for w in active_stage_words):
                     continue
                 to_archive.append(int(r["id"]))

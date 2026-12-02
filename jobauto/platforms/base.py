@@ -193,9 +193,9 @@ def parse_job_intel_payload(
     hr_low = str(intel["hr_active"] or "").lower()
     hr_fresh = bool(hr_low and re.search(r"min|menit|hour|jam|today|hari ini|actively", hr_low))
 
-    if intel["reposted"] and (app_n >= 100 or p_days >= 30):
+    if (intel["reposted"] and (app_n >= 100 or p_days >= 30)) or p_days >= 45:
         intel["signal"] = "ghost"
-        intel["signal_label"] = "Ghost Risk"
+        intel["signal_label"] = f"Ghost Risk ({p_days}d)" if p_days >= 45 and not intel["reposted"] else "Ghost Risk"
     elif intel["early_applicant"] or (0 < app_n <= 25) or hr_fresh or (0 <= p_days <= 2):
         intel["signal"] = "hot"
         intel["signal_label"] = "Early / Active HR"

@@ -646,7 +646,10 @@ def _parse_linkedin_items(
         if forced_st == "interview":
             mapped = "interview"
             stage_lbl = default_lbl
-        elif default_lbl == "Archived" and mapped == "applied" and stage_lbl == "Applied":
+        elif default_lbl == "Archived" and mapped == "applied" and not re.search(
+            r"viewed|downloaded|chat|review|shortlist", stage_lbl or "", re.I
+        ):
+            mapped = "archived"
             stage_lbl = "Archived"
         clean_url = f"https://www.linkedin.com/jobs/view/{jid}/"
         applied_meta = " ".join(meta_parts) + " " + card_txt

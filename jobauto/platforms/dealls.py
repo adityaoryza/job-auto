@@ -90,7 +90,7 @@ class DeallsAdapter(BaseAdapter):
                 seen.add(clean_url)
 
                 title = extract_text_first(card, ("h2", "h3", "[class*='title' i]"))
-                company = extract_text_first(card, ("[class*='company' i]", "p", "span"))
+                company = extract_text_first(card, ("[class*='company' i]", "[class*='employer' i]", "p", "span"))
                 raw_lines = [l.strip() for l in (card.inner_text(timeout=1200) or "").splitlines() if l.strip()]
                 snippet = " ".join(raw_lines)[:350]
                 if not title and raw_lines:
@@ -98,12 +98,33 @@ class DeallsAdapter(BaseAdapter):
                 if not title:
                     continue
                 slug = clean_url.split("/")[-1]
+                _bad_dealls_comp = {
+                    "penuh waktu", "full time", "full-time", "part time", "part-time",
+                    "kontrak", "contract", "magang", "internship", "freelance",
+                    "remote", "hybrid", "onsite", "on-site", "wfh", "wfo", "aktif merekrut",
+                }
+                if company and company.strip().lower() in _bad_dealls_comp:
+                    company = ""
                 if not company or company == title:
-                    if len(raw_lines) > 1 and raw_lines[1] != title:
-                        company = raw_lines[1][:90]
+                    parts = slug.split("~")
+                    if len(parts) > 1 and parts[-1].strip():
+                        comp_slug = re.sub(r"-\d+$", "", parts[-1].strip())
+                        words = [
+                            w.upper() if w.lower() in ("pt", "cv", "tbk", "yc", "edts", "gdc", "sg", "it", "ai", "hr") else w.capitalize()
+                            for w in comp_slug.split("-")
+                            if w
+                        ]
+                        company = " ".join(words).strip() or "Dealls Employer"
                     else:
-                        parts = slug.split("~")
-                        company = parts[-1].replace("-", " ").title() if len(parts) > 1 else "Dealls Employer"
+                        cand_c = next(
+                            (
+                                l[:90]
+                                for l in raw_lines[1:]
+                                if l != title and l.strip().lower() not in _bad_dealls_comp and "rp" not in l.lower()
+                            ),
+                            "Dealls Employer",
+                        )
+                        company = cand_c
                 loc_found = next(
                     (l for l in raw_lines if "•" in l or any(c in l.lower() for c in ("jakarta", "yogyakarta", "bandung", "surabaya", "remote", "tangerang", "bali", "indonesia"))),
                     location or "Indonesia",
