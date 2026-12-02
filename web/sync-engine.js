@@ -360,6 +360,30 @@
     return out.slice(0, 200);
   }
 
+  function normalizeCompanyKey(company) {
+    let s = String(company || "").toLowerCase();
+    s = s.replace(/\b(pt\.?|cv\.?|tbk\.?|persero|indonesia|inc\.?|ltd\.?|llc|corp\.?|co\.?|group)\b/g, " ");
+    const k = s.replace(/[^a-z0-9]/g, "");
+    return k || String(company || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  }
+
+  function mergeCompanyReviews(localMap, cloudMap) {
+    const out = Object.assign({}, localMap && typeof localMap === "object" ? localMap : {});
+    if (!cloudMap || typeof cloudMap !== "object") return out;
+    for (const [k, c] of Object.entries(cloudMap)) {
+      if (!c || typeof c !== "object") continue;
+      const key = String(k || c.company_key || "").toLowerCase();
+      if (!key) continue;
+      const loc = out[key];
+      const cTs = String(c.checked_at || "");
+      const lTs = String((loc && loc.checked_at) || "");
+      if (!loc || (c.has_external && !loc.has_external) || cTs > lTs) {
+        out[key] = Object.assign({}, c);
+      }
+    }
+    return out;
+  }
+
   function mergeMobileRequests(localReq, cloudReq) {
     const a = localReq && typeof localReq === "object" ? localReq : {};
     const b = cloudReq && typeof cloudReq === "object" ? cloudReq : {};
@@ -378,6 +402,7 @@
     if (lastFulfilledAt && (!reqAt || lastFulfilledAt >= reqAt)) {
       return {
         intel_urls: [],
+        company_names: [],
         request_sync: false,
         request_search: false,
         search_query: "",
@@ -395,8 +420,19 @@
       const nu = normalizeUrl(u);
       if (nu) urlSet.add(nu);
     }
+    const cSeen = new Set();
+    const cNames = [];
+    const rawC = [...(aActive ? a.company_names || [] : []), ...(bActive ? b.company_names || [] : [])];
+    for (const rc of rawC) {
+      const sc = String(rc || "").trim();
+      if (sc && !cSeen.has(sc.toLowerCase())) {
+        cSeen.add(sc.toLowerCase());
+        cNames.push(sc);
+      }
+    }
     return {
       intel_urls: Array.from(urlSet).slice(0, 50),
+      company_names: cNames.slice(0, 25),
       request_sync: Boolean((aActive && a.request_sync) || (bActive && b.request_sync)),
       request_search: Boolean((aActive && a.request_search) || (bActive && b.request_search)),
       search_query: String((aActive && a.search_query) || (bActive && b.search_query) || "").trim(),
@@ -428,9 +464,11 @@
     let jobs = [];
     let events = [];
     let reachouts = [];
-    let mobileRequests = { intel_urls: [], request_sync: false, requested_at: "" };
+    let companyReviews = {};
+    let mobileRequests = { intel_urls: [], company_names: [], request_sync: false, request_search: false, search_query: "", requested_at: "", last_fulfilled_at: "", last_fulfilled_summary: "" };
     let jobsPath = "data/jobs_jobs_snapshot.json";
     let eventsPath = "data/jobs_events_snapshot.json";
+    let reviewsPath = "data/jobs_company_reviews.json";
     let profileName = "Default";
 
     if (zf.file("manifest.json")) {
@@ -487,6 +525,19 @@
       } catch (_) {}
     }
 
+    const crFiles = Object.keys(zf.files).filter(
+      (k) => k.startsWith("data/") && k.endsWith("_company_reviews.json")
+    );
+    if (crFiles.length > 0) {
+      reviewsPath = crFiles[0];
+      try {
+        const parsed = JSON.parse(await zf.file(reviewsPath).async("string"));
+        if (parsed && typeof parsed === "object") companyReviews = parsed;
+      } catch (_) {}
+    } else if (jobsPath) {
+      reviewsPath = jobsPath.replace("_jobs_snapshot.json", "_company_reviews.json");
+    }
+
     if (zf.file("data/mobile_requests.json")) {
       try {
         const parsed = JSON.parse(await zf.file("data/mobile_requests.json").async("string"));
@@ -503,6 +554,8 @@
       jobsPath,
       events,
       eventsPath,
+      reviewsPath,
+      companyReviews,
       reachouts,
       mobileRequests,
     };
@@ -524,8 +577,12 @@
     if (Array.isArray(state.events) && state.events.length > 0) {
       zf.file(eventsPath, JSON.stringify(state.events));
     }
+    const reviewsPath = state.reviewsPath || jobsPath.replace("_jobs_snapshot.json", "_company_reviews.json");
+    if (state.companyReviews && Object.keys(state.companyReviews).length > 0) {
+      zf.file(reviewsPath, JSON.stringify(state.companyReviews));
+    }
     const mReq = mergeMobileRequests(state.mobileRequests, {});
-    if (mReq.intel_urls.length > 0 || mReq.request_sync || mReq.request_search || mReq.last_fulfilled_at) {
+    if (mReq.intel_urls.length > 0 || mReq.company_names.length > 0 || mReq.request_sync || mReq.request_search || mReq.last_fulfilled_at) {
       zf.file("data/mobile_requests.json", JSON.stringify(mReq, null, 2));
     } else if (zf.file("data/mobile_requests.json")) {
       zf.remove("data/mobile_requests.json");
@@ -556,12 +613,14 @@
     STAGE_RANK,
     utcNowIso,
     normalizeUrl,
+    normalizeCompanyKey,
     roleCompanyFingerprint,
     cloudStagePriority,
     pickBestAppliedAt,
     jobKey,
     mergeJobs,
     mergeStatusEvents,
+    mergeCompanyReviews,
     mergeMobileRequests,
     parseIntel,
     parseSnapshotZip,

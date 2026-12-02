@@ -53,6 +53,12 @@ from .browser import (
     set_browser_window_state,
     stop_headless_cdp,
 )
+from .company_review import (
+    analyze_internal_company_signals,
+    compute_company_verdict,
+    fetch_company_reviews,
+    normalize_company_key,
+)
 from .config import BUNDLE_DIR, DATA_DIR, DEFAULT_DB_PATH, DEFAULT_PROFILE_PATH, EXAMPLE_PROFILE_PATH, EVIDENCE_DIR, ROOT_DIR, ensure_default_profile, load_config
 from .cv_parser import build_profile_from_cv_text, extract_pdf_text
 from .notifications import notify_new_jobs_telegram, notify_status_updates_telegram, send_telegram_message
@@ -128,6 +134,7 @@ _CLOUD_MUTATING_PATHS = frozenset(
         "/api/company/block",
         "/api/company/unblock",
         "/api/reachouts/import",
+        "/api/company/check",
         "/api/autowatch",
         "/api/sync/schedule",
         "/api/tracker/events/seen",
@@ -270,7 +277,8 @@ class StudioState:
         want_sync = bool(req.get("request_sync"))
         want_search = bool(req.get("request_search"))
         intel_urls = [str(u).strip() for u in (req.get("intel_urls") or []) if str(u).strip()]
-        if not want_sync and not want_search and not intel_urls:
+        company_names = [str(c).strip() for c in (req.get("company_names") or []) if str(c).strip()]
+        if not want_sync and not want_search and not intel_urls and not company_names:
             return False
 
         with self.lock:
@@ -329,7 +337,120 @@ class StudioState:
                 return ok
             self.schedule_cloud_auto_sync("mobile-intel-clear", delay_sec=2.0)
             return True
+
+        if company_names:
+            target_co = company_names[0]
+            remaining_co = company_names[1:]
+            req["company_names"] = remaining_co
+            req["last_fulfilled_at"] = now_iso
+            req["last_fulfilled_summary"] = f"Remote Check Company ({target_co}) dijalankan di Desktop"
+            save_mobile_requests(ROOT_DIR, pid, req)
+            self.log("info", f"Remote Mobile Companion: memeriksa review perusahaan {target_co}...")
+
+            def _bg_co() -> None:
+                try:
+                    self.run_company_check(target_co, external=True)
+                    self.schedule_cloud_auto_sync("mobile-company-check", delay_sec=2.0)
+                except Exception as exc:
+                    self.log("warn", f"Remote Check Company gagal ({target_co}): {exc}")
+
+            threading.Thread(target=_bg_co, daemon=True).start()
+            return True
         return False
+
+    def run_company_check(
+        self,
+        company: str,
+        *,
+        job_id: int | None = None,
+        external: bool = True,
+    ) -> dict[str, Any]:
+        """Run Layer 1 (instant JD/history) + optional Layer 2 (public reviews via Chrome CDP) & cache in SQLite."""
+        tr = self.tracker()
+        job_obj = tr.get_job(int(job_id)) if job_id else None
+        comp_name = (company or (job_obj.company if job_obj else "") or "").strip()
+        if not comp_name:
+            return {"ok": False, "error": "Company name is required"}
+        ckey = normalize_company_key(comp_name)
+        all_jobs = tr.list_jobs(limit=2000)
+        hist = [
+            {
+                "title": j.title,
+                "salary": j.salary,
+                "status": j.status,
+                "portal_stage": j.portal_stage,
+                "applied_at": j.applied_at,
+                "updated_at": j.updated_at,
+            }
+            for j in all_jobs
+            if normalize_company_key(j.company) == ckey
+        ]
+        job_d = (
+            {
+                "description": job_obj.description,
+                "salary": job_obj.salary,
+                "work_mode": job_obj.work_mode,
+                "intel_json": job_obj.intel_json,
+            }
+            if job_obj
+            else None
+        )
+        cached = tr.get_company_review(ckey)
+
+        if not external:
+            greens, reds, delta = analyze_internal_company_signals(comp_name, job_dict=job_d, company_history_jobs=hist)
+            base_sources = list((cached or {}).get("sources") or [])
+            sal_est = (cached or {}).get("salary_estimate")
+            if not sal_est:
+                for h in hist:
+                    if str(h.get("salary") or "").strip():
+                        sal_est = {"range": str(h["salary"]).strip(), "source": f"Other listing ({str(h.get('title') or 'same company')[:36]})", "url": ""}
+                        break
+            res = compute_company_verdict(
+                comp_name,
+                sources=base_sources,
+                green_flags=greens,
+                red_flags=reds,
+                internal_delta=delta,
+                salary_estimate=sal_est,
+            )
+            if cached and cached.get("checked_at"):
+                res["checked_at"] = cached["checked_at"]
+            res["cached"] = bool(cached and cached.get("has_external"))
+            return {"ok": True, "review": res}
+
+        hp_pid = self.active_profile_id()
+        cdp, started_headless = ensure_task_cdp(
+            self.cdp_url,
+            headed=self.headed_mode,
+            profile_id=hp_pid,
+        )
+        if not cdp:
+            greens, reds, delta = analyze_internal_company_signals(comp_name, job_dict=job_d, company_history_jobs=hist)
+            res = compute_company_verdict(comp_name, sources=[], green_flags=greens, red_flags=reds, internal_delta=delta)
+            tr.save_company_review(ckey, res["company"], res)
+            return {"ok": True, "review": res, "note": "Browser CDP offline — internal JD & history signals only."}
+
+        from playwright.sync_api import sync_playwright
+
+        with sync_playwright() as p:
+            browser = p.chromium.connect_over_cdp(cdp)
+            ctx = browser.contexts[0] if browser.contexts else browser.new_context()
+            page = ctx.new_page()
+            set_browser_window_state(ctx, page, "minimized")
+            try:
+                res = fetch_company_reviews(page, comp_name, job_dict=job_d, company_history_jobs=hist)
+            finally:
+                try:
+                    page.close()
+                except Exception:
+                    pass
+                if started_headless:
+                    stop_headless_cdp(profile_id=hp_pid)
+
+        tr.save_company_review(ckey, res["company"], res)
+        self.log("ok", f"Company check ({res['company']}): {res['verdict'].upper()} · score {res['score']}/100 ({len(res['sources'])} source)")
+        return {"ok": True, "review": res}
 
     def _load_autowatch_from_config(self) -> None:
         if not self.config_path.is_file():
@@ -1996,6 +2117,18 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                 self._send_json(state.snapshot_status())
                 return
 
+            if path == "/api/company/review":
+                qs = parse_qs(parsed.query)
+                comp = (qs.get("company") or [""])[0].strip()
+                jid_raw = (qs.get("job_id") or [""])[0].strip()
+                jid = int(jid_raw) if jid_raw.isdigit() else None
+                self._send_json(state.run_company_check(comp, job_id=jid, external=False))
+                return
+
+            if path == "/api/company/reviews":
+                self._send_json({"ok": True, "reviews": state.tracker().list_company_reviews()})
+                return
+
             if path == "/api/analytics":
                 self._send_json(state.tracker().analytics())
                 return
@@ -2571,6 +2704,16 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                     )
                 except Exception as exc:
                     state.log("warn", f"Batch Intel gagal: {exc}")
+                    self._send_json({"ok": False, "error": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
+                return
+
+            if path == "/api/company/check":
+                comp = str(body.get("company") or "").strip()
+                jid = int(body.get("job_id") or 0) or None
+                try:
+                    out = state.run_company_check(comp, job_id=jid, external=True)
+                    self._send_json(out)
+                except Exception as exc:
                     self._send_json({"ok": False, "error": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
                 return
 

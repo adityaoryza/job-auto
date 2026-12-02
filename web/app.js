@@ -85,6 +85,7 @@
       local_tools: "Cache Offline & ZIP Lokal",
       open_job: "Buka Lowongan",
       queue_intel: "Fetch Intel (Desktop)",
+      check_company: "Check Company",
       interview_date: "Jadwal Interview",
       hr_name: "Nama HR / Recruiter",
       interview_link: "Link Meeting / Lokasi",
@@ -123,6 +124,7 @@
       local_tools: "Offline Cache & Local ZIP",
       open_job: "Open Job",
       queue_intel: "Fetch Intel (Desktop)",
+      check_company: "Check Company",
       interview_date: "Interview Schedule",
       hr_name: "HR / Recruiter",
       interview_link: "Meeting Link / Location",
@@ -158,9 +160,12 @@
     jobsPath: "data/jobs_jobs_snapshot.json",
     events: [],
     eventsPath: "data/jobs_events_snapshot.json",
+    reviewsPath: "data/jobs_company_reviews.json",
+    companyReviews: {},
     reachouts: [],
     mobileRequests: {
       intel_urls: [],
+      company_names: [],
       request_sync: false,
       request_search: false,
       search_query: "",
@@ -303,6 +308,8 @@
           jobsPath: state.jobsPath,
           events: state.events,
           eventsPath: state.eventsPath,
+          reviewsPath: state.reviewsPath,
+          companyReviews: state.companyReviews,
           mobileRequests: state.mobileRequests,
           savedAt: Sync.utcNowIso(),
         })
@@ -323,6 +330,8 @@
       state.jobsPath = p.jobsPath || "data/jobs_jobs_snapshot.json";
       state.events = p.events || [];
       state.eventsPath = p.eventsPath || "data/jobs_events_snapshot.json";
+      state.reviewsPath = p.reviewsPath || "data/jobs_company_reviews.json";
+      state.companyReviews = p.companyReviews && typeof p.companyReviews === "object" ? p.companyReviews : {};
       state.mobileRequests = Sync.mergeMobileRequests(p.mobileRequests, {});
       return true;
     } catch (_) {
@@ -571,12 +580,14 @@
       state.profileName = parsed.profileName || state.profileId;
       state.jobsPath = parsed.jobsPath;
       state.eventsPath = parsed.eventsPath;
+      state.reviewsPath = parsed.reviewsPath;
       state.reachouts = parsed.reachouts || [];
 
       if (state.dirty && state.jobs.length > 0 && !forcePull) {
         const merged = Sync.mergeJobs(state.jobs, parsed.jobs);
         state.jobs = merged.jobs;
         state.events = Sync.mergeStatusEvents(state.events, parsed.events);
+        state.companyReviews = Sync.mergeCompanyReviews(state.companyReviews, parsed.companyReviews);
         state.mobileRequests = Sync.mergeMobileRequests(state.mobileRequests, parsed.mobileRequests);
         await pushCurrentSnapshot();
       } else {
@@ -584,10 +595,12 @@
           const merged = Sync.mergeJobs(state.jobs, parsed.jobs);
           state.jobs = merged.jobs;
           state.events = Sync.mergeStatusEvents(state.events, parsed.events);
+          state.companyReviews = Sync.mergeCompanyReviews(state.companyReviews, parsed.companyReviews);
           state.mobileRequests = Sync.mergeMobileRequests(state.mobileRequests, parsed.mobileRequests);
         } else {
           state.jobs = parsed.jobs;
           state.events = parsed.events;
+          state.companyReviews = parsed.companyReviews || {};
           state.mobileRequests = parsed.mobileRequests;
         }
         state.dirty = false;
@@ -621,6 +634,7 @@
         const merged = Sync.mergeJobs(state.jobs, parsed.jobs);
         state.jobs = merged.jobs;
         state.events = Sync.mergeStatusEvents(state.events, parsed.events);
+        state.companyReviews = Sync.mergeCompanyReviews(state.companyReviews, parsed.companyReviews);
         state.mobileRequests = Sync.mergeMobileRequests(state.mobileRequests, parsed.mobileRequests);
         state.manifest = Object.assign({}, parsed.manifest || {}, state.manifest || {});
       }
@@ -744,10 +758,35 @@
     sendRemoteCommandNow(
       { intel_urls: [job.url] },
       state.lang === "id"
-        ? "✓ Masuk antrean Fetch Intel Desktop (≤20 detik)!"
-        : "✓ Queued for Desktop Fetch Intel (≤20s)!"
+        ? "Masuk antrean Fetch Intel Desktop (<=20 detik)!"
+        : "Queued for Desktop Fetch Intel (<=20s)!"
     );
     if (state.selectedJobKey) openJobSheet(job);
+  }
+
+  function queueRemoteCompanyCheck(job) {
+    if (!job || !job.company) return;
+    sendRemoteCommandNow(
+      { company_names: [job.company] },
+      state.lang === "id"
+        ? `Check Company (${job.company}) dikirim ke Desktop (<=20 detik)!`
+        : `Company check (${job.company}) queued for Desktop (<=20s)!`
+    );
+    if (state.selectedJobKey) openJobSheet(job);
+  }
+
+  function companyVerdictBadgeHtml(review) {
+    if (!review || !review.verdict) return "";
+    const map = {
+      green: { lbl: "Green Flag", cls: "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/80 dark:bg-emerald-950 dark:text-emerald-200" },
+      mixed: { lbl: "Mixed · Verify", cls: "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800/80 dark:bg-amber-950 dark:text-amber-200" },
+      red: { lbl: "Red Flag", cls: "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-800/80 dark:bg-rose-950 dark:text-rose-200" },
+      unknown: { lbl: "Unrated", cls: "border-zinc-200 bg-zinc-100 text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300" },
+    };
+    const m = map[review.verdict] || map.unknown;
+    const starSvg = '<svg class="h-3 w-3 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>';
+    const rat = review.rating ? ` <span class="inline-flex items-center gap-0.5 font-mono">${starSvg}${Number(review.rating).toFixed(1)}</span>` : "";
+    return `<span class="inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10.5px] font-medium ${m.cls}"><span>${m.lbl}</span>${rat}</span>`;
   }
 
   // ---------------- Rendering ----------------
@@ -965,6 +1004,7 @@
   function renderKanbanCardHtml(j) {
     const key = Sync.jobKey(j);
     const intel = Sync.parseIntel(j.intel_json);
+    const coRev = state.companyReviews[Sync.normalizeCompanyKey(j.company)];
     const isQueuedIntel = (state.mobileRequests.intel_urls || []).includes(Sync.normalizeUrl(j.url));
     const ageDays = daysSince(j.applied_at || j.updated_at);
     const ghosted = j.status === "applied" && ageDays >= 30;
@@ -990,6 +1030,7 @@
         <div class="mt-1 text-[13px] font-semibold leading-snug text-zinc-900 dark:text-zinc-100">${esc(j.title)}</div>
         <div class="mt-2 flex flex-wrap items-center gap-1">
           ${j.portal_stage ? statusBadgeHtml(j.portal_stage, j.status) : ""}
+          ${coRev ? companyVerdictBadgeHtml(coRev) : ""}
           ${ghosted ? `<span class="inline-flex items-center rounded border border-rose-200 bg-rose-50 px-1.5 py-0.5 text-[10.5px] font-medium text-rose-700 dark:border-rose-800/80 dark:bg-rose-950 dark:text-rose-200">Ghosted (${ageDays}d)</span>` : ""}
           ${j.interview_at ? `<span class="inline-flex items-center rounded border border-sky-200 bg-sky-50 px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-sky-700 dark:border-sky-800/80 dark:bg-sky-950 dark:text-sky-200">${esc(formatLocalTime(j.interview_at))}</span>` : ""}
           ${j.salary ? `<span class="inline-flex items-center rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10.5px] font-medium text-emerald-700 dark:border-emerald-800/80 dark:bg-emerald-950 dark:text-emerald-200">${esc(j.salary)}</span>` : ""}
@@ -1285,6 +1326,34 @@
       }</div>`;
     }
 
+    // Company Due Diligence card (exact Desktop parity, monochrome SVGs, zero emojis)
+    const coKey = Sync.normalizeCompanyKey(job.company);
+    const coRev = state.companyReviews[coKey];
+    const coBox = $("sheetCompanyBox");
+    const chkSvg = '<svg class="ico ico-sm mt-0.5 text-emerald-600 dark:text-emerald-400" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>';
+    const warnSvg = '<svg class="ico ico-sm mt-0.5 text-rose-600 dark:text-rose-300" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
+    if (coRev) {
+      const parts = [];
+      if (coRev.salary_estimate && coRev.salary_estimate.range) {
+        parts.push(`<div class="mt-2 flex items-center justify-between gap-2 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] dark:border-emerald-800/80 dark:bg-emerald-950"><span class="font-medium text-emerald-800 dark:text-emerald-200">Est. Salary: <span class="font-mono font-semibold">${esc(coRev.salary_estimate.range)}</span></span><span class="truncate text-[10.5px] text-emerald-700 dark:text-emerald-300">${esc(coRev.salary_estimate.source || "")}</span></div>`);
+      }
+      if ((coRev.green_flags || []).length) {
+        parts.push(`<div class="mt-2 flex flex-col gap-1">${coRev.green_flags.map((g) => `<div class="flex items-start gap-1.5 text-zinc-700 dark:text-zinc-300">${chkSvg}<span>${esc(g)}</span></div>`).join("")}</div>`);
+      }
+      if ((coRev.red_flags || []).length) {
+        parts.push(`<div class="mt-2 flex flex-col gap-1">${coRev.red_flags.map((r) => `<div class="flex items-start gap-1.5 text-rose-700 dark:text-rose-300">${warnSvg}<span>${esc(r)}</span></div>`).join("")}</div>`);
+      }
+      if ((coRev.sources || []).length) {
+        parts.push(`<div class="mt-2 flex flex-col gap-1.5">${coRev.sources.map((s) => `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer" class="flex items-center justify-between gap-2 rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-[11px] hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-900"><div class="min-w-0"><div class="font-medium text-zinc-800 dark:text-zinc-200">${esc(s.name)}${s.rating ? ` · ${Number(s.rating).toFixed(1)}/5` : ""}</div><div class="truncate text-[10.5px] text-zinc-500">${esc(s.snippet || s.url)}</div></div><span class="shrink-0 font-mono text-zinc-400">&nearr;</span></a>`).join("")}</div>`);
+      }
+      coBox.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-2"><div class="flex items-center gap-2"><span class="font-semibold text-zinc-800 dark:text-zinc-200">Company Due Diligence</span>${companyVerdictBadgeHtml(coRev)}</div><span class="font-mono text-[10.5px] text-zinc-400">Score ${Number(coRev.score || 0)}/100</span></div>${parts.join("")}`;
+    } else {
+      const coQueued = (state.mobileRequests.company_names || []).some((n) => n.toLowerCase() === String(job.company || "").toLowerCase());
+      coBox.innerHTML = `<div class="mb-1 font-semibold text-zinc-800 dark:text-zinc-200">Company Due Diligence</div><div class="text-zinc-500">${
+        coQueued ? "Queued for Desktop Company Check." : "Not checked yet. Click Check Company above to scan public reviews & salary range."
+      }</div>`;
+    }
+
     $("detailSheet").classList.remove("hidden");
   }
 
@@ -1475,6 +1544,22 @@
         created_at: now,
       },
     ];
+    state.companyReviews = {
+      acmecloudsystems: {
+        company: "Acme Cloud Systems",
+        company_key: "acmecloudsystems",
+        verdict: "green",
+        score: 84,
+        rating: 4.2,
+        review_count: 48,
+        has_external: true,
+        salary_estimate: { range: "Rp 18–26 jt", source: "Glassdoor", url: "https://example.com/reviews/acme" },
+        green_flags: ["Public reviews praise work-life balance & work environment", "Transparent salary & hybrid policy"],
+        red_flags: [],
+        sources: [{ name: "Glassdoor", rating: 4.2, reviews: 48, url: "https://example.com/reviews/acme", snippet: "Great engineering culture and competitive compensation." }],
+        checked_at: now,
+      },
+    };
     saveLocalCache();
     setSyncPill("ok", "Demo Mode");
     showToast("Demo data loaded");
@@ -1623,6 +1708,10 @@
     $("sheetQueueIntelBtn").addEventListener("click", () => {
       const job = state.jobs.find((j) => Sync.jobKey(j) === state.selectedJobKey);
       if (job) queueRemoteIntel(job);
+    });
+    $("sheetCheckCompanyBtn").addEventListener("click", () => {
+      const job = state.jobs.find((j) => Sync.jobKey(j) === state.selectedJobKey);
+      if (job) queueRemoteCompanyCheck(job);
     });
 
     $("toggleThemeBtn").addEventListener("click", () => {

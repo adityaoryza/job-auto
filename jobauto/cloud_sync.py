@@ -740,6 +740,38 @@ def save_mobile_requests(root_dir: Path, profile_id: str, req: dict[str, Any]) -
     p.write_text(json.dumps(req, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
+def _export_company_reviews(db_path: Path) -> dict[str, dict[str, Any]]:
+    if not db_path.is_file():
+        return {}
+    try:
+        return JobTracker(db_path).list_company_reviews()
+    except Exception:
+        return {}
+
+
+def merge_company_reviews_into_db(db_path: Path, cloud_reviews: dict[str, Any]) -> int:
+    if not isinstance(cloud_reviews, dict) or not cloud_reviews:
+        return 0
+    tr = JobTracker(db_path)
+    local = tr.list_company_reviews()
+    merged = 0
+    for ckey, cdata in cloud_reviews.items():
+        if not isinstance(cdata, dict):
+            continue
+        k = str(ckey or cdata.get("company_key") or "").strip().lower()
+        if not k:
+            continue
+        loc = local.get(k)
+        c_ts = str(cdata.get("checked_at") or "")
+        l_ts = str((loc or {}).get("checked_at") or "")
+        c_ext = bool(cdata.get("has_external"))
+        l_ext = bool((loc or {}).get("has_external"))
+        if (not loc) or (c_ext and not l_ext) or (c_ts > l_ts):
+            tr.save_company_review(k, str(cdata.get("company") or k), cdata)
+            merged += 1
+    return merged
+
+
 def _merge_mobile_requests(local_req: dict[str, Any], cloud_req: dict[str, Any]) -> dict[str, Any]:
     a = local_req if isinstance(local_req, dict) else {}
     b = cloud_req if isinstance(cloud_req, dict) else {}
@@ -760,6 +792,7 @@ def _merge_mobile_requests(local_req: dict[str, Any], cloud_req: dict[str, Any])
     if last_ful_at and (not req_at or last_ful_at >= req_at):
         return {
             "intel_urls": [],
+            "company_names": [],
             "request_sync": False,
             "request_search": False,
             "search_query": "",
@@ -779,8 +812,17 @@ def _merge_mobile_requests(local_req: dict[str, Any], cloud_req: dict[str, Any])
         if nu and nu not in seen:
             seen.add(nu)
             urls.append(nu)
+    cnames: list[str] = []
+    seen_c: set[str] = set()
+    raw_c = (list(a.get("company_names") or []) if a_active else []) + (list(b.get("company_names") or []) if b_active else [])
+    for rc in raw_c:
+        sc = str(rc or "").strip()
+        if sc and sc.lower() not in seen_c:
+            seen_c.add(sc.lower())
+            cnames.append(sc)
     return {
         "intel_urls": urls[:50],
+        "company_names": cnames[:25],
         "request_sync": bool((a.get("request_sync") if a_active else False) or (b.get("request_sync") if b_active else False)),
         "request_search": bool((a.get("request_search") if a_active else False) or (b.get("request_search") if b_active else False)),
         "search_query": str((a.get("search_query") if a_active else "") or (b.get("search_query") if b_active else "") or "").strip(),
@@ -876,6 +918,9 @@ def build_cloud_snapshot(root_dir: Path, *, profile_id: str | None = None) -> tu
                     ev_rows = _export_status_events(dbf)
                     if ev_rows:
                         zf.writestr(f"data/{dbf.stem}_events_snapshot.json", json.dumps(ev_rows, ensure_ascii=False))
+                    cr_map = _export_company_reviews(dbf)
+                    if cr_map:
+                        zf.writestr(f"data/{dbf.stem}_company_reviews.json", json.dumps(cr_map, ensure_ascii=False))
 
         # 4. Mobile Companion Remote Handoff state (if present for this profile)
         mreq_path = mobile_requests_path(root_dir, scoped_pid or "default")
@@ -884,6 +929,7 @@ def build_cloud_snapshot(root_dir: Path, *, profile_id: str | None = None) -> tu
                 mreq_obj = json.loads(mreq_path.read_text(encoding="utf-8"))
                 if isinstance(mreq_obj, dict) and (
                     mreq_obj.get("intel_urls")
+                    or mreq_obj.get("company_names")
                     or mreq_obj.get("request_sync")
                     or mreq_obj.get("request_search")
                     or mreq_obj.get("last_fulfilled_at")
@@ -1075,7 +1121,22 @@ def merge_cloud_snapshot(root_dir: Path, zip_bytes: bytes, *, profile_id: str = 
                 except Exception:
                     continue
 
-            # 6. Mobile Companion remote handoff commands (intel_urls, request_sync, request_search)
+            # 5b. Portable company_reviews cache -> merge into matching SQLite DB
+            if len(parts) == 2 and parts[0] == "data" and parts[1].endswith("_company_reviews.json"):
+                db_stem = parts[1][: -len("_company_reviews.json")]
+                if not db_stem:
+                    continue
+                db_path = (root_dir / "data" / f"{db_stem}.db").resolve()
+                if not str(db_path).startswith(str(root_resolved)):
+                    continue
+                try:
+                    c_cr = json.loads(zf.read(info).decode("utf-8"))
+                    if isinstance(c_cr, dict):
+                        merge_company_reviews_into_db(db_path, c_cr)
+                except Exception:
+                    continue
+
+            # 6. Mobile Companion remote handoff commands (intel_urls, company_names, request_sync, request_search)
             if raw_name == "data/mobile_requests.json":
                 try:
                     c_mreq = json.loads(zf.read(info).decode("utf-8"))

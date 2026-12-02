@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import csv
 import datetime
+import json
 import re
 import sqlite3
 from contextlib import contextmanager
@@ -157,6 +158,16 @@ class JobTracker:
                 """
             )
             conn.execute("CREATE INDEX IF NOT EXISTS idx_status_events_created ON status_events(created_at DESC)")
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS company_reviews (
+                    company_key TEXT PRIMARY KEY,
+                    company_name TEXT NOT NULL DEFAULT '',
+                    review_json TEXT NOT NULL DEFAULT '{}',
+                    updated_at TEXT NOT NULL DEFAULT ''
+                )
+                """
+            )
 
     def upsert_job(
         self,
@@ -934,4 +945,63 @@ class JobTracker:
                         "updated_at": j.updated_at,
                     }
                 )
+        return out
+
+    def get_company_review(self, company_key: str) -> dict[str, Any] | None:
+        key = (company_key or "").strip().lower()
+        if not key:
+            return None
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT company_key, company_name, review_json, updated_at FROM company_reviews WHERE company_key=?",
+                (key,),
+            ).fetchone()
+            if not row:
+                return None
+            try:
+                data = json.loads(row["review_json"] or "{}")
+                if isinstance(data, dict):
+                    data.setdefault("company_key", row["company_key"])
+                    data.setdefault("company", row["company_name"])
+                    data.setdefault("checked_at", row["updated_at"])
+                    return data
+            except Exception:
+                return None
+        return None
+
+    def save_company_review(self, company_key: str, company_name: str, payload: dict[str, Any]) -> None:
+        key = (company_key or "").strip().lower()
+        if not key:
+            return
+        now = str(payload.get("checked_at") or _utc_now())
+        raw = json.dumps(payload, ensure_ascii=False)
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO company_reviews (company_key, company_name, review_json, updated_at)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT(company_key) DO UPDATE SET
+                    company_name=excluded.company_name,
+                    review_json=excluded.review_json,
+                    updated_at=excluded.updated_at
+                """,
+                (key, company_name or "", raw, now),
+            )
+
+    def list_company_reviews(self) -> dict[str, dict[str, Any]]:
+        out: dict[str, dict[str, Any]] = {}
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT company_key, company_name, review_json, updated_at FROM company_reviews"
+            ).fetchall()
+            for r in rows:
+                try:
+                    data = json.loads(r["review_json"] or "{}")
+                    if isinstance(data, dict):
+                        data.setdefault("company_key", r["company_key"])
+                        data.setdefault("company", r["company_name"])
+                        data.setdefault("checked_at", r["updated_at"])
+                        out[str(r["company_key"])] = data
+                except Exception:
+                    continue
         return out

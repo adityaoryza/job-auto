@@ -2277,6 +2277,68 @@ class TestTrackerAndStudioApi(unittest.TestCase):
                 self.assertFalse(back["request_sync"])
                 self.assertEqual(back["last_fulfilled_summary"], "Done")
 
+    def test_v2110_company_due_diligence_and_salary_estimate(self) -> None:
+        """v2.11.0: Global+ID green/red flag scanner, salary extraction, SQLite cache, and Cloud Sync merge."""
+        import zipfile
+        from jobauto.company_review import (
+            analyze_internal_company_signals,
+            compute_company_verdict,
+            normalize_company_key,
+        )
+        from jobauto.cloud_sync import build_cloud_snapshot, merge_cloud_snapshot
+
+        # 1. Red flag detection (Indonesian + English clauses)
+        g_red, r_red, d_red = analyze_internal_company_signals(
+            "PT Toxic Example",
+            job_dict={"description": "Syarat tahan ijazah asli dan ada penalti resign 12 bulan. Unpaid overtime expected."},
+        )
+        v_red = compute_company_verdict("PT Toxic Example", green_flags=g_red, red_flags=r_red, internal_delta=d_red)
+        self.assertEqual(v_red["verdict"], "red")
+        self.assertGreaterEqual(len(v_red["red_flags"]), 2)
+
+        # 2. Green flag + global rating + multi-currency salary extraction from snippets
+        g_ok, r_ok, d_ok = analyze_internal_company_signals(
+            "Acme Global Tech",
+            job_dict={"description": "Full remote, health insurance, learning budget, and performance bonus.", "work_mode": "remote"},
+        )
+        v_ok = compute_company_verdict(
+            "Acme Global Tech",
+            sources=[
+                {
+                    "name": "Glassdoor",
+                    "rating": 4.3,
+                    "reviews": 120,
+                    "url": "https://example.com/glassdoor/acme",
+                    "snippet": "Great work-life balance and competitive salary Rp 20 - 30 jt per month.",
+                }
+            ],
+            green_flags=g_ok,
+            red_flags=r_ok,
+            internal_delta=d_ok,
+        )
+        self.assertEqual(v_ok["verdict"], "green")
+        self.assertEqual(v_ok["rating"], 4.3)
+        self.assertIsNotNone(v_ok["salary_estimate"])
+        self.assertIn("20", v_ok["salary_estimate"]["range"])
+
+        # 3. SQLite company_reviews cache + Cloud Sync ZIP roundtrip
+        with tempfile.TemporaryDirectory() as tmp1, tempfile.TemporaryDirectory() as tmp2:
+            r1, r2 = Path(tmp1), Path(tmp2)
+            (r1 / "data").mkdir(parents=True)
+            (r2 / "data").mkdir(parents=True)
+            tr1 = JobTracker(r1 / "data" / "jobs.db")
+            ckey = normalize_company_key("Acme Global Tech")
+            tr1.save_company_review(ckey, "Acme Global Tech", v_ok)
+            zbytes, _ = build_cloud_snapshot(r1, profile_id="default")
+            with zipfile.ZipFile(io.BytesIO(zbytes), "r") as zf:
+                self.assertIn("data/jobs_company_reviews.json", zf.namelist())
+            merge_cloud_snapshot(r2, zbytes, profile_id="default")
+            tr2 = JobTracker(r2 / "data" / "jobs.db")
+            restored = tr2.get_company_review(ckey)
+            self.assertIsNotNone(restored)
+            self.assertEqual(restored["verdict"], "green")
+            self.assertEqual(restored["rating"], 4.3)
+
 
 if __name__ == "__main__":
     unittest.main()

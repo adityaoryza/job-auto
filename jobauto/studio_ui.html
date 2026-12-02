@@ -1612,6 +1612,11 @@
           class="inline-flex h-8 items-center rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700">Find Manager</a>
         <button id="jdIntelBtn" onclick="fetchJobIntel(this)" title="Inspect applicants, posted date, hidden salary &amp; hiring team"
           class="inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700">Fetch Intel</button>
+        <button id="jdCompanyBtn" onclick="runCompanyCheck(this)" title="Check public company reviews &amp; green/red flag signals"
+          class="inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700">
+          <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <span>Check Company</span>
+        </button>
       </div>
 
       <!-- Job Intel Report Card (Live Progress + Structured Metadata) -->
@@ -1625,6 +1630,23 @@
           <span id="jdIntelStatusText">Scanning job page...</span>
         </div>
         <div id="jdIntelGrid" class="mt-2 grid grid-cols-2 gap-2 text-[11.5px]"></div>
+      </div>
+
+      <!-- Company Due Diligence Card (Green / Red Flag Signals + Public Reviews) -->
+      <div id="jdCompanyCard" class="hidden rounded-lg border border-zinc-200 bg-zinc-50/90 p-3 dark:border-zinc-800 dark:bg-zinc-950/60">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <svg class="ico ico-sm text-zinc-500" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            <span class="text-xs font-semibold text-zinc-800 dark:text-zinc-200">Company Due Diligence</span>
+            <span id="jdCompanyVerdict"></span>
+          </div>
+          <span id="jdCompanyMeta" class="font-mono text-[10.5px] text-zinc-400"></span>
+        </div>
+        <div id="jdCompanyStatus" class="mt-1.5 hidden items-center gap-2 text-xs text-blue-700 dark:text-blue-300">
+          <span class="h-2 w-2 shrink-0 rounded-full bg-blue-500 animate-pulse"></span>
+          <span id="jdCompanyStatusText">Scanning public company reviews...</span>
+        </div>
+        <div id="jdCompanyBody" class="mt-2 flex flex-col gap-2 text-[11.5px]"></div>
       </div>
 
       <!-- CV vs JD Skill Gap -->
@@ -5257,6 +5279,7 @@
         if (!res.ok || !res.job) { toast(res.error || 'Job not found', 'error'); return false; }
         activeDetailJob = res.job;
         renderJobDetail(res.job);
+        loadCompanyReview(res.job);
         document.getElementById('jobDetailBackdrop').classList.remove('hidden');
         const dr = document.getElementById('jobDetailDrawer');
         dr.classList.remove('hidden');
@@ -5270,6 +5293,97 @@
       const dr = document.getElementById('jobDetailDrawer');
       dr.classList.add('hidden');
       dr.classList.remove('flex');
+    }
+
+    function companyVerdictBadgeHtml(review) {
+      if (!review || !review.verdict) return '';
+      const v = String(review.verdict);
+      const map = {
+        green: { lbl: 'Green Flag', cls: 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/80 dark:bg-emerald-950 dark:text-emerald-200' },
+        mixed: { lbl: 'Mixed · Verify', cls: 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800/80 dark:bg-amber-950 dark:text-amber-200' },
+        red: { lbl: 'Red Flag', cls: 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-800/80 dark:bg-rose-950 dark:text-rose-200' },
+        unknown: { lbl: 'Unrated', cls: 'border-zinc-200 bg-zinc-100 text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300' },
+      };
+      const m = map[v] || map.unknown;
+      const starSvg = '<svg class="h-3 w-3 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>';
+      const rat = review.rating ? ` <span class="inline-flex items-center gap-0.5 font-mono">${starSvg}${Number(review.rating).toFixed(1)}</span>` : '';
+      return `<span class="inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10.5px] font-medium ${m.cls}"><span>${m.lbl}</span>${rat}</span>`;
+    }
+
+    function renderCompanyReviewCard(review) {
+      const card = document.getElementById('jdCompanyCard');
+      const vEl = document.getElementById('jdCompanyVerdict');
+      const mEl = document.getElementById('jdCompanyMeta');
+      const bEl = document.getElementById('jdCompanyBody');
+      if (!card || !review) return;
+      card.classList.remove('hidden');
+      vEl.innerHTML = companyVerdictBadgeHtml(review);
+      const parts = [`Score ${Number(review.score || 0)}/100`];
+      if (review.review_count) parts.push(`${review.review_count} reviews`);
+      if (review.checked_at && review.has_external) parts.push(formatLocalDateTime(review.checked_at));
+      mEl.textContent = parts.join(' · ');
+
+      const chkSvg = '<svg class="ico ico-sm mt-0.5 text-emerald-600 dark:text-emerald-400" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>';
+      const warnSvg = '<svg class="ico ico-sm mt-0.5 text-rose-600 dark:text-rose-300" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
+      const blocks = [];
+
+      if (review.salary_estimate && review.salary_estimate.range) {
+        const se = review.salary_estimate;
+        blocks.push(`<div class="flex items-center justify-between gap-2 rounded-md border border-emerald-200 bg-emerald-50/70 px-2.5 py-1.5 text-[11px] dark:border-emerald-800/80 dark:bg-emerald-950/60"><span class="font-medium text-emerald-800 dark:text-emerald-200">Est. Salary Range: <span class="font-mono font-semibold">${esc(se.range)}</span></span><span class="truncate text-[10.5px] text-emerald-700/80 dark:text-emerald-300/80">${esc(se.source || '')}</span></div>`);
+      }
+
+      if ((review.green_flags || []).length) {
+        blocks.push(`<div class="flex flex-col gap-1">${review.green_flags.map(g => `<div class="flex items-start gap-1.5 text-zinc-700 dark:text-zinc-300">${chkSvg}<span>${esc(g)}</span></div>`).join('')}</div>`);
+      }
+      if ((review.red_flags || []).length) {
+        blocks.push(`<div class="flex flex-col gap-1">${review.red_flags.map(r => `<div class="flex items-start gap-1.5 text-rose-700 dark:text-rose-300">${warnSvg}<span>${esc(r)}</span></div>`).join('')}</div>`);
+      }
+      if ((review.sources || []).length) {
+        const srcHtml = review.sources.map(s => `
+          <a href="${esc(s.url)}" target="_blank" rel="noopener"
+            class="flex items-center justify-between gap-2 rounded-md border border-zinc-200 bg-white px-2.5 py-1.5 text-[11px] transition hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-700">
+            <div class="min-w-0">
+              <div class="font-medium text-zinc-800 dark:text-zinc-200">${esc(s.name)}${s.rating ? ` · ${Number(s.rating).toFixed(1)}/5` : ''}${s.reviews ? ` (${s.reviews})` : ''}</div>
+              <div class="truncate text-[10.5px] text-zinc-500">${esc(s.snippet || s.url)}</div>
+            </div>
+            <span class="shrink-0 font-mono text-zinc-400">&nearr;</span>
+          </a>`).join('');
+        blocks.push(`<div class="mt-1 flex flex-col gap-1.5"><div class="text-[10.5px] font-semibold uppercase tracking-wider text-zinc-400">Public Sources</div>${srcHtml}</div>`);
+      } else {
+        blocks.push(`<div class="text-[11px] text-zinc-500">${review.has_external ? 'No external reviews matched.' : 'Internal JD &amp; history signals only. Click Check Company to scan public reviews.'}</div>`);
+      }
+      bEl.innerHTML = blocks.join('');
+    }
+
+    async function loadCompanyReview(job) {
+      const card = document.getElementById('jdCompanyCard');
+      if (!card || !job || !job.company) return;
+      try {
+        const res = await api(`/api/company/review?company=${encodeURIComponent(job.company)}&job_id=${encodeURIComponent(job.id || '')}`);
+        if (res && res.ok && res.review) renderCompanyReviewCard(res.review);
+      } catch (_e) {}
+    }
+
+    async function runCompanyCheck(btn) {
+      if (!activeDetailJob) return;
+      const st = document.getElementById('jdCompanyStatus');
+      const card = document.getElementById('jdCompanyCard');
+      if (card) card.classList.remove('hidden');
+      if (st) { st.classList.remove('hidden'); st.classList.add('flex'); }
+      try {
+        const res = await withBtnLoading(btn, () => api('/api/company/check', {
+          method: 'POST',
+          body: JSON.stringify({ company: activeDetailJob.company, job_id: activeDetailJob.id, force: true }),
+        }), 'Checking...');
+        if (res && res.ok && res.review) {
+          renderCompanyReviewCard(res.review);
+          toast(`Company check: ${res.review.verdict.toUpperCase()} (${res.review.score}/100)`, 'ok');
+        } else {
+          toast((res && res.error) || 'Company check failed', 'error');
+        }
+      } finally {
+        if (st) { st.classList.add('hidden'); st.classList.remove('flex'); }
+      }
     }
 
     function renderJobDetail(j) {

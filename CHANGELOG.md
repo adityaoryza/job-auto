@@ -4,6 +4,18 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.11.0] - 2026-12-02
+
+### Added
+- **Company Due Diligence (Green Flag / Red Flag Checker & Estimated Salary Range)**:
+  - **Layer 1 (Instant, offline, global + Indonesian rules):** Automatically scans Job Descriptions, Job Intel, and your own historical outcomes with that company for green flags (transparent salary, remote/hybrid, health/benefits, learning budget, responsive HR) and red flags (diploma/passport withholding, resignation penalties/bonds, upfront fee scams, unpaid overtime, ghosting).
+  - **Layer 2 (1-click `Check Company` via Chrome CDP):** Queries public review sources globally (Glassdoor, Indeed, Blind, Kununu, AmbitionBox, JobStreet Reviews, Reddit, Trustpilot) with real clickable source links and honest `has_external` transparency (never fabricates ratings).
+  - **Estimated Company Salary Range:** Surfaces real salary ranges found either from other listings at the same company in your DB or extracted from public review snippets (multi-currency: IDR/Rp, USD, SGD, MYR, EUR, GBP).
+  - **Cross-Device Cache & Remote Trigger:** Cached per company in SQLite (`company_reviews`), synced automatically via Google Drive to the **Web / Mobile Companion**, and triggerable remotely from your phone (`Check Company`).
+
+### Improved
+- **Mobile Companion Full Responsive & Zero-Slop Audit**: Verified across `360×740`, `390×844`, `768×1024`, and `1440×900` with crisp Desktop `studio.css` parity, monochrome SVG icons (zero emojis), iPhone notch/home-indicator safe-area padding, iOS `16px` anti-zoom inputs, and balanced 2-column mobile filter grids.
+
 ## [2.10.3] - 2026-12-02
 
 ### Fixed
