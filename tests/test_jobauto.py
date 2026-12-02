@@ -2260,7 +2260,16 @@ class TestTrackerAndStudioApi(unittest.TestCase):
             # 4. Persisted per profile and re-packed into next Desktop snapshot
             loaded = load_mobile_requests(root, "default")
             self.assertTrue(loaded.get("request_sync"))
-            save_mobile_requests(root, "default", {**loaded, "request_sync": False, "last_fulfilled_at": "2026-12-02T07:12:00+00:00", "last_fulfilled_summary": "Done"})
+            save_mobile_requests(root, "default", {**loaded, "request_sync": False, "request_search": False, "intel_urls": [], "last_fulfilled_at": "2026-12-02T07:12:00+00:00", "last_fulfilled_summary": "Done"})
+
+            # 5. Anti-loop guard: re-merging the OLD mobile ZIP (requested_at=07:10 < last_fulfilled_at=07:12)
+            # MUST NOT resurrect request_sync=True!
+            remerged = merge_cloud_snapshot(root, buf.getvalue(), profile_id="default")
+            mreq_after = remerged.get("mobile_requests") or {}
+            self.assertFalse(mreq_after.get("request_sync"))
+            self.assertFalse(mreq_after.get("request_search"))
+            self.assertEqual(mreq_after.get("intel_urls"), [])
+
             z_next, _ = build_cloud_snapshot(root, profile_id="default")
             with zipfile.ZipFile(io.BytesIO(z_next), "r") as zf:
                 self.assertIn("data/mobile_requests.json", zf.namelist())

@@ -363,15 +363,6 @@
   function mergeMobileRequests(localReq, cloudReq) {
     const a = localReq && typeof localReq === "object" ? localReq : {};
     const b = cloudReq && typeof cloudReq === "object" ? cloudReq : {};
-    const urlSet = new Set();
-    for (const u of [...(a.intel_urls || []), ...(b.intel_urls || [])]) {
-      const nu = normalizeUrl(u);
-      if (nu) urlSet.add(nu);
-    }
-    const reqSync = Boolean(a.request_sync || b.request_sync);
-    const reqSearch = Boolean(a.request_search || b.request_search);
-    const searchQuery = String(a.search_query || b.search_query || "").trim();
-    const reqAt = [String(a.requested_at || ""), String(b.requested_at || "")].sort().pop() || "";
     const fulA = String(a.last_fulfilled_at || "");
     const fulB = String(b.last_fulfilled_at || "");
     const lastFulfilledAt = fulA >= fulB ? fulA : fulB;
@@ -379,11 +370,36 @@
       fulA >= fulB
         ? String(a.last_fulfilled_summary || b.last_fulfilled_summary || "")
         : String(b.last_fulfilled_summary || a.last_fulfilled_summary || "");
+    const reqA = String(a.requested_at || "");
+    const reqB = String(b.requested_at || "");
+    const reqAt = reqA >= reqB ? reqA : reqB;
+
+    // Anti-loop guard: if Desktop already fulfilled at or after requested_at, do not resurrect old flags
+    if (lastFulfilledAt && (!reqAt || lastFulfilledAt >= reqAt)) {
+      return {
+        intel_urls: [],
+        request_sync: false,
+        request_search: false,
+        search_query: "",
+        requested_at: reqAt,
+        last_fulfilled_at: lastFulfilledAt,
+        last_fulfilled_summary: lastFulfilledSummary,
+      };
+    }
+
+    const aActive = Boolean(reqA && (!lastFulfilledAt || reqA > lastFulfilledAt));
+    const bActive = Boolean(reqB && (!lastFulfilledAt || reqB > lastFulfilledAt));
+    const urlSet = new Set();
+    const rawUrls = [...(aActive ? a.intel_urls || [] : []), ...(bActive ? b.intel_urls || [] : [])];
+    for (const u of rawUrls) {
+      const nu = normalizeUrl(u);
+      if (nu) urlSet.add(nu);
+    }
     return {
       intel_urls: Array.from(urlSet).slice(0, 50),
-      request_sync: reqSync,
-      request_search: reqSearch,
-      search_query: searchQuery,
+      request_sync: Boolean((aActive && a.request_sync) || (bActive && b.request_sync)),
+      request_search: Boolean((aActive && a.request_search) || (bActive && b.request_search)),
+      search_query: String((aActive && a.search_query) || (bActive && b.search_query) || "").trim(),
       requested_at: reqAt,
       last_fulfilled_at: lastFulfilledAt,
       last_fulfilled_summary: lastFulfilledSummary,

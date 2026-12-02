@@ -743,13 +743,6 @@ def save_mobile_requests(root_dir: Path, profile_id: str, req: dict[str, Any]) -
 def _merge_mobile_requests(local_req: dict[str, Any], cloud_req: dict[str, Any]) -> dict[str, Any]:
     a = local_req if isinstance(local_req, dict) else {}
     b = cloud_req if isinstance(cloud_req, dict) else {}
-    urls: list[str] = []
-    seen: set[str] = set()
-    for raw_u in list(a.get("intel_urls") or []) + list(b.get("intel_urls") or []):
-        nu = normalize_url(str(raw_u or ""))
-        if nu and nu not in seen:
-            seen.add(nu)
-            urls.append(nu)
     ful_a = str(a.get("last_fulfilled_at") or "")
     ful_b = str(b.get("last_fulfilled_at") or "")
     last_ful_at = ful_a if ful_a >= ful_b else ful_b
@@ -758,12 +751,40 @@ def _merge_mobile_requests(local_req: dict[str, Any], cloud_req: dict[str, Any])
         if ful_a >= ful_b
         else str(b.get("last_fulfilled_summary") or a.get("last_fulfilled_summary") or "")
     )
+    req_a = str(a.get("requested_at") or "")
+    req_b = str(b.get("requested_at") or "")
+    req_at = max(req_a, req_b)
+
+    # Critical anti-loop guard: if Desktop already fulfilled at or after requested_at,
+    # stale cloud flags MUST NOT resurrect the completed request!
+    if last_ful_at and (not req_at or last_ful_at >= req_at):
+        return {
+            "intel_urls": [],
+            "request_sync": False,
+            "request_search": False,
+            "search_query": "",
+            "requested_at": req_at,
+            "last_fulfilled_at": last_ful_at,
+            "last_fulfilled_summary": last_ful_sum,
+        }
+
+    # Only take pending flags from sides whose requested_at is strictly newer than last_ful_at
+    a_active = bool(req_a and (not last_ful_at or req_a > last_ful_at))
+    b_active = bool(req_b and (not last_ful_at or req_b > last_ful_at))
+    urls: list[str] = []
+    seen: set[str] = set()
+    raw_urls = (list(a.get("intel_urls") or []) if a_active else []) + (list(b.get("intel_urls") or []) if b_active else [])
+    for raw_u in raw_urls:
+        nu = normalize_url(str(raw_u or ""))
+        if nu and nu not in seen:
+            seen.add(nu)
+            urls.append(nu)
     return {
         "intel_urls": urls[:50],
-        "request_sync": bool(a.get("request_sync") or b.get("request_sync")),
-        "request_search": bool(a.get("request_search") or b.get("request_search")),
-        "search_query": str(a.get("search_query") or b.get("search_query") or "").strip(),
-        "requested_at": max(str(a.get("requested_at") or ""), str(b.get("requested_at") or "")),
+        "request_sync": bool((a.get("request_sync") if a_active else False) or (b.get("request_sync") if b_active else False)),
+        "request_search": bool((a.get("request_search") if a_active else False) or (b.get("request_search") if b_active else False)),
+        "search_query": str((a.get("search_query") if a_active else "") or (b.get("search_query") if b_active else "") or "").strip(),
+        "requested_at": req_at,
         "last_fulfilled_at": last_ful_at,
         "last_fulfilled_summary": last_ful_sum,
     }

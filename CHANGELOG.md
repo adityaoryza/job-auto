@@ -4,6 +4,11 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.10.3] - 2026-12-02
+
+### Fixed
+- **Fixed Infinite Remote Sync Loop (`_merge_mobile_requests` Anti-Loop Guard)**: Previously, pulling the cloud snapshot right after fulfilling a Mobile Companion `request_sync` command could OR the older cloud `request_sync: true` back on top of the fulfilled local state, causing Desktop to re-trigger Portal Sync in a loop. Both Desktop (`cloud_sync.py`) and Web Companion (`sync-engine.js`) now enforce `last_fulfilled_at >= requested_at` so completed remote commands can never resurrect.
+
 ## [2.10.2] - 2026-12-02
 
 ### Improved
