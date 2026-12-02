@@ -69,13 +69,85 @@ class LinkedInAdapter(BaseAdapter):
         )
         page.goto(url, wait_until="domcontentloaded", timeout=35000)
         try:
-            page.wait_for_selector("a[href*='/jobs/view/']", timeout=6500)
+            page.wait_for_selector(
+                "[componentkey^='job-card-component-ref-'], li[data-occludable-job-id], a[href*='/jobs/view/']",
+                timeout=7500,
+            )
         except Exception:
-            page.wait_for_timeout(2000)
+            page.wait_for_timeout(2500)
 
         blocker = detect_blocker(page)
         if blocker:
             raise RuntimeError(blocker)
+
+        # Scroll left results pane to hydrate lazy cards
+        try:
+            page.evaluate(
+                """() => {
+                    const panes = document.querySelectorAll('.scaffold-layout__list, main, [role="main"]');
+                    for (const el of panes) {
+                        if (el && el.scrollHeight > el.clientHeight + 80) el.scrollTop = Math.min(el.scrollHeight, 1400);
+                    }
+                }"""
+            )
+            page.wait_for_timeout(700)
+        except Exception:
+            pass
+
+        # Strategy 1: LinkedIn 2026 /jobs/search-results/ React cards ([componentkey^="job-card-component-ref-"])
+        try:
+            ck_items = page.evaluate(
+                """(limit) => {
+                    const out = [];
+                    const seen = new Set();
+                    const cards = Array.from(document.querySelectorAll('[componentkey^="job-card-component-ref-"]'));
+                    for (const card of cards) {
+                        const ck = card.getAttribute('componentkey') || '';
+                        const m = ck.match(/job-card-component-ref-(\\d+)/);
+                        if (!m || seen.has(m[1])) continue;
+                        const rawTxt = (card.innerText || '').trim();
+                        if (!rawTxt) continue;
+                        const lines = rawTxt.split(/\\n+/).map(s => s.trim()).filter(Boolean);
+                        if (!lines.length) continue;
+                        seen.add(m[1]);
+                        let title = lines[0].replace(/^Selected,\\s*/i, '').replace(/\\s*\\(Verified job\\)\\s*$/i, '').trim();
+                        let company = '';
+                        let loc = '';
+                        for (let i = 1; i < lines.length; i++) {
+                            const ln = lines[i].replace(/\\s*\\(Verified job\\)\\s*$/i, '').trim();
+                            if (!ln || ln.toLowerCase() === title.toLowerCase()) continue;
+                            if (!company) {
+                                company = ln;
+                            } else if (!loc) {
+                                loc = ln;
+                                break;
+                            }
+                        }
+                        if (title) {
+                            out.push({ id: m[1], title, company, loc, txt: rawTxt.slice(0, 320) });
+                            if (out.length >= limit) break;
+                        }
+                    }
+                    return out;
+                }""",
+                max_results,
+            )
+            if ck_items:
+                return [
+                    JobListing(
+                        platform=self.name,
+                        external_id=str(it["id"]),
+                        title=str(it["title"]),
+                        company=str(it.get("company") or "Unknown"),
+                        location=str(it.get("loc") or location),
+                        url=f"https://www.linkedin.com/jobs/view/{it['id']}/",
+                        easy_apply=("easy apply" in str(it.get("txt", "")).lower()) or easy_apply_only,
+                        snippet=str(it.get("txt") or ""),
+                    )
+                    for it in ck_items
+                ]
+        except Exception:
+            pass
 
         card_selectors = (
             "li[data-occludable-job-id]",
@@ -93,7 +165,7 @@ class LinkedInAdapter(BaseAdapter):
                 cards = loc
                 break
         if cards is None:
-            # Resilient fallback: extract directly from job links if LinkedIn renamed list item classes
+            # Resilient fallback: walk up parent container (<=450 chars) so company + location are captured too
             try:
                 raw_items = page.evaluate(
                     """(limit) => {
@@ -104,12 +176,25 @@ class LinkedInAdapter(BaseAdapter):
                             const m = href.match(/\\/jobs\\/view\\/(\\d+)/);
                             if (!m || seen.has(m[1])) continue;
                             seen.add(m[1]);
-                            const card = a.closest('li, [data-job-id], [data-occludable-job-id], article, div') || a.parentElement;
+                            let card = a;
+                            for (let i = 0; i < 6 && card.parentElement; i++) {
+                                const pt = (card.parentElement.innerText || '').trim();
+                                if (pt.length <= 450) card = card.parentElement; else break;
+                            }
                             const txt = ((card && card.innerText) || a.innerText || '').trim();
                             const lines = txt.split(/\\n+/).map(s => s.trim()).filter(Boolean);
                             const title = (a.innerText || lines[0] || '').trim().split('\\n')[0].trim();
-                            const company = lines.length > 1 ? lines[1] : '';
-                            const loc = lines.length > 2 ? lines[2] : '';
+                            let company = '';
+                            let loc = '';
+                            for (const ln of lines) {
+                                if (!ln || ln.toLowerCase() === title.toLowerCase()) continue;
+                                if (!company && !/^(promoted|easy apply|full-time|part-time|on-site|remote|hybrid|save|apply)$/i.test(ln)) {
+                                    company = ln;
+                                } else if (company && !loc) {
+                                    loc = ln;
+                                    break;
+                                }
+                            }
                             if (title) out.push({ id: m[1], title, company, loc, txt: txt.slice(0, 300) });
                             if (out.length >= limit) break;
                         }

@@ -4,6 +4,20 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.4.4] - 2026-12-02
+
+### Added
+- **Inline LinkedIn `Hiring Posts Feed` Scraper & Panel (`POST /api/hiring-posts`)**: Clicking `Hiring Posts Feed` now actively scans LinkedIn Content Search in background minimized Chrome, filters out job-seeker posts, and renders structured hiring post cards directly inside `Scan Jobs` (Author, Headline, Post snippet, `DM Author ↗`, `Apply Link ↗`, `+ Track`, and `Open in Chrome ↗`).
+- **Transparent `Job Intel Report` Card in Job Detail Drawer**: `Fetch Intel` now displays live step-by-step scanning progress, a dedicated structured report grid (`Signal`, `Applicants`, `Posted`, `Hidden Salary`, `HR Activity`, `Hiring Manager DM`, `Last Checked`), explicit blocker/non-job URL diagnostics, and automatic JD replacement when a fuller description is fetched (refreshing Skill Match % immediately).
+
+### Fixed
+- **Exact Platform `applied_at` Dates**: Hardened `parse_applied_date_iso()` (preferring explicit `applied/dilamar/dikirim` clauses, absolute dates before relative, and requiring `ago|lalu` for `m/h` tokens so `"10m"` / `"24h"` never match as today) and updated `JobTracker.apply_portal_sync()` to overwrite inaccurate sync-time timestamps with the exact date scraped from each portal.
+- **Strict Gmail HR Matching & Role Disambiguation**: Expanded `_GENERIC_BRAND_WORDS` (e.g. `software`, `system`, `data`, `engineering`) and preserved 1-character leading tokens (fixing `"M+ Software"` false matches), skipped `"Program Magang"` emails for non-intern roles, and disambiguated multi-application companies by title overlap instead of promoting every role at once.
+- **Same-Platform Deduplication (`Glints` & `Indeed`)**: Deduplicated `upsert_job()` and `apply_portal_sync()` by `(platform, role_company_fingerprint)` so already-applied Glints jobs and synthetic Indeed placeholder `jk` IDs never reappear as duplicate `new` cards.
+- **LinkedIn 2026 Search & Dealls Search Scrapers**: Updated `LinkedInAdapter` to read LinkedIn's new `[componentkey^="job-card-component-ref-"]` cards (fixing `1 found` and `"Unknown"` company) and filtered `DeallsAdapter` to job detail links (`a[href*='/loker/'][href*='~']`) instead of category nav links.
+- **Kalibrr `For offer` Stage, Reach-Out False Positives & Persistent `✓ Tracked` Flag**: Mapped Kalibrr `"For offer"` to `offer`, preserved `tracked_job_id` across LinkedIn Inbox re-syncs in `save_reachouts()`, filtered out peer internship inquiries (`"may i ask"`), and blocked conversational text from leaking into reach-out `role` extraction.
+- **Windows Chrome Foreground Restore**: Added Win32 `ShowWindow`/`SetForegroundWindow` restore on `/api/browser/open-url` plus a confirmation toast so clicking external links or `Open in Chrome ↗` visibly surfaces the Chrome window.
+
 ## [2.4.3] - 2026-12-02
 
 ### Fixed

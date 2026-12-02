@@ -67,17 +67,20 @@ class DeallsAdapter(BaseAdapter):
         if blocker:
             raise RuntimeError(blocker)
 
-        anchors = page.locator("a[href*='/loker/']")
+        # Target actual Dealls job detail links (slug contains '~'), skipping /loker/posisi/* category nav links
+        anchors = page.locator("a[href*='/loker/'][href*='~']")
+        if anchors.count() == 0:
+            anchors = page.locator("a[href*='/loker/']")
         results: list[JobListing] = []
         seen: set[str] = set()
-        total = min(anchors.count(), max_results * 2)
+        total = min(anchors.count(), max_results * 3)
         for idx in range(total):
             if len(results) >= max_results:
                 break
             card = anchors.nth(idx)
             try:
                 href = card.get_attribute("href") or ""
-                if not href or href.rstrip("/") == "/loker":
+                if not href or href.rstrip("/") == "/loker" or "~" not in href:
                     continue
                 if href.startswith("/"):
                     href = "https://dealls.com" + href
@@ -88,22 +91,30 @@ class DeallsAdapter(BaseAdapter):
 
                 title = extract_text_first(card, ("h2", "h3", "[class*='title' i]"))
                 company = extract_text_first(card, ("[class*='company' i]", "p", "span"))
-                snippet = " ".join((card.inner_text(timeout=1200) or "").split())[:350]
-                if not title and snippet:
-                    title = snippet.split("•")[0][:80].strip()
+                raw_lines = [l.strip() for l in (card.inner_text(timeout=1200) or "").splitlines() if l.strip()]
+                snippet = " ".join(raw_lines)[:350]
+                if not title and raw_lines:
+                    title = raw_lines[0][:90]
                 if not title:
                     continue
                 slug = clean_url.split("/")[-1]
                 if not company or company == title:
-                    parts = slug.split("~")
-                    company = parts[-1].replace("-", " ").title() if len(parts) > 1 else "Dealls Employer"
+                    if len(raw_lines) > 1 and raw_lines[1] != title:
+                        company = raw_lines[1][:90]
+                    else:
+                        parts = slug.split("~")
+                        company = parts[-1].replace("-", " ").title() if len(parts) > 1 else "Dealls Employer"
+                loc_found = next(
+                    (l for l in raw_lines if "•" in l or any(c in l.lower() for c in ("jakarta", "yogyakarta", "bandung", "surabaya", "remote", "tangerang", "bali", "indonesia"))),
+                    location or "Indonesia",
+                )
                 results.append(
                     JobListing(
                         platform=self.name,
                         external_id=slug,
                         title=title,
                         company=company,
-                        location=location or "Indonesia",
+                        location=loc_found[:100],
                         url=clean_url,
                         easy_apply=True,
                         snippet=snippet,

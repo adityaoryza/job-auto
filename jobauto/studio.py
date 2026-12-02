@@ -44,7 +44,13 @@ from .platforms import ADAPTERS, get_adapter
 from .platforms.base import extract_page_intel, prefill_common_fields, scan_jd_highlights
 from .scoring import compute_preference_bonus, evaluate_job, evaluate_salary_target, extract_salary, extract_work_mode
 from .session import auth_path
-from .sync_status import SYNCABLE_PORTALS, scrape_gmail_hr_updates, scrape_linkedin_inbox, scrape_portal_applications
+from .sync_status import (
+    SYNCABLE_PORTALS,
+    scrape_gmail_hr_updates,
+    scrape_linkedin_hiring_posts,
+    scrape_linkedin_inbox,
+    scrape_portal_applications,
+)
 from .tracker import VALID_STATUSES, JobTracker
 from .updater import check_for_update, install_update
 
@@ -164,8 +170,49 @@ class StudioState:
     def save_reachouts(self, items: list[dict[str, Any]]) -> None:
         p = self._reachouts_path()
         try:
+            # Preserve tracked_job_id / tracked_status across re-syncs
+            prev = self.load_reachouts()
+            prev_by_id: dict[str, dict[str, Any]] = {}
+            prev_by_sender: dict[str, dict[str, Any]] = {}
+            for old in prev:
+                if old.get("tracked_job_id"):
+                    if old.get("id"):
+                        prev_by_id[str(old["id"])] = old
+                    skey = str(old.get("sender") or "").strip().lower()
+                    if skey:
+                        prev_by_sender[skey] = old
+            # Also cross-check tracker DB for reachout-* external IDs or matching URLs
+            db_by_ext: dict[str, tuple[int, str]] = {}
+            db_by_url: dict[str, tuple[int, str]] = {}
+            try:
+                for j in self.tracker().list_jobs(limit=1000):
+                    if str(j.external_id or "").startswith("reachout-"):
+                        db_by_ext[str(j.external_id)] = (j.id, j.status)
+                    if j.url and "/messaging/thread/" in j.url:
+                        db_by_url[j.url.rstrip("/")] = (j.id, j.status)
+            except Exception:
+                pass
+
+            merged: list[dict[str, Any]] = []
+            for it in items[:60]:
+                rec = dict(it)
+                if not rec.get("tracked_job_id"):
+                    rid = str(rec.get("id") or "")
+                    skey = str(rec.get("sender") or "").strip().lower()
+                    hit = prev_by_id.get(rid) or prev_by_sender.get(skey)
+                    if hit and hit.get("tracked_job_id"):
+                        rec["tracked_job_id"] = hit["tracked_job_id"]
+                        rec["tracked_status"] = hit.get("tracked_status") or "shortlisted"
+                    else:
+                        u_norm = str(rec.get("url") or "").rstrip("/")
+                        db_hit = db_by_ext.get(f"reachout-{rid}") or db_by_url.get(u_norm)
+                        if db_hit:
+                            rec["tracked_job_id"] = db_hit[0]
+                            rec["tracked_status"] = db_hit[1]
+                merged.append(rec)
+
             p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_text(json.dumps(items[:60], indent=2, ensure_ascii=False), encoding="utf-8")
+            p.write_text(json.dumps(merged, indent=2, ensure_ascii=False), encoding="utf-8")
         except Exception:
             pass
 
@@ -1662,9 +1709,77 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                             page.goto(target_url, wait_until="domcontentloaded", timeout=20000)
                         except Exception:
                             pass
+                    # On Windows, best-effort restore Chrome to foreground so the opened tab is immediately visible
+                    if os.name == "nt":
+                        try:
+                            import ctypes
+
+                            user32 = ctypes.windll.user32
+                            found: list[int] = []
+
+                            @ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+                            def _enum_cb(hwnd: Any, _lp: Any) -> bool:
+                                if user32.IsWindowVisible(hwnd):
+                                    ln = user32.GetWindowTextLengthW(hwnd)
+                                    if ln > 0:
+                                        buf = ctypes.create_unicode_buffer(ln + 1)
+                                        user32.GetWindowTextW(hwnd, buf, ln + 1)
+                                        if "chrome" in buf.value.lower() or "brave" in buf.value.lower():
+                                            found.append(int(hwnd))
+                                return True
+
+                            user32.EnumWindows(_enum_cb, 0)
+                            if found:
+                                user32.ShowWindow(found[0], 9)  # SW_RESTORE
+                                user32.SetForegroundWindow(found[0])
+                        except Exception:
+                            pass
                     self._send_json({"ok": True, "url": target_url})
                 except Exception as exc:
                     state.log("warn", f"Gagal membuka tab di Chrome Job-Auto: {exc}")
+                    self._send_json({"ok": False, "error": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
+                return
+
+            if path == "/api/hiring-posts":
+                cfg = state.load_config()
+                req_kw = str(body.get("keyword") or "").strip()
+                kw = req_kw or (cfg.search.keywords[0] if cfg.search.keywords else "")
+                max_posts = max(5, min(25, int(body.get("max_posts") or 15)))
+                try:
+                    from playwright.sync_api import sync_playwright
+
+                    cdp, started_headless = ensure_task_cdp(
+                        state.cdp_url,
+                        headed=state.headed_mode,
+                    )
+                    if not cdp:
+                        raise RuntimeError("Browser CDP tidak tersedia. Klik 'Launch Chrome' terlebih dahulu.")
+                    posts: list[dict[str, Any]] = []
+                    search_url = ""
+                    msg = ""
+                    with sync_playwright() as p:
+                        browser = p.chromium.connect_over_cdp(cdp)
+                        ctx = browser.contexts[0] if browser.contexts else browser.new_context()
+                        page = ctx.new_page()
+                        set_browser_window_state(ctx, page, "minimized")
+                        try:
+                            posts, search_url, msg = scrape_linkedin_hiring_posts(
+                                page,
+                                kw,
+                                max_posts=max_posts,
+                            )
+                        finally:
+                            try:
+                                if page and not page.is_closed():
+                                    page.close(run_before_unload=False)
+                            except Exception:
+                                pass
+                    if started_headless:
+                        stop_headless_cdp()
+                    state.log("ok", f"Hiring Posts Feed: {msg}")
+                    self._send_json({"ok": True, "posts": posts, "keyword": kw, "search_url": search_url, "message": msg})
+                except Exception as exc:
+                    state.log("warn", f"Hiring Posts Feed gagal: {exc}")
                     self._send_json({"ok": False, "error": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
                 return
 
@@ -1674,6 +1789,15 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                 job = tr.get_job(job_id)
                 if not job or not job.url:
                     self._send_json({"ok": False, "error": "Job not found"}, HTTPStatus.NOT_FOUND)
+                    return
+                if "/messaging/" in job.url or "?jobauto_sync=" in job.url:
+                    self._send_json(
+                        {
+                            "ok": False,
+                            "error": "Lowongan ini berasal dari DM LinkedIn / sinkronisasi portal tanpa URL halaman lowongan publik, jadi tidak ada metadata pelamar/JD untuk di-scan.",
+                        },
+                        HTTPStatus.BAD_REQUEST,
+                    )
                     return
                 try:
                     from playwright.sync_api import sync_playwright
@@ -1689,9 +1813,10 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                         browser = p.chromium.connect_over_cdp(cdp)
                         ctx = browser.contexts[0] if browser.contexts else browser.new_context()
                         page = ctx.new_page()
+                        set_browser_window_state(ctx, page, "minimized")
                         try:
-                            page.goto(job.url, wait_until="domcontentloaded", timeout=20000)
-                            page.wait_for_timeout(1800)
+                            page.goto(job.url, wait_until="domcontentloaded", timeout=22000)
+                            page.wait_for_timeout(2600)
                             intel_d, jd_snip = extract_page_intel(page)
                         finally:
                             try:
@@ -1701,14 +1826,48 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                                 pass
                     if started_headless:
                         stop_headless_cdp()
+                    blocked = str(intel_d.get("blocked_reason") or "")
+                    old_desc_len = len(job.description or "")
+                    jd_updated = bool(jd_snip and (old_desc_len == 0 or len(jd_snip) > old_desc_len + 30))
                     tr.update_job_intel(
                         job.id,
                         intel_d,
                         hidden_salary=str(intel_d.get("hidden_salary") or ""),
                         description=jd_snip,
                     )
-                    state.log("ok", f"Intel Job #{job.id} diperbarui ({intel_d.get('signal_label') or intel_d.get('applicants_text') or 'metadata ok'}).")
-                    self._send_json({"ok": True, "intel": intel_d})
+                    found_parts: list[str] = []
+                    if intel_d.get("signal_label"):
+                        found_parts.append(str(intel_d["signal_label"]))
+                    if intel_d.get("applicants_text"):
+                        found_parts.append(str(intel_d["applicants_text"]))
+                    if intel_d.get("posted_at"):
+                        found_parts.append(f"Posted {intel_d['posted_at']}")
+                    if intel_d.get("hidden_salary"):
+                        found_parts.append(f"Gaji {intel_d['hidden_salary']}")
+                    if intel_d.get("hr_active"):
+                        found_parts.append(str(intel_d["hr_active"]))
+                    if intel_d.get("hiring_manager_name"):
+                        found_parts.append(f"HM: {intel_d['hiring_manager_name']}")
+                    if jd_updated:
+                        found_parts.append(f"JD {len(jd_snip)} karakter")
+                    if blocked:
+                        summary = f"Terblokir ({blocked})"
+                        state.log("warn", f"Intel Job #{job.id}: {summary}")
+                    elif found_parts:
+                        summary = " · ".join(found_parts)
+                        state.log("ok", f"Intel Job #{job.id} diperbarui: {summary}")
+                    else:
+                        summary = "Halaman terbuka tapi portal tidak menampilkan jumlah pelamar / gaji tersembunyi / Hiring Manager."
+                        state.log("info", f"Intel Job #{job.id}: {summary}")
+                    self._send_json(
+                        {
+                            "ok": True,
+                            "intel": intel_d,
+                            "blocked_reason": blocked,
+                            "jd_updated": jd_updated,
+                            "summary": summary,
+                        }
+                    )
                 except Exception as exc:
                     state.log("warn", f"Fetch Intel Job #{job_id} gagal: {exc}")
                     self._send_json({"ok": False, "error": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)

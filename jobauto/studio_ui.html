@@ -889,6 +889,30 @@
             </div>
           </div>
 
+          <!-- Inline LinkedIn Hiring Posts Feed Panel -->
+          <div id="hiringPostsPanel"
+            class="hidden overflow-hidden rounded-xl border border-indigo-200 bg-white shadow-xs dark:border-indigo-800 dark:bg-zinc-900">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 bg-indigo-50 px-4 py-2.5 dark:border-zinc-800 dark:bg-indigo-950/60">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-xs font-semibold text-indigo-700 dark:text-indigo-300">LinkedIn Hiring Posts Feed</span>
+                <span id="hiringPostsCount" class="rounded bg-indigo-100 px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">0</span>
+                <span id="hiringPostsStatus" class="text-[11px] text-zinc-500 dark:text-zinc-400"></span>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <input id="hiringPostsKw" type="text" placeholder="Keyword (e.g. Odoo Developer)"
+                  onkeydown="if(event.key==='Enter') openHiringPostsFeed()"
+                  class="h-7 w-40 rounded-md border border-zinc-300 bg-white px-2 text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100" />
+                <button id="btnScanHiringPosts" onclick="openHiringPostsFeed(this)"
+                  class="inline-flex h-7 items-center gap-1 rounded-md bg-zinc-900 px-2.5 text-[11px] font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950">Scan</button>
+                <button id="btnOpenHiringChrome" onclick="openHiringPostsInChrome(this)"
+                  class="inline-flex h-7 items-center gap-1 rounded-md border border-zinc-300 bg-white px-2 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">Open in Chrome &nearr;</button>
+                <button onclick="document.getElementById('hiringPostsPanel').classList.add('hidden')"
+                  class="inline-flex h-7 items-center rounded-md px-2 text-[11px] text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800">Close</button>
+              </div>
+            </div>
+            <div id="hiringPostsList" class="grid grid-cols-1 gap-2.5 p-3.5 md:grid-cols-2"></div>
+          </div>
+
           <!-- STEP 3: Focused Actionable Queue (Only Unapplied Jobs, Deduplicated & Ranked) -->
           <div class="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
             <!-- Clear Human Guidance Header -->
@@ -1444,6 +1468,19 @@
           class="inline-flex h-8 items-center rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700">Find Manager</a>
         <button id="jdIntelBtn" onclick="fetchJobIntel(this)" title="Inspect applicants, posted date, hidden salary &amp; hiring team"
           class="inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700">Fetch Intel</button>
+      </div>
+
+      <!-- Job Intel Report Card (Live Progress + Structured Metadata) -->
+      <div id="jdIntelCard" class="hidden rounded-lg border border-zinc-200 bg-zinc-50/90 p-3 dark:border-zinc-800 dark:bg-zinc-950/60">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-semibold text-zinc-800 dark:text-zinc-200">Job Intel Report</span>
+          <span id="jdIntelChecked" class="font-mono text-[10.5px] text-zinc-400"></span>
+        </div>
+        <div id="jdIntelStatus" class="mt-1.5 hidden items-center gap-2 text-xs text-blue-700 dark:text-blue-300">
+          <span class="h-2 w-2 shrink-0 rounded-full bg-blue-500 animate-pulse"></span>
+          <span id="jdIntelStatusText">Scanning job page...</span>
+        </div>
+        <div id="jdIntelGrid" class="mt-2 grid grid-cols-2 gap-2 text-[11.5px]"></div>
       </div>
 
       <!-- CV vs JD Skill Gap -->
@@ -2569,6 +2606,7 @@
           toast(res.error || 'Gagal membuka tab di Chrome Job-Auto', 'error');
           return false;
         }
+        toast(currentLang === 'id' ? 'Tab dibuka di jendela Chrome Job-Auto.' : 'Tab opened in Job-Auto Chrome window.', 'ok');
         return true;
       }, 'Opening...', 'Opened');
     }
@@ -2583,12 +2621,137 @@
       openInJobChrome(href, a);
     });
 
-    function openHiringPostsFeed(btnEl = null) {
+    let lastHiringPosts = [];
+    let lastHiringPostsUrl = '';
+
+    function _buildHiringPostsUrl(kw) {
+      const primary = (kw || '').trim();
+      const query = primary ? `("hiring" OR "looking for" OR "lowongan") "${primary}"` : '"we are hiring" OR "open position"';
+      return `https://www.linkedin.com/search/results/content/?keywords=${encodeURIComponent(query)}&datePosted=%22past-week%22&sortBy=%22date_posted%22`;
+    }
+
+    function openHiringPostsInChrome(btnEl = null) {
+      const kwInput = document.getElementById('hiringPostsKw');
       const kws = (lastStatus && lastStatus.profile && lastStatus.profile.keywords) || [];
-      const primary = (kws[0] || '').trim();
-      const query = primary ? `("hiring" OR "looking for") "${primary}"` : '"we are hiring" OR "open position"';
-      const url = `https://www.linkedin.com/search/results/content/?keywords=${encodeURIComponent(query)}&datePosted=%22past-week%22&sortBy=%22date_posted%22`;
-      return openInJobChrome(url, btnEl);
+      const kw = (kwInput && kwInput.value.trim()) || (kws[0] || '').trim();
+      return openInJobChrome(lastHiringPostsUrl || _buildHiringPostsUrl(kw), btnEl);
+    }
+
+    function renderHiringPosts(posts, statusText = '') {
+      const panel = document.getElementById('hiringPostsPanel');
+      const list = document.getElementById('hiringPostsList');
+      const cnt = document.getElementById('hiringPostsCount');
+      const st = document.getElementById('hiringPostsStatus');
+      if (!panel || !list) return;
+      panel.classList.remove('hidden');
+      if (cnt) cnt.textContent = String((posts || []).length);
+      if (st) st.textContent = statusText || '';
+      if (!posts || !posts.length) {
+        list.innerHTML = `<div class="col-span-2 rounded-lg border border-dashed border-zinc-300 p-4 text-center text-xs text-zinc-500 dark:border-zinc-700 dark:text-zinc-400">
+          ${esc(statusText || (currentLang === 'id' ? 'Belum ada hiring post ditemukan. Coba kata kunci lebih pendek (mis. "Odoo" atau "Backend") atau klik Open in Chrome.' : 'No hiring posts found. Try a broader keyword (e.g. "Odoo" or "Backend") or click Open in Chrome.'))}
+        </div>`;
+        return;
+      }
+      list.innerHTML = posts.map((p, idx) => {
+        const heading = [p.role, p.company ? `@ ${p.company}` : ''].filter(Boolean).join(' ') || p.author;
+        const meta = [p.author, p.time_label, p.location, p.work_mode, p.salary].filter(Boolean).join(' · ');
+        return `<div class="flex flex-col justify-between gap-2 rounded-lg border border-zinc-200 bg-zinc-50/70 p-3 dark:border-zinc-800 dark:bg-zinc-950/60">
+          <div>
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="truncate text-xs font-semibold text-zinc-900 dark:text-zinc-100">${esc(heading)}</div>
+                <div class="mt-0.5 truncate text-[11px] text-zinc-500 dark:text-zinc-400">${esc(meta)}</div>
+              </div>
+              <span class="shrink-0 rounded bg-indigo-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">Feed Post</span>
+            </div>
+            ${p.headline ? `<div class="mt-1 truncate text-[11px] text-zinc-500 dark:text-zinc-400">${esc(p.headline)}</div>` : ''}
+            <p class="mt-1.5 line-clamp-3 text-[11.5px] leading-relaxed text-zinc-700 dark:text-zinc-300">${esc(p.body || '')}</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5 pt-1">
+            ${p.author_url ? `<a href="${esc(p.author_url)}" target="_blank" class="inline-flex h-6 items-center rounded border border-zinc-300 bg-white px-2 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">DM Author &nearr;</a>` : ''}
+            ${p.external_url ? `<a href="${esc(p.external_url)}" target="_blank" class="inline-flex h-6 items-center rounded border border-emerald-300 bg-emerald-50 px-2 text-[11px] font-medium text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">Apply Link &nearr;</a>` : ''}
+            ${p.post_url && p.post_url !== p.author_url ? `<a href="${esc(p.post_url)}" target="_blank" class="inline-flex h-6 items-center rounded border border-zinc-300 bg-white px-2 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">Post &nearr;</a>` : ''}
+            <button onclick="trackHiringPost(${idx}, this)" class="ml-auto inline-flex h-6 items-center rounded bg-zinc-900 px-2 text-[11px] font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950">+ Track</button>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    async function openHiringPostsFeed(btnEl = null) {
+      const panel = document.getElementById('hiringPostsPanel');
+      const kwInput = document.getElementById('hiringPostsKw');
+      const list = document.getElementById('hiringPostsList');
+      const st = document.getElementById('hiringPostsStatus');
+      const kws = (lastStatus && lastStatus.profile && lastStatus.profile.keywords) || [];
+      if (kwInput && !kwInput.value.trim() && kws[0]) kwInput.value = kws[0];
+      const kw = (kwInput && kwInput.value.trim()) || (kws[0] || '').trim();
+      if (panel) {
+        panel.classList.remove('hidden');
+        panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+      if (st) st.textContent = currentLang === 'id' ? `Memindai feed LinkedIn untuk "${kw || 'hiring'}" di background Chrome...` : `Scanning LinkedIn feed for "${kw || 'hiring'}" in background Chrome...`;
+      if (list) list.innerHTML = `<div class="col-span-2 flex items-center gap-2 rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-xs text-indigo-700 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300">
+        <span class="h-2 w-2 rounded-full bg-blue-500 animate-pulse"></span>
+        <span>${esc(currentLang === 'id' ? `Membuka LinkedIn Content Search untuk "${kw || 'hiring'}" (past-week / past-month)... tunggu ±5-10 detik.` : `Scanning LinkedIn Content Search for "${kw || 'hiring'}" (past-week / past-month)... please wait 5-10s.`)}</span>
+      </div>`;
+      return withBtnLoading(btnEl || document.getElementById('btnScanHiringPosts'), async () => {
+        try {
+          const res = await api('/api/hiring-posts', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ keyword: kw, max_posts: 12 }),
+          });
+          if (!res.ok) {
+            const err = res.error || 'Gagal memindai Hiring Posts Feed';
+            renderHiringPosts([], err);
+            toast(err, 'error');
+            return false;
+          }
+          lastHiringPosts = res.posts || [];
+          lastHiringPostsUrl = res.search_url || _buildHiringPostsUrl(kw);
+          renderHiringPosts(lastHiringPosts, res.message || '');
+          toast(res.message || `Found ${lastHiringPosts.length} hiring posts`, lastHiringPosts.length ? 'ok' : 'info');
+          return true;
+        } catch (err) {
+          const msg = err.message || 'Hiring Posts Feed failed';
+          renderHiringPosts([], msg);
+          toast(msg, 'error');
+          return false;
+        }
+      }, 'Scanning...', 'Done');
+    }
+
+    async function trackHiringPost(idx, btnEl = null) {
+      const p = lastHiringPosts[idx];
+      if (!p) return;
+      return withBtnLoading(btnEl, async () => {
+        const res = await api('/api/reachouts/import', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id: `post-${p.id}`,
+            sender: p.author,
+            role: p.role || p.keyword || 'Hiring Post Role',
+            company: p.company || p.author,
+            url: p.external_url || p.post_url || p.author_url,
+            hr_profile_url: p.author_url || '',
+            hr_headline: p.headline || '',
+            location: p.location || '',
+            work_mode: p.work_mode || '',
+            salary: p.salary || '',
+            snippet: p.body || '',
+            full_message: p.body || '',
+            category: 'reachout',
+          }),
+        });
+        if (!res.ok) {
+          toast(res.error || 'Could not track hiring post', 'error');
+          return false;
+        }
+        toast(currentLang === 'id' ? `Masuk ke Tracker (#${res.job_id})` : `Added to Tracker (#${res.job_id})`, 'ok');
+        await refreshAll();
+        return true;
+      }, 'Saving...', '✓ Tracked');
     }
 
     async function followupHr(company, title, days) {
@@ -4061,6 +4224,42 @@
       if (intel.hiring_manager_url) badges.push(`<a href="${esc(intel.hiring_manager_url)}" target="_blank" class="inline-flex items-center rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200">DM ${esc(intel.hiring_manager_name || 'Hiring Manager')} &nearr;</a>`);
       document.getElementById('jdBadges').innerHTML = badges.join('');
 
+      // Render dedicated Job Intel Report Card so Fetch Intel always shows clear, transparent output
+      const intelCard = document.getElementById('jdIntelCard');
+      const intelGrid = document.getElementById('jdIntelGrid');
+      const intelChk = document.getElementById('jdIntelChecked');
+      const intelSt = document.getElementById('jdIntelStatus');
+      if (intelSt) { intelSt.classList.add('hidden'); intelSt.classList.remove('flex'); }
+      const hasIntelObj = intel && Object.keys(intel).length > 0;
+      if (intelCard && intelGrid) {
+        if (hasIntelObj) {
+          intelCard.classList.remove('hidden');
+          if (intelChk) intelChk.textContent = intel.checked_at ? `Checked ${String(intel.checked_at).replace('T', ' ').slice(0, 16)}` : 'Checked';
+          if (intel.blocked_reason) {
+            intelGrid.innerHTML = `<div class="col-span-2 rounded border border-amber-300 bg-amber-50 px-2.5 py-2 text-xs text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/50 dark:text-amber-200">
+              <strong>Portal memblokir scan otomatis:</strong> ${esc(intel.blocked_reason)}. Buka lewat tombol <strong>Open Job</strong> lalu selesaikan verifikasi di Chrome.
+            </div>`;
+          } else {
+            const cells = [
+              ['Signal', intel.signal_label || (intel.reposted ? 'Reposted' : 'Active / Normal')],
+              ['Applicants', intel.applicants_text || (currentLang === 'id' ? 'Tidak ditampilkan portal' : 'Not shown by portal')],
+              ['Posted', intel.posted_at ? `${intel.posted_at}${intel.posted_days >= 0 ? ` (${intel.posted_days}d ago)` : ''}` : '—'],
+              ['Hidden Salary', intel.hidden_salary || (currentLang === 'id' ? 'Tidak dicantumkan' : 'Not listed')],
+              ['HR Activity', intel.hr_active || '—'],
+              ['Hiring Manager', intel.hiring_manager_url
+                ? `<a href="${esc(intel.hiring_manager_url)}" target="_blank" class="font-medium text-amber-700 underline hover:text-amber-600 dark:text-amber-300">${esc(intel.hiring_manager_name || 'Open Profile')} &nearr;</a>`
+                : (intel.hiring_manager_name || '—')],
+            ];
+            intelGrid.innerHTML = cells.map(([k, v], i) => `<div class="rounded border border-zinc-200/80 bg-white px-2.5 py-1.5 dark:border-zinc-800 dark:bg-zinc-900/70">
+              <div class="text-[10px] font-medium uppercase tracking-wide text-zinc-400">${esc(k)}</div>
+              <div class="mt-0.5 truncate font-medium text-zinc-800 dark:text-zinc-100">${i === 5 && intel.hiring_manager_url ? v : esc(String(v))}</div>
+            </div>`).join('');
+          }
+        } else {
+          intelCard.classList.add('hidden');
+        }
+      }
+
       document.getElementById('jdPrepareBtn').onclick = async (ev) => {
         await prepareApply(j.id, ev.currentTarget);
         closeJobDetail();
@@ -4128,20 +4327,39 @@
 
     async function fetchJobIntel(btnEl = null) {
       if (!activeDetailJob) return;
+      const intelCard = document.getElementById('jdIntelCard');
+      const intelSt = document.getElementById('jdIntelStatus');
+      const intelStTxt = document.getElementById('jdIntelStatusText');
+      if (intelCard) intelCard.classList.remove('hidden');
+      if (intelSt) { intelSt.classList.remove('hidden'); intelSt.classList.add('flex'); }
+      if (intelStTxt) {
+        intelStTxt.textContent = currentLang === 'id'
+          ? `Membuka halaman ${activeDetailJob.platform} di background Chrome → memeriksa pelamar, gaji tersembunyi, Hiring Manager & JD...`
+          : `Opening ${activeDetailJob.platform} job page in background Chrome → scanning applicants, hidden salary, Hiring Manager & JD...`;
+      }
       return withBtnLoading(btnEl || document.getElementById('jdIntelBtn'), async () => {
-        const res = await api('/api/jobs/intel', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ job_id: activeDetailJob.id }),
-        });
-        if (!res.ok) {
-          toast(res.error || 'Could not fetch intel', 'error');
+        try {
+          const res = await api('/api/jobs/intel', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ job_id: activeDetailJob.id }),
+          });
+          if (!res.ok) {
+            if (intelStTxt) intelStTxt.textContent = res.error || 'Could not fetch intel';
+            toast(res.error || 'Could not fetch intel', 'error');
+            return false;
+          }
+          const summaryMsg = res.summary || 'Job intel updated';
+          toast(summaryMsg, res.blocked_reason ? 'warn' : 'ok');
+          await openJobDetail(activeDetailJob.id);
+          await loadJobs();
+          return true;
+        } catch (err) {
+          const msg = err.message || 'Could not fetch intel';
+          if (intelStTxt) intelStTxt.textContent = msg;
+          toast(msg, 'error');
           return false;
         }
-        toast('Job intel updated');
-        await openJobDetail(activeDetailJob.id);
-        await loadJobs();
-        return true;
       }, 'Scanning...', 'Updated');
     }
 

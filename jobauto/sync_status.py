@@ -43,6 +43,7 @@ _OFFER_PATTERNS = (
     r"\bwe\s+are\s+pleased\s+to\s+offer\b",
     r"\bpenawaran\s+kerja\b",
     r"\bditerima\s+bekerja\b",
+    r"\bfor\s+offer\b",
     r"^\s*offer(?:ing)?\s*$",
 )
 
@@ -153,21 +154,18 @@ _MONTH_MAP: dict[str, int] = {
 }
 
 
-def parse_applied_date_iso(text: str, *, today: datetime.date | None = None) -> str:
-    """Parse real applied date (ID/EN absolute or relative) into 'YYYY-MM-DD' ISO format."""
-    if not text:
+def _parse_single_date_clause(low: str, ref: datetime.date) -> str:
+    """Parse a single normalized lowercase text chunk into YYYY-MM-DD (preferring explicit dates)."""
+    if not low:
         return ""
-    ref = today or datetime.date.today()
-    low = " ".join(text.lower().split())
 
-    # 1. Explicit "today / just now / X minutes or hours ago"
-    if re.search(
-        r"\b(today|just now|hari ini|baru saja|\d+\s*(?:m|min|mins|minute|minutes|h|hr|hrs|hour|hours|jam|menit)\s*(?:ago|lalu)?)\b",
-        low,
-    ):
-        return ref.isoformat()
-    if re.search(r"\b(yesterday|kemarin)\b", low):
-        return (ref - datetime.timedelta(days=1)).isoformat()
+    # 1. Explicit ISO YYYY-MM-DD
+    m_iso = re.search(r"\b(202[0-9]|203[0-5])-(\d{2})-(\d{2})\b", low)
+    if m_iso:
+        try:
+            return datetime.date(int(m_iso.group(1)), int(m_iso.group(2)), int(m_iso.group(3))).isoformat()
+        except ValueError:
+            pass
 
     # 2. Absolute date: "1 Des 2026", "13 Okt 2026", "22 October 2025"
     m_dmy = re.search(r"\b(\d{1,2})\s+([a-z]+)\s+(\d{4})\b", low)
@@ -180,7 +178,7 @@ def parse_applied_date_iso(text: str, *, today: datetime.date | None = None) -> 
             except ValueError:
                 pass
 
-    # 3. Absolute date: "Desember 1 2026", "Sep 27, 2026"
+    # 3. Absolute date: "Desember 1 2026", "November 25 2026", "Sep 27, 2026"
     m_mdy = re.search(r"\b([a-z]+)\s+(\d{1,2}),?\s+(\d{4})\b", low)
     if m_mdy:
         mon_s, day, yr = m_mdy.group(1), int(m_mdy.group(2)), int(m_mdy.group(3))
@@ -191,7 +189,18 @@ def parse_applied_date_iso(text: str, *, today: datetime.date | None = None) -> 
             except ValueError:
                 pass
 
-    # 4. Month + Day without year (Indeed: "Applied on Indeed on Sep 27", LinkedIn Inbox: "Nov 27", "Jun 14")
+    # 4. Numeric DD/MM/YYYY or DD-MM-YYYY
+    m_num = re.search(r"\b(\d{1,2})[/-](\d{1,2})[/-](202[0-9]|203[0-5])\b", low)
+    if m_num:
+        d1, d2, yr = int(m_num.group(1)), int(m_num.group(2)), int(m_num.group(3))
+        day, mon = (d1, d2) if 1 <= d2 <= 12 else (d2, d1)
+        if 1 <= mon <= 12 and 1 <= day <= 31:
+            try:
+                return datetime.date(yr, mon, day).isoformat()
+            except ValueError:
+                pass
+
+    # 5. Month + Day without year (Indeed: "Applied on Indeed on Sep 27", LinkedIn Inbox: "Nov 27", "Jun 14")
     m_md = re.search(r"\b(?:on|pada)\s+([a-z]+)\s+(\d{1,2})\b", low) or re.match(r"^([a-z]+)\s+(\d{1,2})$", low)
     if m_md:
         mon_s, day = m_md.group(1), int(m_md.group(2))
@@ -205,18 +214,15 @@ def parse_applied_date_iso(text: str, *, today: datetime.date | None = None) -> 
                 return dt.isoformat()
             except ValueError:
                 pass
-    # Also handle time-of-day only like "2:30 PM" or "14:20" (today in LinkedIn Messaging)
-    if re.match(r"^\d{1,2}:\d{2}(?:\s*(?:am|pm))?$", low):
-        return ref.isoformat()
 
-    # 5. Relative: "applied 28 days ago", "Applied 3d ago", "Applied 2w ago", "applied about 2 months ago", "1mo ago"
+    # 6. Relative days/weeks/months/years: "applied 28 days ago", "Applied 3d ago", "Applied 2w ago", "1mo ago"
     m_rel = re.search(
-        r"(?:applied\s+)?(?:about\s+|over\s+|almost\s+)?(\d+|a|an)\s*(d|day|days|hari|w|wk|wks|week|weeks|minggu|mo|mos|month|months|bulan|y|yr|yrs|year|years|tahun)\s*(?:ago|lalu)",
+        r"(?:applied\s+|dilamar\s+|dikirim\s+)?(?:about\s+|over\s+|almost\s+|sekitar\s+)?(\d+|a|an|se)\s*(d|day|days|hari|w|wk|wks|week|weeks|minggu|mo|mos|month|months|bulan|y|yr|yrs|year|years|tahun)\s*(?:ago|lalu)\b",
         low,
     )
     if m_rel:
         n_raw, unit = m_rel.group(1), m_rel.group(2)
-        n = 1 if n_raw in ("a", "an") else int(n_raw)
+        n = 1 if n_raw in ("a", "an", "se") else int(n_raw)
         if unit.startswith(("d", "hari")):
             delta_days = n
         elif unit.startswith(("w", "minggu")):
@@ -227,7 +233,43 @@ def parse_applied_date_iso(text: str, *, today: datetime.date | None = None) -> 
             delta_days = n * 365
         return (ref - datetime.timedelta(days=delta_days)).isoformat()
 
+    # 7. Yesterday / kemarin
+    if re.search(r"\b(yesterday|kemarin)\b", low):
+        return (ref - datetime.timedelta(days=1)).isoformat()
+
+    # 8. Explicit "today / just now / X minutes or hours ago" (require ago|lalu for numeric m/h to avoid matching "10m" or "24h")
+    if re.search(
+        r"\b(today|just now|hari ini|baru saja|\d+\s*(?:m|min|mins|minute|minutes|h|hr|hrs|hour|hours|jam|menit)\s+(?:ago|lalu)|(?:a|an)\s+(?:minute|hour)\s+ago)\b",
+        low,
+    ):
+        return ref.isoformat()
+
+    # 9. Standalone time-of-day only like "2:30 PM" or "14:20" (today in LinkedIn Messaging)
+    if re.match(r"^\d{1,2}:\d{2}(?:\s*(?:am|pm))?$", low):
+        return ref.isoformat()
+
     return ""
+
+
+def parse_applied_date_iso(text: str, *, today: datetime.date | None = None) -> str:
+    """Parse real applied date (ID/EN absolute or relative) into 'YYYY-MM-DD' ISO format."""
+    if not text:
+        return ""
+    ref = today or datetime.date.today()
+    low = " ".join(text.lower().split())
+
+    # First, if the card contains an explicit "applied / dilamar / dikirim" clause, parse THAT clause
+    # so unrelated timestamps like "Viewed 2h ago" or "HR active 5m ago" cannot override the real apply date.
+    m_app_clause = re.search(
+        r"\b(?:applied(?:\s+on(?:\s+\w+)?)?|dilamar(?:\s+pada)?|dikirim(?:\s+pada)?|melamar(?:\s+pada)?)\s+([^·|\n]{3,65})",
+        low,
+    )
+    if m_app_clause:
+        iso = _parse_single_date_clause(m_app_clause.group(0), ref)
+        if iso:
+            return iso
+
+    return _parse_single_date_clause(low, ref)
 
 
 def _is_applied_today_text(text: str) -> bool:
@@ -253,8 +295,30 @@ _GENERIC_BRAND_WORDS = {
     "sentosa", "perkasa", "sejahtera", "bintang", "mandiri", "sistem", "sarana", "cipta",
     "graha", "buana", "citra", "duta", "mega", "multi", "panca", "tri", "eka", "dwi",
     "recruitment", "talent", "career", "careers", "human", "resource", "resources", "people",
-    "indonesia", "international", "holding", "capital", "venture", "studio", "labs", "tech",
+    "indonesia", "international", "holding", "capital", "venture", "ventures", "studio", "labs", "tech",
+    "software", "system", "systems", "data", "cloud", "network", "web", "mobile", "engineering",
+    "engineer", "developer", "finance", "management", "commerce", "retail", "logistics", "energy",
+    "health", "platform", "project", "program", "agency", "design", "creative", "partner", "partners",
+    "academy", "institute", "university", "school", "digital", "solutions", "services", "consulting",
+    "technology", "technologies", "information", "business", "enterprise", "consulting", "staffing",
 }
+
+_TITLE_STOPWORDS = {
+    "and", "the", "for", "with", "of", "in", "at", "to", "a", "an", "or", "by", "on", "via",
+    "pt", "tbk", "full", "time", "part", "remote", "hybrid", "onsite", "contract", "based",
+    "junior", "senior", "middle", "mid", "staff", "lead", "level", "entry", "specialist",
+}
+
+
+def _title_overlap_score(title: str, email_text: str) -> int:
+    tokens = [w for w in re.findall(r"[a-z0-9]+", (title or "").lower()) if len(w) >= 3 and w not in _TITLE_STOPWORDS]
+    if not tokens:
+        return 0
+    hits = 0
+    for tok in set(tokens):
+        if re.search(r"\b" + re.escape(tok) + r"\b", email_text):
+            hits += 1
+    return hits
 
 
 def match_email_to_jobs(
@@ -263,7 +327,7 @@ def match_email_to_jobs(
     snippet: str,
     active_jobs: list[TrackedJob],
 ) -> list[SyncedApplication]:
-    """Match an HR email row against active applied/interview jobs with strict company matching."""
+    """Match an HR email row against active applied/interview jobs with strict company + role matching."""
     subj_low = (subject or "").lower()
     # Skip job alert digests / promotional recommendations
     if any(noise in subj_low for noise in ("is hiring for", "you may be a fit", "jobs for you", "recommended jobs", "lowongan baru")):
@@ -277,31 +341,64 @@ def match_email_to_jobs(
     if mapped not in ("interview", "offer", "rejected") and not is_viewed_signal:
         return []
 
-    matches: list[SyncedApplication] = []
+    email_is_intern = bool(re.search(r"\b(magang|intern|internship|kampus\s+merdeka)\b", f"{subject} {snippet}", re.I))
+
+    raw_hits_by_company: dict[str, list[TrackedJob]] = {}
     for job in active_jobs:
         if job.status not in ("applied", "interview", "shortlisted"):
             continue
         comp_core = _company_tokens(job.company)
-        words = [w for w in comp_core.split() if len(w) >= 2]
-        if not words or len(comp_core) < 4:
+        # Preserve 1-char leading tokens (e.g. "m" in "M+ Software") so they never collapse into a generic word!
+        all_words = [w for w in comp_core.split() if w]
+        sig_words = [w for w in all_words if len(w) >= 2]
+        if not sig_words or len(comp_core) < 4:
             continue
         comp_compact = re.sub(r"[^a-z0-9]+", "", comp_core)
-        if len(words) == 1:
-            # Single-word company name must be a distinctive brand (not generic like "central" or "bank")
-            only_w = words[0]
+        if len(all_words) == 1:
+            # Single-word company name must be a distinctive brand (not generic like "software", "central", "bank")
+            only_w = all_words[0]
             is_hit = (
                 len(only_w) >= 5
                 and only_w not in _GENERIC_BRAND_WORDS
                 and bool(re.search(r"\b" + re.escape(only_w) + r"\b", combined))
             )
         else:
-            # Multi-word company: require full normalized core or compact brand (e.g. "centralproteinaprima")
+            # Multi-word company (including "M+ Software" -> "m software"): require full normalized phrase or compact brand
             is_hit = bool(
                 re.search(r"\b" + re.escape(comp_core) + r"\b", combined)
                 or (len(comp_compact) >= 6 and comp_compact in combined_compact)
             )
-        if is_hit:
-            subj_short = " ".join(subject.split()).strip()[:46]
+        if not is_hit:
+            continue
+
+        # If the email is explicitly for an Internship / Program Magang, do NOT promote non-intern full-time roles
+        if email_is_intern and not re.search(r"\b(magang|intern|internship|trainee|graduate|bootcamp|pioneer)\b", job.title or "", re.I):
+            continue
+
+        raw_hits_by_company.setdefault(comp_core, []).append(job)
+
+    matches: list[SyncedApplication] = []
+    subj_short = " ".join(subject.split()).strip()[:46]
+    email_role_text = f"{subject} {snippet}".lower()
+
+    for _comp_key, cand_jobs in raw_hits_by_company.items():
+        if len(cand_jobs) > 1:
+            scored = [(_title_overlap_score(j.title, email_role_text), j) for j in cand_jobs]
+            best_ov = max(s for s, _ in scored)
+            if best_ov > 0:
+                chosen = [j for s, j in scored if s == best_ov]
+            else:
+                # Generic email for a company with multiple applications: only match the most recently applied active job
+                cand_sorted = sorted(
+                    cand_jobs,
+                    key=lambda j: (j.applied_at or j.discovered_at or "", j.id),
+                    reverse=True,
+                )
+                chosen = [cand_sorted[0]]
+        else:
+            chosen = cand_jobs
+
+        for job in chosen:
             matches.append(
                 SyncedApplication(
                     platform=job.platform,
@@ -900,10 +997,14 @@ def _scrape_glints(
             seen_ids.add(ext_id)
             title = lines[0][:140]
             company = lines[1][:120]
-            date_line = lines[2] if len(lines) > 2 else ""
-            status_line = " · ".join(lines[3:]) if len(lines) > 3 else date_line
+            rest_lines = lines[2:]
+            date_line = next(
+                (l for l in rest_lines if re.search(r"\b(dikirim|dilamar|applied|jan|feb|mar|apr|mei|may|jun|jul|agu|aug|sep|okt|oct|nov|des|dec)\b", l, re.I)),
+                rest_lines[0] if rest_lines else "",
+            )
+            status_line = " · ".join(l for l in rest_lines if l != date_line) or date_line
             mapped, stage_lbl = classify_portal_status(status_line)
-            app_iso = parse_applied_date_iso(date_line)
+            app_iso = parse_applied_date_iso(date_line) or parse_applied_date_iso(" ".join(rest_lines))
             records.append(
                 SyncedApplication(
                     platform="glints",
@@ -1500,11 +1601,14 @@ def classify_linkedin_message(sender: str, snippet: str, source_tab: str = "Focu
     # Determine recruiting relevance
     has_signal = any(sig in low for sig in _LI_RECRUIT_SIGNALS)
     is_special_tab = source_tab in ("InMail", "Jobs")
+    # Skip peer/student questions asking the user for advice/info when no strong hiring signal exists
+    if re.search(r"\b(may i ask|can i ask|boleh tanya|mau tanya|tanya soal|izin bertanya)\b", low) and not has_signal:
+        return False, ""
     if not has_signal and not is_special_tab:
         return False, ""
     # Even inside InMail, skip generic greetings/questions that don't look like hiring/outreach
     if is_special_tab and not has_signal:
-        if not any(w in low for w in ("job", "role", "work", "hire", "team", "engineer", "developer", "specialist", "consultant", "manager", "analyst", "intern", "position")):
+        if not any(w in low for w in ("hiring", "open role", "open position", "job opening", "recruiter", "talent acquisition", "interview", "opportunity", "lowongan")):
             return False, ""
 
     # Classify stage
@@ -1590,20 +1694,24 @@ def extract_reachout_details(
     else:
         agency_note = ""
 
-    # 3. Extract Role / Position
+    # 3. Extract Role / Position (disallow sentence-ending punctuation inside role so conversational text never leaks in)
     role = ""
     role_patterns = (
-        r"(?:available\s+position|open\s+(?:role|position)|posisi)\s*[:\-\n]+\s*([A-Z][A-Za-z0-9/+.#& -]{2,55})",
-        r"(?:we['’]re|we are)\s+(?:currently\s+)?(?:looking\s+for|hiring|seeking)\s+(?:an\s+|a\s+)?([A-Z][A-Za-z0-9/+.#& -]{2,55}?)(?=\s*(?:\(|to\s+|for\s+|at\s+|in\s+|&|,|\.|!|\n|$))",
-        r"\bhiring\s+(?:an\s+|a\s+)?([A-Z][A-Za-z0-9/+.#& -]{2,55}?)(?=\s*(?:\(|to\s+|for\s+|at\s+|in\s+|&|,|\.|!|\n|$))",
-        r"for\s+(?:our|the|this)\s+([A-Z][A-Za-z0-9/+.#& -]{2,55}?)\s+(?:job|role|position|opening)",
-        r"(?:stage|invitation[^:\n]*)\s*:\s*([^|\n]{3,55})",
+        r"(?:available\s+position|open\s+(?:role|position)|posisi)\s*[:\-\n]+\s*([A-Z][A-Za-z0-9/+#& -]{2,55})",
+        r"(?:we['’]re|we are)\s+(?:currently\s+)?(?:looking\s+for|hiring|seeking)\s+(?:an\s+|a\s+)?([A-Z][A-Za-z0-9/+#& -]{2,55}?)(?=\s*(?:\(|to\s+|for\s+|at\s+|in\s+|&|,|\.|!|\?|\n|$))",
+        r"\bhiring\s+(?:an\s+|a\s+)?([A-Z][A-Za-z0-9/+#& -]{2,55}?)(?=\s*(?:\(|to\s+|for\s+|at\s+|in\s+|&|,|\.|!|\?|\n|$))",
+        r"for\s+(?:our|the|this)\s+([A-Z][A-Za-z0-9/+#& -]{2,55}?)\s+(?:job|role|position|opening)\b",
+        r"(?:stage|invitation[^:\n]*)\s*:\s*([^|.\n]{3,55})",
+    )
+    _bad_role_re = re.compile(
+        r"^(?:talents?|candidates?|people|you|someone|late\b|delay|response|reply|update|message|reaching|connecting|opportunity|invitation|time|follow|quick|short|sorry|thank|thanks|next|this|that|your|my|our)",
+        re.I,
     )
     for pat in role_patterns:
         m = re.search(pat, full_text, re.I)
         if m:
             cand = _clean_entity(m.group(1))
-            if len(cand) >= 3 and not re.match(r"^(talents?|candidates?|people|you|someone)$", cand, re.I):
+            if len(cand) >= 3 and not _bad_role_re.match(cand) and "." not in cand:
                 role = cand
                 break
 
@@ -1863,3 +1971,189 @@ def scrape_linkedin_inbox(
     matched_updates = match_linkedin_messages_to_jobs(reachouts, active_jobs)
     summary = f"linkedin-inbox: {total_scanned} pesan dipindai, {len(reachouts)} HR reach-out, {len(matched_updates)} cocok lamaran"
     return reachouts, matched_updates, summary
+
+
+# ===== LINKEDIN HIRING POSTS FEED SCRAPER (READ-ONLY) =====
+_SEEKER_POST_PATTERNS = (
+    r"\blooking\s+for\s+my\s+next\s+(?:opportunity|role|chapter|job)\b",
+    r"\bopen\s+to\s+work\b",
+    r"\bseeking\s+(?:a\s+)?new\s+(?:opportunity|role|position)\b",
+    r"\bi['’]?m\s+actively\s+looking\s+for\b",
+    r"\bsaya\s+sedang\s+mencari\s+(?:pekerjaan|kesempatan)\b",
+)
+
+_HIRING_POST_SIGNALS = (
+    "is hiring", "are hiring", "we're hiring", "we’re hiring", "we are hiring", "currently hiring",
+    "hiring a ", "hiring an ", "hiring for", "open role", "open position", "job opening",
+    "join our team", "dm me", "send your cv", "send your resume", "apply here", "apply now",
+    "lowongan", "sedang membuka", "dibutuhkan", "loker", "kirim cv", "rekrutmen",
+)
+
+
+def parse_hiring_post_item(raw: dict[str, Any], keyword: str = "") -> dict[str, Any] | None:
+    """Clean & classify a raw LinkedIn content search post into a structured hiring post dict."""
+    text = " ".join(str(raw.get("text") or "").split()).strip()
+    if len(text) < 40:
+        return None
+    low = text.lower()
+    if any(re.search(p, low) for p in _SEEKER_POST_PATTERNS):
+        return None
+    if not any(sig in low for sig in _HIRING_POST_SIGNALS):
+        return None
+
+    author = str(raw.get("author") or "").strip()
+    author = re.sub(r"\s*[•·]\s*(?:1st|2nd|3rd\+?|Following|Follow).*$", "", author, flags=re.I).strip()[:90]
+    headline = str(raw.get("headline") or "").strip()[:120]
+    time_label = str(raw.get("time_label") or "").strip()[:30]
+    body = str(raw.get("body") or text).strip()
+    # Strip boilerplate "Feed post <Author> ... Follow" prefix from body when needed
+    body_clean = re.sub(r"^Feed\s+post\s+", "", body, flags=re.I).strip()
+    if "Follow " in body_clean[:260]:
+        body_clean = body_clean.split("Follow ", 1)[1].strip()
+    body_clean = re.sub(r"\s*(?:…\s*more|see more|lihat selengkapnya)\s*$", "", body_clean, flags=re.I).strip()
+
+    details = extract_reachout_details(author, headline, body_clean, body_clean[:240])
+    company = details.get("company") or details.get("hr_company") or ""
+    role = details.get("role") or keyword or ""
+    ext_url = str(raw.get("external_url") or details.get("company_website") or "").strip()
+    post_url = str(raw.get("post_url") or "").strip()
+    author_url = str(raw.get("author_url") or "").strip()
+
+    pid = re.sub(r"[^a-z0-9]+", "-", f"{author}-{body_clean[:32]}".lower()).strip("-")[:54] or "post"
+    return {
+        "id": pid,
+        "author": author or "LinkedIn Poster",
+        "headline": details.get("hr_headline") or headline,
+        "author_url": author_url,
+        "post_url": post_url or author_url,
+        "external_url": ext_url,
+        "time_label": time_label,
+        "body": body_clean[:700],
+        "role": role[:100],
+        "company": company[:90],
+        "location": details.get("location") or "",
+        "work_mode": details.get("work_mode") or "",
+        "salary": details.get("salary") or "",
+        "keyword": keyword,
+    }
+
+
+def scrape_linkedin_hiring_posts(
+    page: Any,
+    keyword: str,
+    *,
+    max_posts: int = 15,
+    progress_cb: Callable[[str], None] | None = None,
+    stop_event: Any = None,
+) -> tuple[list[dict[str, Any]], str, str]:
+    """Read-only scrape of LinkedIn Feed posts where HR/founders announce open roles."""
+    kw = (keyword or "").strip()
+    query = f'("hiring" OR "looking for" OR "lowongan") "{kw}"' if kw else '"we are hiring" OR "open position"'
+
+    def _build_url(date_filter: str) -> str:
+        return (
+            "https://www.linkedin.com/search/results/content/?"
+            f"keywords={quote_plus(query)}&datePosted=%22{date_filter}%22&sortBy=%22date_posted%22"
+        )
+
+    posts: list[dict[str, Any]] = []
+    seen_ids: set[str] = set()
+    used_url = _build_url("past-week")
+
+    for date_filter in ("past-week", "past-month"):
+        if _is_stopped(stop_event):
+            break
+        used_url = _build_url(date_filter)
+        _report_progress(progress_cb, f"Searching LinkedIn posts ({date_filter})...")
+        page.goto(used_url, wait_until="domcontentloaded", timeout=30000)
+        page.wait_for_timeout(3400)
+        cur = (page.url or "").lower()
+        if any(m in cur for m in ("/login", "/checkpoint", "/authwall")):
+            return [], used_url, "LinkedIn belum login di Chrome. Klik 'Open Login Tabs' dan login LinkedIn dulu."
+
+        # Scroll twice to load more feed posts
+        for _ in range(2):
+            _scroll_all_containers_to_bottom(page)
+            page.wait_for_timeout(900)
+
+        raw_items = (
+            page.evaluate(
+                """(limit) => {
+                    const els = Array.from(document.querySelectorAll(
+                        '[role="listitem"], div.feed-shared-update-v2, li.reusable-search__result-container, article'
+                    ));
+                    const out = [];
+                    const seen = new Set();
+                    for (const el of els) {
+                        const rawTxt = (el.innerText || '').trim();
+                        if (rawTxt.length < 55 || rawTxt.length > 5000) continue;
+                        const lines = rawTxt.split('\\n').map(s => s.trim()).filter(Boolean);
+                        const sig = rawTxt.slice(0, 90);
+                        if (seen.has(sig)) continue;
+                        seen.add(sig);
+
+                        const inLinks = Array.from(el.querySelectorAll('a[href*="/in/"]'));
+                        let author = '';
+                        let authorUrl = '';
+                        for (const a of inLinks) {
+                            const t = (a.innerText || '').replace(/\\s+/g, ' ').trim();
+                            if (!authorUrl && a.href) authorUrl = a.href.split('?')[0];
+                            if (t && t.length >= 2 && !author) {
+                                author = t;
+                                authorUrl = a.href.split('?')[0];
+                                break;
+                            }
+                        }
+                        const postLinkEl = el.querySelector('a[href*="/feed/update/"], a[href*="/posts/"]');
+                        let postUrl = postLinkEl ? (postLinkEl.href || '').split('?')[0] : '';
+                        const urn = el.getAttribute('data-urn') || '';
+                        if (!postUrl && urn && urn.includes('activity')) {
+                            postUrl = 'https://www.linkedin.com/feed/update/' + urn + '/';
+                        }
+                        let extUrl = '';
+                        for (const a of el.querySelectorAll('a[href^="http"]')) {
+                            const h = a.href || '';
+                            if (/lnkd\\.in\\/|greenhouse|lever|ashby|workday|jobs\\.|careers|apply|glints|jobstreet|dealls|kalibrr/i.test(h)) {
+                                extUrl = h;
+                                break;
+                            }
+                        }
+                        let timeLabel = '';
+                        let headline = '';
+                        for (const ln of lines.slice(0, 8)) {
+                            if (/^\\d+[mhwd]$|^\\d+\\s*(?:m|h|d|w|mo|yr|min|hr|day|week|month)\\b/i.test(ln.replace(/[•·].*/, '').trim())) {
+                                timeLabel = ln.replace(/[•·].*/, '').trim();
+                            } else if (!headline && ln.length >= 12 && ln !== 'Feed post' && (!author || !ln.includes(author.split('•')[0].trim()))) {
+                                headline = ln;
+                            }
+                        }
+                        out.push({
+                            author,
+                            author_url: authorUrl,
+                            post_url: postUrl,
+                            external_url: extUrl,
+                            headline,
+                            time_label: timeLabel,
+                            text: rawTxt.slice(0, 1400),
+                            body: rawTxt.slice(0, 1200),
+                        });
+                        if (out.length >= limit * 3) break;
+                    }
+                    return out;
+                }""",
+                max_posts,
+            )
+            or []
+        )
+        for raw in raw_items:
+            parsed = parse_hiring_post_item(raw, keyword=kw)
+            if parsed and parsed["id"] not in seen_ids:
+                seen_ids.add(parsed["id"])
+                posts.append(parsed)
+                if len(posts) >= max_posts:
+                    break
+        if posts:
+            break
+
+    msg = f"Ditemukan {len(posts)} hiring post LinkedIn untuk '{kw or 'hiring'}'."
+    return posts, used_url, msg

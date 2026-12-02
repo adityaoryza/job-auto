@@ -84,10 +84,13 @@ def parse_job_intel_payload(
         "valid_through": "",
         "hr_active": "",
         "hidden_salary": "",
+        "employment_type": "",
         "hiring_manager_name": (hiring_manager_name or "").strip()[:80],
         "hiring_manager_url": (hiring_manager_url or "").strip()[:240],
         "signal": "",
         "signal_label": "",
+        "checked_at": _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds"),
+        "blocked_reason": "",
     }
 
     # Layer A: SEO ld+json JobPosting schema (often carries hidden baseSalary & exact datePosted)
@@ -107,6 +110,9 @@ def parse_job_intel_payload(
                 intel["posted_at"] = str(node.get("datePosted"))[:10]
             if not intel["valid_through"] and node.get("validThrough"):
                 intel["valid_through"] = str(node.get("validThrough"))[:10]
+            if not intel["employment_type"] and node.get("employmentType"):
+                et = node.get("employmentType")
+                intel["employment_type"] = (", ".join(str(x) for x in et) if isinstance(et, list) else str(et))[:48]
             base_sal = node.get("baseSalary")
             if not intel["hidden_salary"] and isinstance(base_sal, dict):
                 cur = str(base_sal.get("currency") or "IDR").upper()
@@ -179,17 +185,43 @@ def parse_job_intel_payload(
 
 
 def extract_page_intel(page: Page) -> tuple[dict[str, object], str]:
-    """Passively inspect an already-open job page for ld+json, applicant count, HR active & hiring manager."""
+    """Passively inspect an already-open job page for ld+json, applicant count, HR active, hiring manager & clean JD."""
+    blocker = detect_blocker(page)
+    if blocker:
+        intel = parse_job_intel_payload(body_text="", ld_json_blocks=[])
+        intel["blocked_reason"] = blocker
+        return intel, ""
     try:
         raw = page.evaluate(
             """() => {
                 const lds = [...document.querySelectorAll('script[type="application/ld+json"]')]
                   .map(s => (s.textContent || '').trim()).filter(Boolean).slice(0, 6);
-                const bodyText = (document.body && document.body.innerText ? document.body.innerText : '').slice(0, 12000);
+                const bodyText = (document.body && document.body.innerText ? document.body.innerText : '').slice(0, 14000);
+                // Prefer focused Job Description container so Skill Match analyzes real JD instead of navbar chrome
+                const jdSelectors = [
+                  '.jobs-description__content',
+                  '.jobs-box__html-content',
+                  '#job-details',
+                  '[data-automation="jobAdDetails"]',
+                  '#jobDescriptionText',
+                  '[class*="JobDescription"]',
+                  '[class*="job-description"]',
+                  'article',
+                  'main',
+                ];
+                let jdText = '';
+                for (const sel of jdSelectors) {
+                  const el = document.querySelector(sel);
+                  const tx = el ? (el.innerText || '').trim() : '';
+                  if (tx.length >= 160) {
+                    jdText = tx.slice(0, 3500);
+                    break;
+                  }
+                }
                 let hmName = '', hmUrl = '';
                 const sec = [...document.querySelectorAll('section, div')].find(el => {
                   const tx = (el.innerText || '').toLowerCase();
-                  return tx.length < 600 && (tx.includes('meet the hiring team') || tx.includes('job poster'));
+                  return tx.length < 700 && (tx.includes('meet the hiring team') || tx.includes('job poster') || tx.includes('hiring manager'));
                 });
                 if (sec) {
                   const link = sec.querySelector('a[href*="/in/"]');
@@ -198,7 +230,7 @@ def extract_page_intel(page: Page) -> tuple[dict[str, object], str]:
                     hmName = (link.innerText || '').trim().split('\\n')[0].slice(0, 80);
                   }
                 }
-                return { lds, bodyText, hmName, hmUrl };
+                return { lds, bodyText, jdText, hmName, hmUrl };
             }"""
         )
     except Exception:
@@ -206,13 +238,15 @@ def extract_page_intel(page: Page) -> tuple[dict[str, object], str]:
     if not isinstance(raw, dict):
         return {}, ""
     body_text = str(raw.get("bodyText") or "")
+    jd_text = str(raw.get("jdText") or "")
     intel = parse_job_intel_payload(
         body_text=body_text,
         ld_json_blocks=list(raw.get("lds") or []),
         hiring_manager_name=str(raw.get("hmName") or ""),
         hiring_manager_url=str(raw.get("hmUrl") or ""),
     )
-    jd_snippet = " ".join(body_text.split())[:2500]
+    jd_snippet = " ".join((jd_text or body_text).split())[:3000]
+    intel["jd_chars"] = len(jd_snippet)
     return intel, jd_snippet
 
 

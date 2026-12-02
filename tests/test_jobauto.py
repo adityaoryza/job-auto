@@ -1282,6 +1282,146 @@ class TestTrackerAndStudioApi(unittest.TestCase):
             self.assertIn("Odoo", saved.description)
             self.assertIn("Sarah HR", saved.intel_json)
 
+    def test_v244_sync_accuracy_dedup_hiring_posts_and_intel(self) -> None:
+        import datetime as _dt
+        from jobauto.sync_status import (
+            SyncedApplication,
+            classify_linkedin_message,
+            classify_portal_status,
+            extract_reachout_details,
+            match_email_to_jobs,
+            parse_applied_date_iso,
+            parse_hiring_post_item,
+        )
+        from jobauto.tracker import TrackedJob
+
+        today = _dt.date(2026, 12, 2)
+        # 1. Applied date parser must prefer explicit applied clause & never misread "10m" / "24h" as today
+        self.assertEqual(parse_applied_date_iso("Dikirim pada November 25 2026, 8:04 malam", today=today), "2026-11-25")
+        self.assertEqual(parse_applied_date_iso("Applied 2mo ago · Viewed 2h ago", today=today), "2026-10-03")
+        self.assertEqual(parse_applied_date_iso("Rp 10m / month · 24h support", today=today), "")
+        self.assertEqual(parse_applied_date_iso("1 Des 2026", today=today), "2026-12-01")
+
+        # 2. Kalibrr "For offer" -> offer
+        self.assertEqual(classify_portal_status("For offer")[0], "offer")
+
+        # 3. Strict Gmail matching: "M+ Software" must NOT match Blibli "Software Development Engineer" email,
+        #    and "Program Magang" must NOT promote non-intern full-time roles!
+        jobs = [
+            TrackedJob(
+                id=1, platform="linkedin", external_id="m1", title="Odoo Developer", company="M+ Software",
+                location="Jakarta", url="https://www.linkedin.com/jobs/view/1/", easy_apply=True, score=5,
+                match_reason="", status="applied", notes="", discovered_at="2026-06-05T00:00:00+00:00",
+                updated_at="2026-06-05T00:00:00+00:00", applied_at="2026-06-05T00:00:00+00:00",
+            ),
+            TrackedJob(
+                id=2, platform="linkedin", external_id="b1", title="Software Development Engineer (Odoo Developer)",
+                company="Blibli", location="Jakarta", url="https://www.linkedin.com/jobs/view/2/", easy_apply=True,
+                score=5, match_reason="", status="applied", notes="", discovered_at="2026-09-02T00:00:00+00:00",
+                updated_at="2026-09-02T00:00:00+00:00", applied_at="2026-09-02T00:00:00+00:00",
+            ),
+            TrackedJob(
+                id=3, platform="linkedin", external_id="b2", title="Product Manager (ERP)", company="Blibli",
+                location="Jakarta", url="https://www.linkedin.com/jobs/view/3/", easy_apply=True, score=5,
+                match_reason="", status="applied", notes="", discovered_at="2026-08-01T00:00:00+00:00",
+                updated_at="2026-08-01T00:00:00+00:00", applied_at="2026-08-01T00:00:00+00:00",
+            ),
+        ]
+        m_sde = match_email_to_jobs(
+            "Blibli Talent", "HR Interview - Software Development Engineer (Odoo)", "Hi, proceed to next step at Blibli", jobs
+        )
+        self.assertEqual([r.company for r in m_sde], ["Blibli"])
+        self.assertEqual([r.title for r in m_sde], ["Software Development Engineer (Odoo Developer)"])
+
+        m_intern = match_email_to_jobs(
+            "Blibli", "Undangan Tes Psikologi – Program Magang", "Selamat, anda lolos ke psikotes magang Blibli", jobs
+        )
+        self.assertEqual(m_intern, [])
+
+        # 4. Reach-out classification & role extraction hardening
+        self.assertFalse(classify_linkedin_message("Fitria W.", "Fitria: Hallo, may i ask about internship program in greenie web?", "InMail")[0])
+        ro_d = extract_reachout_details(
+            "Miranda Trisia",
+            "",
+            "You: Hi Miranda, Sorry for the late response. Thanks for reaching out. Since the role is remote...",
+            "You: Hi Miranda, Sorry for the late response. Thanks for reaching out. Since the role is remote...",
+        )
+        self.assertEqual(ro_d["role"], "")
+
+        # 5. Hiring post parser filters out job-seekers & parses real hiring posts
+        self.assertIsNone(
+            parse_hiring_post_item({"author": "John", "text": "Feed post John • 2nd Software Engineer Looking for my next opportunity in backend"}, "Backend")
+        )
+        hp = parse_hiring_post_item(
+            {
+                "author": "Raj Batra • 3rd+",
+                "author_url": "https://www.linkedin.com/in/rajbatra/",
+                "headline": "TA Leader at Chaos Industries",
+                "text": "Feed post Raj Batra 8m • Follow Chaos Industries is hiring a Senior Backend Software Engineer (Python / FastAPI) https://lnkd.in/abc",
+                "external_url": "https://lnkd.in/abc",
+            },
+            "Backend Engineer",
+        )
+        self.assertIsNotNone(hp)
+        self.assertEqual(hp["author"], "Raj Batra")
+        self.assertIn("Backend", hp["role"])
+
+        # 6. Tracker same-platform dedup + exact applied_at override + longer JD update on intel
+        with tempfile.TemporaryDirectory() as td:
+            tr = JobTracker(Path(td) / "jobs.db")
+            is_new1, j1 = tr.upsert_job(
+                platform="glints",
+                external_id="app-uuid-1",
+                title="Odoo Developer",
+                company="PT Matrica Consulting Service",
+                location="Jakarta",
+                url="https://glints.com/id/user/applications/app-uuid-1",
+                easy_apply=True,
+                score=6,
+                match_reason="odoo",
+                description="short snippet",
+            )
+            self.assertTrue(is_new1)
+            is_new2, j2 = tr.upsert_job(
+                platform="glints",
+                external_id="opp-uuid-2",
+                title="Odoo Developer",
+                company="PT Matrica Consulting Service",
+                location="Jakarta",
+                url="https://glints.com/id/opportunities/jobs/odoo-developer/opp-uuid-2",
+                easy_apply=True,
+                score=6,
+                match_reason="odoo",
+            )
+            self.assertFalse(is_new2)
+            self.assertEqual(j1, j2)
+
+            # First mark applied with a wrong sync-time timestamp, then portal sync corrects to 2026-11-25
+            tr.update_status(j1, "applied")
+            tr.apply_portal_sync(
+                [
+                    SyncedApplication(
+                        platform="glints",
+                        title="Odoo Developer",
+                        company="PT Matrica Consulting Service",
+                        url="https://glints.com/id/user/applications/app-uuid-1",
+                        raw_status="Chat Dimulai",
+                        mapped_status="applied",
+                        stage_label="HR Chat Started",
+                        external_id="app-uuid-1",
+                        source="portal",
+                        applied_date_iso="2026-11-25",
+                    )
+                ]
+            )
+            j_after = tr.get_job(j1)
+            self.assertEqual(j_after.applied_at, "2026-11-25T00:00:00+00:00")
+
+            # update_job_intel replaces short snippet with longer fetched JD
+            long_jd = "Full job description requiring Python, Odoo 17, PostgreSQL, Docker, REST APIs, and Linux administration."
+            tr.update_job_intel(j1, {"signal": "hot"}, description=long_jd)
+            self.assertEqual(tr.get_job(j1).description, long_jd)
+
 
 if __name__ == "__main__":
     unittest.main()

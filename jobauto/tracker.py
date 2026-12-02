@@ -160,23 +160,36 @@ class JobTracker:
         ext_id = external_id.strip() or norm_url
         now = _utc_now()
         desc_clean = (description or "").strip()[:4000]
+        fp = role_company_fingerprint(title, company)
         with self._connect() as conn:
             existing = conn.execute(
                 "SELECT id, salary, work_mode, description FROM jobs WHERE (platform = ? AND external_id = ?) OR url = ?",
                 (platform, ext_id, norm_url),
             ).fetchone()
+            if not existing and fp:
+                # Prevent same-platform duplicates when search & sync use different URLs/IDs
+                # (e.g. Glints /opportunities/jobs/ vs /user/applications/, or Indeed placeholder jk)
+                plat_rows = conn.execute(
+                    "SELECT id, title, company, salary, work_mode, description FROM jobs WHERE platform = ?",
+                    (platform,),
+                ).fetchall()
+                for cand in plat_rows:
+                    if role_company_fingerprint(str(cand["title"]), str(cand["company"])) == fp:
+                        existing = cand
+                        break
             if existing:
                 # Backfill salary/work_mode/description if newly discovered on an existing job
                 if (
                     (salary and not existing["salary"])
                     or (work_mode and not existing["work_mode"])
-                    or (desc_clean and not existing["description"])
+                    or (desc_clean and len(desc_clean) > len(str(existing["description"] or "")) + 30)
                 ):
                     conn.execute(
                         "UPDATE jobs SET salary = COALESCE(NULLIF(salary, ''), ?), "
                         "work_mode = COALESCE(NULLIF(work_mode, ''), ?), "
-                        "description = COALESCE(NULLIF(description, ''), ?), updated_at = ? WHERE id = ?",
-                        (salary.strip(), work_mode.strip(), desc_clean, now, int(existing["id"])),
+                        "description = CASE WHEN length(?) > length(description) + 30 OR description = '' THEN ? ELSE description END, "
+                        "updated_at = ? WHERE id = ?",
+                        (salary.strip(), work_mode.strip(), desc_clean, desc_clean, now, int(existing["id"])),
                     )
                 return False, int(existing["id"])
             cur = conn.execute(
@@ -256,11 +269,11 @@ class JobTracker:
                 UPDATE jobs
                 SET intel_json = ?,
                     salary = CASE WHEN salary = '' AND ? != '' THEN ? ELSE salary END,
-                    description = CASE WHEN description = '' AND ? != '' THEN ? ELSE description END,
+                    description = CASE WHEN ? != '' AND (description = '' OR length(?) > length(description) + 30) THEN ? ELSE description END,
                     updated_at = ?
                 WHERE id = ?
                 """,
-                (payload, sal_clean, sal_clean, desc_clean, desc_clean, now, int(job_id)),
+                (payload, sal_clean, sal_clean, desc_clean, desc_clean, desc_clean, now, int(job_id)),
             )
 
     def get_job(self, job_id: int) -> TrackedJob | None:
@@ -529,24 +542,41 @@ class JobTracker:
                         if rec_date_iso
                         else (now if bool(getattr(rec, "applied_today", False)) else "")
                     )
-                    needs_date_backfill = bool(sync_applied_at and not existing.applied_at)
-                    if changed_stage or changed_label or needs_date_backfill:
+                    existing_date_only = (existing.applied_at or "")[:10]
+                    # Always honor the exact platform applied date when portal sync parsed one
+                    needs_date_fix = bool(
+                        sync_applied_at
+                        and (
+                            not existing.applied_at
+                            or (src == "portal" and rec_date_iso and existing_date_only != rec_date_iso)
+                        )
+                    )
+                    if changed_stage or changed_label or needs_date_fix:
                         conn.execute(
                             """
                             UPDATE jobs
                             SET status = ?,
                                 portal_stage = CASE WHEN ? != '' THEN ? ELSE portal_stage END,
-                                applied_at = CASE WHEN ? != '' AND applied_at = '' THEN ? ELSE applied_at END,
+                                applied_at = CASE WHEN ? THEN ? ELSE applied_at END,
                                 last_synced_at = ?,
                                 updated_at = ?
                             WHERE id = ?
                             """,
-                            (target_st, stage_lbl, stage_lbl, sync_applied_at, sync_applied_at, now, now, existing.id),
+                            (
+                                target_st,
+                                stage_lbl,
+                                stage_lbl,
+                                1 if needs_date_fix else 0,
+                                sync_applied_at,
+                                now,
+                                now,
+                                existing.id,
+                            ),
                         )
                         existing.status = target_st
                         if stage_lbl:
                             existing.portal_stage = stage_lbl
-                        if needs_date_backfill:
+                        if needs_date_fix:
                             existing.applied_at = sync_applied_at
                         updated += 1
                         if changed_stage:
@@ -562,6 +592,18 @@ class JobTracker:
                                     "source": src,
                                 }
                             )
+                    # If this job is already applied/interview/offer/rejected on the portal, skip any stale 'new' twin
+                    if fp and target_st in ("applied", "interview", "offer", "rejected"):
+                        twin_rows = conn.execute(
+                            "SELECT id, title, company FROM jobs WHERE id != ? AND status = 'new' AND platform = ?",
+                            (existing.id, existing.platform),
+                        ).fetchall()
+                        for trw in twin_rows:
+                            if role_company_fingerprint(str(trw["title"]), str(trw["company"])) == fp:
+                                conn.execute(
+                                    "UPDATE jobs SET status = 'skipped', notes = CASE WHEN notes = '' THEN ? ELSE notes END, updated_at = ? WHERE id = ?",
+                                    (f"Already applied (#{existing.id})", now, int(trw["id"])),
+                                )
                 elif import_missing and src == "portal" and title and company and url:
                     rec_date_iso = str(getattr(rec, "applied_date_iso", "") or "").strip()
                     imp_applied_at = (
