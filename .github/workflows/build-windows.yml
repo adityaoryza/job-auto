@@ -36,12 +36,20 @@ jobs:
           python job_auto.py --selftest
           python -m unittest discover -s tests -v
 
+      - name: Optional Google OAuth Defaults (from GitHub Secrets)
+        env:
+          JOBAUTO_GOOGLE_CLIENT_ID: ${{ secrets.JOBAUTO_GOOGLE_CLIENT_ID }}
+          JOBAUTO_GOOGLE_CLIENT_SECRET: ${{ secrets.JOBAUTO_GOOGLE_CLIENT_SECRET }}
+        run: |
+          python -c "import os, pathlib; cid = os.environ.get('JOBAUTO_GOOGLE_CLIENT_ID','').strip(); csec = os.environ.get('JOBAUTO_GOOGLE_CLIENT_SECRET','').strip(); pathlib.Path('jobauto/_cloud_defaults.py').write_text(f'EMBEDDED_GOOGLE_CLIENT_ID = {cid!r}\nEMBEDDED_GOOGLE_CLIENT_SECRET = {csec!r}\n', encoding='utf-8'); print('Embedded Google OAuth Client ID:', bool(cid))"
+
       - name: Build JobAutoStudio.exe with PyInstaller
         run: |
           pyinstaller --noconfirm --onedir --windowed `
             --name JobAutoStudio `
             --icon assets/app.ico `
             --version-file windows_version_info.txt `
+            --hidden-import jobauto._cloud_defaults `
             --collect-all playwright `
             --collect-all pypdf `
             --add-data "jobauto/studio_ui.html;jobauto" `

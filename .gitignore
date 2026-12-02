@@ -2,6 +2,7 @@
 .auth/
 .env
 .env.*
+jobauto/_cloud_defaults.py
 
 # Personal profile, resumes, tracker DB, and evidence
 profile.json

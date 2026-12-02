@@ -37,9 +37,16 @@ GOOGLE_SCOPES = "https://www.googleapis.com/auth/drive.appdata openid email prof
 CLOUD_SNAPSHOT_NAME = "jobauto-cloud-sync-v1.zip"
 MAX_RESUME_BYTES = 15 * 1024 * 1024
 
-# Optional built-in Desktop OAuth Client ID (can be overridden by env var or local cloud_auth.json)
-DEFAULT_GOOGLE_CLIENT_ID = os.environ.get("JOBAUTO_GOOGLE_CLIENT_ID", "").strip()
-DEFAULT_GOOGLE_CLIENT_SECRET = os.environ.get("JOBAUTO_GOOGLE_CLIENT_SECRET", "").strip()
+# Optional built-in Desktop OAuth Client ID injected at build time via GitHub Secrets (jobauto/_cloud_defaults.py)
+try:
+    from ._cloud_defaults import EMBEDDED_GOOGLE_CLIENT_ID as _EMB_CID
+    from ._cloud_defaults import EMBEDDED_GOOGLE_CLIENT_SECRET as _EMB_CSEC
+except Exception:
+    _EMB_CID = ""
+    _EMB_CSEC = ""
+
+DEFAULT_GOOGLE_CLIENT_ID = (os.environ.get("JOBAUTO_GOOGLE_CLIENT_ID", "").strip() or str(_EMB_CID or "").strip())
+DEFAULT_GOOGLE_CLIENT_SECRET = (os.environ.get("JOBAUTO_GOOGLE_CLIENT_SECRET", "").strip() or str(_EMB_CSEC or "").strip())
 
 _STAGE_RANK: dict[str, int] = {
     "skipped": 0,

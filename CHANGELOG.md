@@ -4,6 +4,12 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.5.1] - 2026-12-02
+
+### Changed
+- **Natural Left-to-Right Kanban Progression**: Reordered Job Tracker Kanban columns to **`Applied` → `Interview` → `Offer` → `Rejected`** so positive pipeline movement flows naturally left to right.
+- **1-Click Built-In Google Drive Cloud Sync**: Added build-time injection of `JOBAUTO_GOOGLE_CLIENT_ID` & `JOBAUTO_GOOGLE_CLIENT_SECRET` via GitHub Actions Secrets (`jobauto/_cloud_defaults.py`, gitignored) so Windows users get instant **1-Click `Sign in with Google`** with zero setup while keeping the public repo clean.
+
 ## [2.5.0] - 2026-12-02
 
 ### Added
