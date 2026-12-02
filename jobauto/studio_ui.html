@@ -238,7 +238,10 @@
               <rect x="17" y="4" width="4" height="14" rx="1" />
             </svg>
             <div class="min-w-0 flex-1">
-              <div class="text-[13px] font-medium" data-i18n="nav_tracker">My Applications</div>
+              <div class="flex items-center justify-between gap-1.5">
+                <span class="text-[13px] font-medium" data-i18n="nav_tracker">My Applications</span>
+                <span id="navTrackerUnreadBadge" class="hidden rounded-full bg-red-600 px-1.5 py-0.5 font-mono text-[10px] font-semibold leading-none text-white">0</span>
+              </div>
               <div id="railTrackerMeta" class="truncate text-[11.5px] text-zinc-500">Applied &amp; HR replies</div>
             </div>
           </button>
@@ -1117,7 +1120,22 @@
                 </div>
                 <p class="mt-0.5 text-xs text-zinc-500" data-i18n-html="sync_desc">Automatically checks <em>My Applications</em> across portals &amp; HR replies in Gmail via Chrome/Brave — updates stages &amp; imports external applications. Also runs with Auto-Watch.</p>
               </div>
-              <div class="flex shrink-0 items-center gap-2">
+              <div class="flex flex-wrap shrink-0 items-center gap-2">
+                <div class="inline-flex items-center gap-1.5 rounded-md border border-zinc-200 bg-zinc-50 px-2 py-1 dark:border-zinc-700 dark:bg-zinc-950/60" title="Background cron sync schedule" data-i18n-title="autosync_tip">
+                  <span class="text-[11px] font-medium text-zinc-500 dark:text-zinc-400" data-i18n="lbl_autosync">Auto-Sync</span>
+                  <select id="autoSyncInterval" onchange="saveAutoSyncSchedule()" style="background:transparent" class="text-xs font-semibold text-zinc-800 outline-none dark:text-zinc-100">
+                    <option value="0" data-i18n="opt_off">Off</option>
+                    <option value="30" data-i18n="opt_every_30m">30m</option>
+                    <option value="60" data-i18n="opt_every_1h">1h</option>
+                    <option value="120" data-i18n="opt_every_2h">2h</option>
+                    <option value="240" data-i18n="opt_every_4h">4h</option>
+                    <option value="360" data-i18n="opt_every_6h">6h</option>
+                  </select>
+                  <span id="autoSyncNextBadge" class="hidden rounded bg-emerald-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"></span>
+                </div>
+                <button id="btnEnableNotif" onclick="enableDesktopNotif()" class="inline-flex h-8 shrink-0 items-center gap-1 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700" title="Desktop notifications for status changes">
+                  <span id="btnEnableNotifLabel" data-i18n="btn_alerts">Alerts</span>
+                </button>
                 <button id="btnStopSync" onclick="stopPortalSync(this)" class="hidden h-8 shrink-0 items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-3 text-xs font-medium text-rose-700 shadow-xs hover:bg-rose-50 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-rose-300 dark:hover:bg-rose-950/40">
                   <svg class="ico ico-sm" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor" stroke="none"/></svg>
                   <span id="btnStopSyncLabel">Stop</span>
@@ -1197,12 +1215,32 @@
             <div id="reachoutsGrid" class="grid grid-cols-1 gap-2.5 md:grid-cols-2 xl:grid-cols-3"></div>
           </div>
 
+          <!-- Recent Application Status Updates Feed (Persisted in SQLite) -->
+          <div id="trackerEventsPanel" class="hidden flex-col gap-2.5 rounded-xl border border-indigo-200 bg-white p-4 shadow-xs dark:border-indigo-800 dark:bg-zinc-900">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="h-2 w-2 rounded-full bg-blue-500"></span>
+                <h2 class="text-sm font-semibold tracking-tight" data-i18n="ev_panel_title">Recent Status Updates</h2>
+                <span id="trackerEventsUnreadBadge" class="hidden rounded-full bg-red-600 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-white">0 new</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button id="btnMarkEventsSeen" onclick="markTrackerEventsSeen()" class="hidden h-7 items-center rounded-md border border-zinc-200 bg-zinc-50 px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700" data-i18n="ev_mark_read">Mark all read</button>
+                <button id="trackerEventsToggleBtn" onclick="toggleTrackerEventsBody()" class="inline-flex h-7 items-center gap-1 rounded-md border border-zinc-200 bg-zinc-50 px-2.5 text-xs font-medium text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700">
+                  <span id="trackerEventsToggleLabel" data-i18n="btn_hide">Hide</span>
+                </button>
+              </div>
+            </div>
+            <div id="trackerEventsList" class="flex flex-col gap-1.5"></div>
+          </div>
+
           <!-- Funnel KPI Strip (4 core application metrics) -->
           <div id="trackerKpiRow" class="grid grid-cols-2 divide-y divide-zinc-200 overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xs dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900 lg:grid-cols-4 lg:divide-x lg:divide-y-0"></div>
 
           <!-- Tracker Filter & View Toolbar (Scales cleanly to 1000+ jobs!) -->
-          <div
-            class="flex flex-wrap items-center gap-2 rounded-xl border border-zinc-200 bg-white px-4 py-2.5 shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
+          <div class="flex flex-col gap-2.5 rounded-xl border border-zinc-200 bg-white px-4 py-2.5 shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
+            <!-- Quick Focus Pills -->
+            <div id="trackerFocusPills" class="flex flex-wrap items-center gap-1.5 border-b border-zinc-100 pb-3 dark:border-zinc-800/80"></div>
+            <div class="flex flex-wrap items-center gap-2">
             <div class="relative min-w-[180px] flex-1">
               <svg class="ico ico-sm pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-400"
                 viewBox="0 0 24 24">
@@ -1238,6 +1276,8 @@
             <select id="trackerSort" onchange="trackerTablePage=1;renderTrackerFromCache()"
               class="ui-select h-8 rounded-md border border-zinc-300 bg-white pl-2.5 text-xs hover:border-zinc-400 dark:border-zinc-700 dark:bg-zinc-950 dark:hover:border-zinc-600">
               <option value="date_desc" data-i18n="sort_app_desc">Sort: Newest applied</option>
+              <option value="updated_desc" data-i18n="sort_updated_desc">Sort: Recently updated</option>
+              <option value="progress_first" data-i18n="sort_progress">Sort: HR Progress first</option>
               <option value="date_asc" data-i18n="sort_app_asc">Sort: Oldest (Stale first)</option>
               <option value="company_asc" data-i18n="sort_comp">Sort: Company A–Z</option>
               <option value="score_desc" data-i18n="sort_score">Sort: Best score</option>
@@ -1257,6 +1297,7 @@
               <svg id="btnTrackerRefreshIcon" class="ico ico-sm" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
               <span data-i18n="btn_refresh">Refresh</span>
             </button>
+            </div>
           </div>
 
           <!-- Kanban Columns (4 real stages: Interview -> Offer -> Applied -> Rejected) -->
@@ -2000,6 +2041,29 @@
         fp_contacts: 'Direct Contact & Apply Links',
         btn_enrich_top10: 'Enrich Top 10',
         btn_bulk_intel: 'Fetch Intel ({n})',
+        lbl_autosync: 'Auto-Sync',
+        autosync_tip: 'Background cron sync schedule (silent minimized Chrome)',
+        opt_off: 'Off',
+        opt_every_30m: '30m',
+        opt_every_1h: '1h',
+        opt_every_2h: '2h',
+        opt_every_4h: '4h',
+        opt_every_6h: '6h',
+        btn_alerts: 'Alerts',
+        btn_alerts_on: 'Alerts On',
+        ev_panel_title: 'Recent Status Updates',
+        ev_mark_read: 'Mark all read',
+        ev_new_badge: '{n} new',
+        tfocus_all: 'All',
+        tfocus_active: 'Active (≤30d)',
+        tfocus_progress: 'HR Progress',
+        tfocus_recent: 'Updated (7d)',
+        sort_updated_desc: 'Sort: Recently updated',
+        sort_progress: 'Sort: HR Progress first',
+        btn_archive_ghosted: 'Archive >30d ({n})',
+        btn_confirm_archive: 'Confirm Archive {n}?',
+        kpi_active_30d: '30d active',
+        badge_updated: 'Updated',
         pager_per_page: '/ page',
         sync_started: 'Syncing portals, Gmail & LinkedIn Inbox...',
       },
@@ -2290,6 +2354,29 @@
         fp_contacts: 'Kontak HR & Tautan Lamar',
         btn_enrich_top10: 'Ambil Intel Top 10',
         btn_bulk_intel: 'Ambil Intel ({n})',
+        lbl_autosync: 'Auto-Sync',
+        autosync_tip: 'Jadwal cek status otomatis di background (Chrome minimized)',
+        opt_off: 'Mati',
+        opt_every_30m: '30m',
+        opt_every_1h: '1j',
+        opt_every_2h: '2j',
+        opt_every_4h: '4j',
+        opt_every_6h: '6j',
+        btn_alerts: 'Notifikasi',
+        btn_alerts_on: 'Notif Aktif',
+        ev_panel_title: 'Update Status Terbaru',
+        ev_mark_read: 'Tandai sudah dibaca',
+        ev_new_badge: '{n} baru',
+        tfocus_all: 'Semua',
+        tfocus_active: 'Aktif (≤30h)',
+        tfocus_progress: 'Ada Progres',
+        tfocus_recent: 'Update (7h)',
+        sort_updated_desc: 'Urut: Baru diupdate',
+        sort_progress: 'Urut: Progres HR dulu',
+        btn_archive_ghosted: 'Arsipkan >30h ({n})',
+        btn_confirm_archive: 'Yakin Arsip {n}?',
+        kpi_active_30d: 'aktif 30h',
+        badge_updated: 'Baru Update',
         pager_per_page: '/ halaman',
         sync_started: 'Menyinkronkan portal, Gmail & Kotak Masuk LinkedIn...',
       },
@@ -2336,6 +2423,8 @@
         renderJobsPage();
       }
       updateBulkBar();
+      if (trackerAllJobs && trackerAllJobs.length) renderTrackerFromCache();
+      renderTrackerEvents(trackerEventsCache);
     }
 
     function toggleLang() {
@@ -2480,6 +2569,24 @@
     let sortKey = 'score';
     let sortDir = 'desc';
     let seenAlertSeq = -1;
+    let seenSyncAlertSeq = -1;
+    let trackerEventsCache = [];
+    let trackerEventsCollapsed = false;
+    let trackerFocus = localStorage.getItem('jobauto-tracker-focus') || 'all';
+    let _archiveConfirmArmed = false;
+    let _archiveConfirmTimer = null;
+
+    function formatLocalDateTime(iso) {
+      if (!iso) return '';
+      try {
+        const d = new Date(iso);
+        if (Number.isNaN(d.getTime())) return String(iso).replace('T', ' ').slice(0, 16);
+        const pad = n => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      } catch (_e) {
+        return String(iso).replace('T', ' ').slice(0, 16);
+      }
+    }
     const defaultChecked = new Set(['linkedin', 'jobstreet', 'glints', 'dealls']);
 
     const VIEW_TITLES = { setup: 'Browser & Profile', search: 'Search Jobs', queue: 'Queue & Apply', tracker: 'Job Tracker', insights: 'Insights' };
@@ -3524,6 +3631,44 @@
           new Notification('Job-Auto: New High-Match Job', { body: msg });
         }
       }
+
+      // Background Auto-Sync schedule & countdown + Recent Status Updates + Live Sync Notifications
+      const asSel = document.getElementById('autoSyncInterval');
+      if (asSel && document.activeElement !== asSel) {
+        asSel.value = String(st.auto_sync_minutes || 0);
+      }
+      const asBadge = document.getElementById('autoSyncNextBadge');
+      if (asBadge) {
+        if ((st.auto_sync_minutes || 0) > 0 && (st.next_sync_in_sec || 0) > 0) {
+          const minsLeft = Math.max(1, Math.ceil(st.next_sync_in_sec / 60));
+          asBadge.textContent = minsLeft >= 60 ? `${Math.floor(minsLeft / 60)}h ${minsLeft % 60}m` : `${minsLeft}m`;
+          asBadge.classList.remove('hidden');
+        } else {
+          asBadge.classList.add('hidden');
+        }
+      }
+      const unreadEv = Number(st.unread_events || 0);
+      const navUnread = document.getElementById('navTrackerUnreadBadge');
+      if (navUnread) {
+        navUnread.textContent = unreadEv > 99 ? '99+' : String(unreadEv);
+        navUnread.classList.toggle('hidden', unreadEv <= 0);
+      }
+      if (Array.isArray(st.recent_events)) {
+        trackerEventsCache = st.recent_events;
+        renderTrackerEvents(trackerEventsCache, unreadEv);
+      }
+      const syncAlert = st.last_sync_alert;
+      if (seenSyncAlertSeq === -1) {
+        seenSyncAlertSeq = syncAlert ? syncAlert.seq : 0;
+      } else if (syncAlert && syncAlert.seq > seenSyncAlertSeq) {
+        seenSyncAlertSeq = syncAlert.seq;
+        const smsg = syncAlert.summary || `${syncAlert.count || 1} application status update(s)`;
+        toast(smsg, 'ok');
+        if ('Notification' in window && Notification.permission === 'granted') {
+          new Notification('Job-Auto: Application Status Update', { body: smsg });
+        }
+        if (currentView === 'tracker') loadTrackerBoard();
+      }
       updateNotifBtnLabel();
     }
 
@@ -4055,17 +4200,164 @@
     }
 
     function updateNotifBtnLabel() {
+      const granted = ('Notification' in window) && Notification.permission === 'granted';
       const lbl = document.getElementById('notifBtnLabel');
-      if (!lbl || !('Notification' in window)) return;
-      lbl.textContent = Notification.permission === 'granted' ? 'Alerts On' : 'Enable Alerts';
+      if (lbl) lbl.textContent = granted ? t('btn_alerts_on') : t('btn_alerts');
+      const lbl2 = document.getElementById('btnEnableNotifLabel');
+      if (lbl2) lbl2.textContent = granted ? `✓ ${t('btn_alerts_on')}` : t('btn_alerts');
     }
 
     async function enableDesktopAlerts() {
       if (!('Notification' in window)) { toast('Browser notifications not supported', 'error'); return; }
       const perm = await Notification.requestPermission();
       updateNotifBtnLabel();
-      if (perm === 'granted') toast('Desktop alerts enabled');
-      else toast('Notification permission denied', 'error');
+      if (perm === 'granted') toast(currentLang === 'id' ? 'Notifikasi desktop aktif!' : 'Desktop alerts enabled', 'ok');
+      else toast(currentLang === 'id' ? 'Izin notifikasi ditolak di browser' : 'Notification permission denied', 'error');
+    }
+
+    function enableDesktopNotif() { return enableDesktopAlerts(); }
+
+    async function saveAutoSyncSchedule() {
+      const mins = Number(document.getElementById('autoSyncInterval')?.value || 0);
+      const portals = [...document.querySelectorAll('#syncPortalChecks input[name="syncPlat"]:checked')].map(el => el.value);
+      const incG = document.getElementById('syncIncludeGmail') ? document.getElementById('syncIncludeGmail').checked : true;
+      const incLi = document.getElementById('syncIncludeLinkedinInbox') ? document.getElementById('syncIncludeLinkedinInbox').checked : true;
+      const res = await api('/api/sync/schedule', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          interval_minutes: mins,
+          portals: portals.length ? portals : undefined,
+          include_gmail: incG,
+          include_linkedin_inbox: incLi,
+        }),
+      });
+      if (res && res.ok) {
+        toast(
+          mins > 0
+            ? (currentLang === 'id' ? `Background Auto-Sync aktif setiap ${mins} menit` : `Background Auto-Sync enabled (every ${mins}m)`)
+            : (currentLang === 'id' ? 'Background Auto-Sync dimatikan' : 'Background Auto-Sync disabled'),
+          'ok'
+        );
+        await loadStatus();
+      }
+    }
+
+    function toggleTrackerEventsBody() {
+      trackerEventsCollapsed = !trackerEventsCollapsed;
+      const list = document.getElementById('trackerEventsList');
+      const lbl = document.getElementById('trackerEventsToggleLabel');
+      if (list) list.classList.toggle('hidden', trackerEventsCollapsed);
+      if (lbl) lbl.textContent = trackerEventsCollapsed ? t('btn_show') : t('btn_hide');
+    }
+
+    function renderTrackerEvents(events, unreadOverride = null) {
+      const panel = document.getElementById('trackerEventsPanel');
+      const list = document.getElementById('trackerEventsList');
+      const uBadge = document.getElementById('trackerEventsUnreadBadge');
+      const markBtn = document.getElementById('btnMarkEventsSeen');
+      if (!panel || !list) return;
+      const items = Array.isArray(events) ? events : [];
+      if (!items.length) {
+        panel.classList.add('hidden');
+        panel.classList.remove('flex');
+        return;
+      }
+      panel.classList.remove('hidden');
+      panel.classList.add('flex');
+      const unread = unreadOverride !== null ? unreadOverride : items.filter(e => !e.seen).length;
+      if (uBadge) {
+        uBadge.textContent = t('ev_new_badge').replace('{n}', String(unread));
+        uBadge.classList.toggle('hidden', unread <= 0);
+      }
+      if (markBtn) {
+        markBtn.classList.toggle('hidden', unread <= 0);
+        markBtn.classList.toggle('inline-flex', unread > 0);
+      }
+      list.classList.toggle('hidden', trackerEventsCollapsed);
+      list.innerHTML = items.slice(0, 12).map(ev => {
+        const isUnseen = !ev.seen;
+        const stCls = ev.new_status === 'offer'
+          ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+          : ev.new_status === 'interview'
+            ? 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300'
+            : ev.new_status === 'rejected'
+              ? 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
+              : 'border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300';
+        const transTxt = ev.old_status !== ev.new_status
+          ? `${ev.old_status} → ${ev.new_status}${ev.new_stage ? ` · ${ev.new_stage}` : ''}`
+          : (ev.new_stage || ev.new_status);
+        const tsTxt = formatLocalDateTime(ev.created_at);
+        return `<div onclick="openJobDetail(${Number(ev.job_id)})" class="flex cursor-pointer flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs transition hover:border-zinc-400 ${isUnseen ? 'border-indigo-200 bg-indigo-50 dark:border-indigo-800 dark:bg-indigo-950/60' : 'border-zinc-200 bg-zinc-50/70 dark:border-zinc-800 dark:bg-zinc-950/60'}">
+          <div class="flex min-w-0 flex-1 items-center gap-2">
+            ${isUnseen ? '<span class="h-2 w-2 shrink-0 rounded-full bg-red-500"></span>' : '<span class="h-1.5 w-1.5 shrink-0 rounded-full bg-zinc-400"></span>'}
+            ${platformIconHtml(ev.platform)}
+            <span class="truncate font-semibold text-zinc-900 dark:text-zinc-100">${esc(ev.company)}</span>
+            <span class="truncate text-zinc-500 dark:text-zinc-400">· ${esc(ev.title)}</span>
+          </div>
+          <div class="flex shrink-0 items-center gap-2">
+            <span class="rounded-full border px-2 py-0.5 text-[10.5px] font-semibold ${stCls}">${esc(transTxt)}</span>
+            <span class="font-mono text-[10.5px] text-zinc-400">${esc(tsTxt)}</span>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    async function markTrackerEventsSeen() {
+      const res = await api('/api/tracker/events/seen', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      });
+      if (res && res.ok) {
+        trackerEventsCache = trackerEventsCache.map(e => ({ ...e, seen: true }));
+        renderTrackerEvents(trackerEventsCache, 0);
+        const navUnread = document.getElementById('navTrackerUnreadBadge');
+        if (navUnread) navUnread.classList.add('hidden');
+        toast(currentLang === 'id' ? 'Semua update ditandai sudah dibaca.' : 'All updates marked as read.', 'ok');
+      }
+    }
+
+    function setTrackerFocus(mode) {
+      trackerFocus = mode || 'all';
+      localStorage.setItem('jobauto-tracker-focus', trackerFocus);
+      trackerTablePage = 1;
+      renderTrackerFromCache();
+    }
+
+    async function archiveGhostedApplied(ghostedCount, btnEl = null) {
+      if (!_archiveConfirmArmed) {
+        _archiveConfirmArmed = true;
+        if (btnEl) {
+          btnEl.textContent = t('btn_confirm_archive').replace('{n}', String(ghostedCount));
+          btnEl.classList.add('border-rose-300', 'bg-rose-50', 'text-rose-700');
+        }
+        if (_archiveConfirmTimer) clearTimeout(_archiveConfirmTimer);
+        _archiveConfirmTimer = setTimeout(() => {
+          _archiveConfirmArmed = false;
+          renderTrackerFromCache();
+        }, 5000);
+        return;
+      }
+      _archiveConfirmArmed = false;
+      if (_archiveConfirmTimer) { clearTimeout(_archiveConfirmTimer); _archiveConfirmTimer = null; }
+      const res = await api('/api/tracker/archive-ghosted', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ min_days: 30 }),
+      });
+      if (res && res.ok) {
+        toast(
+          currentLang === 'id'
+            ? `${res.archived} lamaran ghosted (>30 hari) berhasil diarsipkan.`
+            : `Archived ${res.archived} ghosted (>30d) applications.`,
+          'ok'
+        );
+        await loadTrackerBoard();
+        await loadStatus();
+      } else {
+        toast((res && res.error) || 'Failed to archive ghosted jobs', 'error');
+      }
     }
 
     async function loadInsights() {
@@ -4620,7 +4912,7 @@
       if (intelCard && intelGrid) {
         if (hasIntelObj) {
           intelCard.classList.remove('hidden');
-          if (intelChk) intelChk.textContent = intel.checked_at ? `Checked ${String(intel.checked_at).replace('T', ' ').slice(0, 16)}` : 'Checked';
+          if (intelChk) intelChk.textContent = intel.checked_at ? `Checked ${formatLocalDateTime(intel.checked_at)}` : 'Checked';
           if (intel.blocked_reason) {
             intelGrid.innerHTML = `<div class="col-span-2 rounded border border-amber-300 bg-amber-50 px-2.5 py-2 text-xs text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/50 dark:text-amber-200">
               <strong>Portal memblokir scan otomatis:</strong> ${esc(intel.blocked_reason)}. Buka lewat tombol <strong>Open Job</strong> lalu selesaikan verifikasi di Chrome.
@@ -5326,6 +5618,8 @@
       if (pEl) pEl.value = '';
       if (aEl) aEl.value = '';
       if (sEl) sEl.value = 'date_desc';
+      trackerFocus = 'all';
+      localStorage.setItem('jobauto-tracker-focus', 'all');
       trackerTablePage = 1;
       renderTrackerFromCache();
     }
@@ -5391,6 +5685,19 @@
       }
     }
 
+    function _hasHrProgress(j) {
+      if (j.status === 'interview' || j.status === 'offer') return true;
+      const st = String(j.portal_stage || '').toLowerCase();
+      return /viewed|chat|review|shortlist|interview|assess|test|offer|dilihat|wawancara|seleksi|gmail:/i.test(st);
+    }
+
+    function _updatedTs(j) {
+      const ev = (trackerEventsCache || []).find(e => Number(e.job_id) === Number(j.id));
+      const raw = (ev && ev.created_at) || j.updated_at || j.applied_at || j.discovered_at || '';
+      const d = raw ? new Date(raw).getTime() : 0;
+      return Number.isNaN(d) ? 0 : d;
+    }
+
     function renderTrackerFromCache() {
       const q = (document.getElementById('trackerQuery') ? document.getElementById('trackerQuery').value : '').trim().toLowerCase();
       const platF = document.getElementById('trackerPlatform') ? document.getElementById('trackerPlatform').value : '';
@@ -5398,9 +5705,53 @@
       const sortF = document.getElementById('trackerSort') ? document.getElementById('trackerSort').value : 'date_desc';
 
       const trackedStatuses = new Set(['applied', 'interview', 'offer', 'rejected']);
-      const trackedTotal = trackerAllJobs.filter(j => trackedStatuses.has(j.status)).length;
-      const all = trackerAllJobs.filter(j => {
-        if (!trackedStatuses.has(j.status)) return false;
+      const trackedAll = trackerAllJobs.filter(j => trackedStatuses.has(j.status));
+      const trackedTotal = trackedAll.length;
+      const nowMs = Date.now();
+      const recentEventJobIds48h = new Set(
+        (trackerEventsCache || [])
+          .filter(e => e.created_at && (nowMs - new Date(e.created_at).getTime()) <= 48 * 3600 * 1000)
+          .map(e => Number(e.job_id))
+      );
+      const recentEventJobIds7d = new Set(
+        (trackerEventsCache || [])
+          .filter(e => e.created_at && (nowMs - new Date(e.created_at).getTime()) <= 7 * 86400 * 1000)
+          .map(e => Number(e.job_id))
+      );
+      const matchesFocus = (j, mode) => {
+        if (mode === 'active') {
+          if (j.status === 'interview' || j.status === 'offer') return true;
+          const m = formatAppliedMeta(j);
+          return m.bucket !== 'ghosted';
+        }
+        if (mode === 'progress') return _hasHrProgress(j);
+        if (mode === 'recent') {
+          if (recentEventJobIds7d.has(Number(j.id))) return true;
+          const ut = _updatedTs(j);
+          return ut > 0 && (nowMs - ut) <= 7 * 86400 * 1000 && (j.status !== 'applied' || _hasHrProgress(j));
+        }
+        return true;
+      };
+
+      const focusWrap = document.getElementById('trackerFocusPills');
+      if (focusWrap) {
+        const focusDefs = [
+          ['all', t('tfocus_all'), trackedTotal],
+          ['active', t('tfocus_active'), trackedAll.filter(j => matchesFocus(j, 'active')).length],
+          ['progress', t('tfocus_progress'), trackedAll.filter(j => matchesFocus(j, 'progress')).length],
+          ['recent', t('tfocus_recent'), trackedAll.filter(j => matchesFocus(j, 'recent')).length],
+        ];
+        focusWrap.innerHTML = focusDefs.map(([key, lbl, cnt]) => {
+          const act = trackerFocus === key;
+          return `<button type="button" onclick="setTrackerFocus('${key}')" class="inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition ${act ? 'border-zinc-900 bg-zinc-900 text-white dark:border-white dark:bg-white dark:text-zinc-950' : 'border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-800'}">
+            <span>${esc(lbl)}</span>
+            <span class="font-mono text-[10.5px] opacity-80">${cnt}</span>
+          </button>`;
+        }).join('');
+      }
+
+      const all = trackedAll.filter(j => {
+        if (!matchesFocus(j, trackerFocus)) return false;
         if (platF && j.platform !== platF) return false;
         if (q && !`${j.title} ${j.company} ${j.location} ${j.portal_stage || ''} ${j.notes || ''} ${j.hr_name || ''}`.toLowerCase().includes(q)) return false;
         if (ageF) {
@@ -5410,7 +5761,7 @@
         return true;
       });
 
-      const hasActiveFilter = Boolean(q || platF || ageF);
+      const hasActiveFilter = Boolean(q || platF || ageF || trackerFocus !== 'all');
       const clrBtn = document.getElementById('btnClearTrackerQuery');
       if (clrBtn) clrBtn.classList.toggle('hidden', !q);
       const rstBtn = document.getElementById('btnResetTrackerFilters');
@@ -5425,6 +5776,21 @@
       }
 
       all.sort((a, b) => {
+        if (sortF === 'updated_desc') {
+          const ua = _updatedTs(a);
+          const ub = _updatedTs(b);
+          if (ub !== ua) return ub - ua;
+          return (b.id || 0) - (a.id || 0);
+        }
+        if (sortF === 'progress_first') {
+          const pa = _hasHrProgress(a) ? 1 : 0;
+          const pb = _hasHrProgress(b) ? 1 : 0;
+          if (pb !== pa) return pb - pa;
+          const ua = _updatedTs(a);
+          const ub = _updatedTs(b);
+          if (ub !== ua) return ub - ua;
+          return (b.id || 0) - (a.id || 0);
+        }
         if (sortF === 'date_asc') {
           const ta = formatAppliedMeta(a).ts || 9e15;
           const tb = formatAppliedMeta(b).ts || 9e15;
@@ -5444,20 +5810,26 @@
 
       const sentTotal = buckets.applied.length + buckets.interview.length + buckets.offer.length + buckets.rejected.length;
       const positiveTotal = buckets.interview.length + buckets.offer.length;
-      const ghostedCount = buckets.applied.filter(j => formatAppliedMeta(j).bucket === 'ghosted').length;
+      const ghostedCount = buckets.applied.filter(j => formatAppliedMeta(j).bucket === 'ghosted' && !_hasHrProgress(j)).length;
       const respRate = sentTotal > 0 ? Math.round((positiveTotal / sentTotal) * 100) : 0;
+      const recent30All = all.filter(j => formatAppliedMeta(j).bucket !== 'ghosted');
+      const recent30Pos = recent30All.filter(j => j.status === 'interview' || j.status === 'offer' || _hasHrProgress(j)).length;
+      const recent30Rate = recent30All.length > 0 ? Math.round((recent30Pos / recent30All.length) * 100) : 0;
+      const archGhostedHtml = ghostedCount > 0
+        ? ` <button type="button" onclick="archiveGhostedApplied(${ghostedCount}, this)" class="inline-flex items-center rounded border border-zinc-300 bg-white px-1.5 py-0.5 text-[10px] font-medium text-zinc-600 hover:bg-rose-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">${esc(t('btn_archive_ghosted').replace('{n}', String(ghostedCount)))}</button>`
+        : '';
 
       const kpiItems = [
-        { label: t('st_applied'), val: buckets.applied.length, sub: ghostedCount ? `${ghostedCount} ghosted (>30d)` : `${sentTotal} ${t('kpi_total_sent')}`, tone: 'text-zinc-900 dark:text-zinc-100' },
-        { label: t('st_interview'), val: buckets.interview.length, sub: t('kpi_active_proc'), tone: buckets.interview.length ? 'text-sky-600 dark:text-sky-400' : 'text-zinc-900 dark:text-zinc-100' },
-        { label: t('st_offer'), val: buckets.offer.length, sub: t('kpi_offers_recv'), tone: buckets.offer.length ? 'text-emerald-600 dark:text-emerald-400' : 'text-zinc-900 dark:text-zinc-100' },
-        { label: 'Response Rate', val: `${respRate}%`, sub: `${positiveTotal} / ${sentTotal} sent`, tone: 'text-zinc-900 dark:text-zinc-100' },
+        { label: t('st_applied'), val: buckets.applied.length, subHtml: ghostedCount ? `${ghostedCount} ghosted (>30d)${archGhostedHtml}` : `${sentTotal} ${esc(t('kpi_total_sent'))}`, tone: 'text-zinc-900 dark:text-zinc-100' },
+        { label: t('st_interview'), val: buckets.interview.length, subHtml: esc(t('kpi_active_proc')), tone: buckets.interview.length ? 'text-sky-600 dark:text-sky-400' : 'text-zinc-900 dark:text-zinc-100' },
+        { label: t('st_offer'), val: buckets.offer.length, subHtml: esc(t('kpi_offers_recv')), tone: buckets.offer.length ? 'text-emerald-600 dark:text-emerald-400' : 'text-zinc-900 dark:text-zinc-100' },
+        { label: 'Response Rate', val: `${respRate}%`, subHtml: `${positiveTotal} / ${sentTotal} sent${recent30All.length ? ` · ${esc(t('kpi_active_30d'))}: ${recent30Rate}%` : ''}`, tone: 'text-zinc-900 dark:text-zinc-100' },
       ];
       document.getElementById('trackerKpiRow').innerHTML = kpiItems.map(k => `
         <div class="px-4 py-3">
-          <div class="text-[11px] font-medium text-zinc-500">${k.label}</div>
+          <div class="text-[11px] font-medium text-zinc-500">${esc(k.label)}</div>
           <div class="mt-1 font-mono text-2xl font-semibold tracking-tight tabular-nums ${k.tone}">${k.val}</div>
-          <div class="mt-0.5 text-[11px] text-zinc-400">${k.sub}</div>
+          <div class="mt-0.5 flex flex-wrap items-center gap-1 text-[11px] text-zinc-400">${k.subHtml}</div>
         </div>
       `).join('');
 
@@ -5524,6 +5896,9 @@
             ? `<span class="rounded bg-indigo-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">${esc(j.interview_at.replace('T', ' '))}</span>`
             : meta.pillHtml;
           const salTag = j.salary ? `<span class="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-mono text-[10px] text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">${esc(j.salary)}</span>` : '';
+          const updTag = recentEventJobIds48h.has(Number(j.id))
+            ? `<span class="rounded bg-indigo-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">${esc(t('badge_updated'))}</span>`
+            : '';
           const pStageTag = stageBadgeHtml(j.portal_stage, j.status);
           const nextBtn = col.next ? `<button onclick="event.stopPropagation();moveTrackerStage(${j.id}, '${col.next}', this)" class="rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 text-[10.5px] font-medium text-zinc-600 hover:border-zinc-400 hover:bg-zinc-100 hover:text-zinc-900 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-800/80 dark:text-zinc-300 dark:hover:border-zinc-500 dark:hover:text-white">&rarr; ${col.nextLabel}</button>` : '';
           const archBtn = (col.key === 'offer' || col.key === 'interview')
@@ -5541,7 +5916,7 @@
               <div class="mt-1.5 line-clamp-2 text-xs font-semibold leading-snug text-zinc-900 dark:text-zinc-100">${esc(j.title)}</div>
               ${j.notes ? `<div class="mt-1 line-clamp-2 text-[11px] text-zinc-500">${esc(j.notes)}</div>` : ''}
               <div class="mt-2 flex flex-wrap items-center justify-between gap-1.5">
-                <div class="flex flex-wrap items-center gap-1">${pStageTag}${salTag}${agePill}</div>
+                <div class="flex flex-wrap items-center gap-1">${updTag}${pStageTag}${salTag}${agePill}</div>
                 <div class="flex items-center gap-1">${archBtn}${nextBtn}</div>
               </div>
             </div>
@@ -5603,7 +5978,7 @@
           if (lastLbl) {
             const s = st.last_sync_summary;
             lastLbl.textContent = st.last_sync_at
-              ? `· ${t('cloud_last_sync')} ${String(st.last_sync_at).replace('T', ' ').slice(0, 16)}${s ? ` (${s.total_jobs || 0} jobs · ${s.size_kb || 0} KB)` : ''}`
+              ? `· ${t('cloud_last_sync')} ${formatLocalDateTime(st.last_sync_at)}${s ? ` (${s.total_jobs || 0} jobs · ${s.size_kb || 0} KB)` : ''}`
               : `· ${t('cloud_ready_sync')}`;
           }
           if (cfgDet) cfgDet.open = false;

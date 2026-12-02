@@ -138,6 +138,25 @@ class JobTracker:
             ):
                 if col_name not in existing_cols:
                     conn.execute(f"ALTER TABLE jobs ADD COLUMN {col_name} TEXT NOT NULL DEFAULT ''")
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS status_events (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    job_id INTEGER NOT NULL,
+                    title TEXT NOT NULL DEFAULT '',
+                    company TEXT NOT NULL DEFAULT '',
+                    platform TEXT NOT NULL DEFAULT '',
+                    old_status TEXT NOT NULL DEFAULT '',
+                    new_status TEXT NOT NULL DEFAULT '',
+                    old_stage TEXT NOT NULL DEFAULT '',
+                    new_stage TEXT NOT NULL DEFAULT '',
+                    source TEXT NOT NULL DEFAULT 'portal',
+                    seen INTEGER NOT NULL DEFAULT 0,
+                    created_at TEXT NOT NULL
+                )
+                """
+            )
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_status_events_created ON status_events(created_at DESC)")
 
     def upsert_job(
         self,
@@ -537,8 +556,9 @@ class JobTracker:
                     elif old_st not in ("rejected", "offer") and stage_rank.get(new_st, 0) > stage_rank.get(old_st, 0):
                         target_st = new_st
 
+                    old_stage = existing.portal_stage or ""
                     changed_stage = target_st != old_st
-                    changed_label = bool(stage_lbl and stage_lbl != existing.portal_stage)
+                    changed_label = bool(stage_lbl and stage_lbl != old_stage)
                     rec_date_iso = str(getattr(rec, "applied_date_iso", "") or "").strip()
                     sync_applied_at = (
                         f"{rec_date_iso}T00:00:00+00:00"
@@ -582,6 +602,32 @@ class JobTracker:
                         if needs_date_fix:
                             existing.applied_at = sync_applied_at
                         updated += 1
+                        meaningful_label_change = bool(
+                            changed_label
+                            and stage_lbl.lower() not in ("applied", "lamaran terkirim", "synced", "")
+                        )
+                        if changed_stage or meaningful_label_change:
+                            conn.execute(
+                                """
+                                INSERT INTO status_events (
+                                    job_id, title, company, platform,
+                                    old_status, new_status, old_stage, new_stage,
+                                    source, seen, created_at
+                                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+                                """,
+                                (
+                                    existing.id,
+                                    existing.title,
+                                    existing.company,
+                                    existing.platform,
+                                    old_st,
+                                    target_st,
+                                    old_stage,
+                                    stage_lbl,
+                                    src,
+                                    now,
+                                ),
+                            )
                         if changed_stage:
                             promoted.append(
                                 {
@@ -667,6 +713,83 @@ class JobTracker:
                             by_fp[fp] = new_job
 
         return {"checked": len(records), "updated": updated, "imported": imported, "promoted": promoted}
+
+    def list_status_events(
+        self,
+        *,
+        days: int = 14,
+        unread_only: bool = False,
+        limit: int = 50,
+    ) -> list[dict[str, object]]:
+        cutoff = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=max(1, int(days)))).isoformat(timespec="seconds")
+        sql = "SELECT * FROM status_events WHERE created_at >= ?"
+        params: list[object] = [cutoff]
+        if unread_only:
+            sql += " AND seen = 0"
+        sql += " ORDER BY id DESC LIMIT ?"
+        params.append(max(1, min(200, int(limit))))
+        with self._connect() as conn:
+            rows = conn.execute(sql, params).fetchall()
+        return [
+            {
+                "id": int(r["id"]),
+                "job_id": int(r["job_id"]),
+                "title": str(r["title"] or ""),
+                "company": str(r["company"] or ""),
+                "platform": str(r["platform"] or ""),
+                "old_status": str(r["old_status"] or ""),
+                "new_status": str(r["new_status"] or ""),
+                "old_stage": str(r["old_stage"] or ""),
+                "new_stage": str(r["new_stage"] or ""),
+                "source": str(r["source"] or "portal"),
+                "seen": bool(r["seen"]),
+                "created_at": str(r["created_at"] or ""),
+            }
+            for r in rows
+        ]
+
+    def count_unread_events(self) -> int:
+        with self._connect() as conn:
+            row = conn.execute("SELECT COUNT(*) AS n FROM status_events WHERE seen = 0").fetchone()
+            return int(row["n"]) if row else 0
+
+    def mark_events_seen(self, event_ids: list[int] | None = None) -> int:
+        with self._connect() as conn:
+            if event_ids:
+                clean = [int(x) for x in event_ids]
+                qmarks = ",".join("?" for _ in clean)
+                cur = conn.execute(f"UPDATE status_events SET seen = 1 WHERE id IN ({qmarks}) AND seen = 0", clean)
+            else:
+                cur = conn.execute("UPDATE status_events SET seen = 1 WHERE seen = 0")
+            return int(cur.rowcount or 0)
+
+    def archive_ghosted_applied(self, *, min_days: int = 30) -> int:
+        """Archive stale 'applied' jobs older than min_days that have no active HR progression."""
+        cutoff = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=max(7, int(min_days)))).isoformat(timespec="seconds")
+        now = _utc_now()
+        active_stage_words = ("viewed", "chat", "review", "shortlist", "interview", "assess", "test", "offer", "dilihat")
+        archived = 0
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT id, applied_at, discovered_at, portal_stage FROM jobs WHERE status = 'applied'"
+            ).fetchall()
+            to_archive: list[int] = []
+            for r in rows:
+                ref_ts = str(r["applied_at"] or r["discovered_at"] or "").strip()
+                if not ref_ts or ref_ts >= cutoff:
+                    continue
+                st_low = str(r["portal_stage"] or "").lower()
+                if any(w in st_low for w in active_stage_words):
+                    continue
+                to_archive.append(int(r["id"]))
+            if to_archive:
+                qmarks = ",".join("?" for _ in to_archive)
+                cur = conn.execute(
+                    f"UPDATE jobs SET status = 'archived', updated_at = ? WHERE id IN ({qmarks})",
+                    [now, *to_archive],
+                )
+                archived = int(cur.rowcount or 0)
+        return archived
 
     def list_upcoming_interviews(self, limit: int = 10) -> list[TrackedJob]:
         with self._connect() as conn:

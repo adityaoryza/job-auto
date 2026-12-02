@@ -1672,6 +1672,138 @@ class TestTrackerAndStudioApi(unittest.TestCase):
                 srv.shutdown()
                 srv.server_close()
 
+    def test_v280_status_events_autosync_cron_and_archive_ghosted(self) -> None:
+        import datetime as _dt
+        from http.server import ThreadingHTTPServer
+        import threading as _threading
+        import urllib.request
+
+        from jobauto.studio import StudioState, make_handler
+        from jobauto.sync_status import SyncedApplication
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cfg_p = root / "profile.json"
+            shutil.copy(EXAMPLE_CONFIG, cfg_p)
+            db_p = root / "jobs.db"
+
+            state = StudioState(cfg_p, db_p, None)
+            tr = state.tracker()
+
+            # 1) Create 3 applied jobs: recent, old ghosted (>45d), and old with HR progress (>45d)
+            _, j_recent = tr.upsert_job(
+                platform="glints",
+                external_id="g-rec",
+                title="Odoo Developer",
+                company="PT Active Co",
+                location="Jakarta",
+                url="https://glints.com/id/opportunities/jobs/rec-1",
+                score=8,
+            )
+            tr.update_status(j_recent, "applied")
+
+            _, j_ghost = tr.upsert_job(
+                platform="linkedin",
+                external_id="li-gh",
+                title="Backend Engineer",
+                company="PT Silent Corp",
+                location="Jakarta",
+                url="https://www.linkedin.com/jobs/view/999881/",
+                score=7,
+            )
+            tr.update_status(j_ghost, "applied")
+
+            _, j_old_hr = tr.upsert_job(
+                platform="glints",
+                external_id="g-hr",
+                title="Senior Python Dev",
+                company="PT Chatting HR",
+                location="Remote",
+                url="https://glints.com/id/opportunities/jobs/hr-1",
+                score=8,
+            )
+            tr.update_status(j_old_hr, "applied")
+
+            old_iso = (_dt.datetime.now(_dt.timezone.utc) - _dt.timedelta(days=45)).isoformat(timespec="seconds")
+            with tr._connect() as conn:
+                conn.execute("UPDATE jobs SET applied_at = ?, discovered_at = ? WHERE id IN (?, ?)", (old_iso, old_iso, j_ghost, j_old_hr))
+                conn.execute("UPDATE jobs SET portal_stage = 'HR Chat Started' WHERE id = ?", (j_old_hr,))
+
+            # 2) Portal sync moves j_recent -> rejected and updates stage -> logs persistent status_events!
+            tr.apply_portal_sync(
+                [
+                    SyncedApplication(
+                        platform="glints",
+                        title="Odoo Developer",
+                        company="PT Active Co",
+                        url="https://glints.com/id/opportunities/jobs/rec-1",
+                        raw_status="Belum Sesuai",
+                        mapped_status="rejected",
+                        stage_label="Belum Sesuai",
+                        external_id="g-rec",
+                        source="portal",
+                    )
+                ]
+            )
+            self.assertEqual(tr.count_unread_events(), 1)
+            evs = tr.list_status_events(days=7)
+            self.assertEqual(len(evs), 1)
+            self.assertEqual(evs[0]["old_status"], "applied")
+            self.assertEqual(evs[0]["new_status"], "rejected")
+            self.assertEqual(evs[0]["new_stage"], "Belum Sesuai")
+
+            srv = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(state))
+            port = srv.server_address[1]
+            t = _threading.Thread(target=srv.serve_forever, daemon=True)
+            t.start()
+            try:
+                # 3) GET /api/tracker/events & POST /api/tracker/events/seen
+                ev_res = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{port}/api/tracker/events").read().decode())
+                self.assertTrue(ev_res["ok"])
+                self.assertEqual(ev_res["unread"], 1)
+
+                req_seen = urllib.request.Request(
+                    f"http://127.0.0.1:{port}/api/tracker/events/seen",
+                    data=b"{}",
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                seen_res = json.loads(urllib.request.urlopen(req_seen).read().decode())
+                self.assertTrue(seen_res["ok"])
+                self.assertEqual(seen_res["unread"], 0)
+
+                # 4) POST /api/tracker/archive-ghosted archives ONLY j_ghost (keeps j_old_hr with HR Chat Started!)
+                req_arch = urllib.request.Request(
+                    f"http://127.0.0.1:{port}/api/tracker/archive-ghosted",
+                    data=json.dumps({"min_days": 30}).encode(),
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                arch_res = json.loads(urllib.request.urlopen(req_arch).read().decode())
+                self.assertTrue(arch_res["ok"])
+                self.assertEqual(arch_res["archived"], 1)
+                self.assertEqual(tr.get_job(j_ghost).status, "archived")
+                self.assertEqual(tr.get_job(j_old_hr).status, "applied")
+
+                # 5) POST /api/sync/schedule persists auto_sync_status in profile.json
+                req_sch = urllib.request.Request(
+                    f"http://127.0.0.1:{port}/api/sync/schedule",
+                    data=json.dumps({"interval_minutes": 120, "include_gmail": True}).encode(),
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                sch_res = json.loads(urllib.request.urlopen(req_sch).read().decode())
+                self.assertTrue(sch_res["ok"])
+                self.assertEqual(sch_res["auto_sync_minutes"], 120)
+                self.assertGreater(sch_res["next_sync_in_sec"], 0)
+            finally:
+                srv.shutdown()
+                srv.server_close()
+
+            # Reload fresh StudioState -> auto_sync_minutes must persist from profile.json!
+            state2 = StudioState(cfg_p, db_p, None)
+            self.assertEqual(state2.auto_sync_minutes, 120)
+
 
 if __name__ == "__main__":
     unittest.main()

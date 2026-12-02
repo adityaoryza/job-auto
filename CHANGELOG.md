@@ -4,6 +4,17 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.8.0] - 2026-12-02
+
+### Added
+- **Background Auto-Sync Status Cron (`Auto-Sync: 30m / 1h / 2h / 4h / 6h`)**: Independently schedule automatic background status checks across Portals + Gmail + LinkedIn Inbox in silent minimized Chrome, persisted in `profile.json`, with live countdown badge and instant in-app + browser Desktop Notifications whenever an application status or HR stage changes.
+- **Persistent "Recent Status Updates" Feed (`status_events` SQLite table)**: Every status transition (`applied → interview`, `applied → rejected`, or HR stage movement like `HR Chat Started` / `Viewed by HR`) is persisted in SQLite, displayed in a clean clickable updates feed above the Kanban board with an unread badge on the sidebar `My Applications` tab and 1-click `Mark all read`.
+- **Quick Focus Pills & Progress-First Sorting**: 1-click pills (`All`, `Active ≤30d`, `HR Progress`, `Updated 7d`) with live counts, plus new `Sort: Recently updated` and `Sort: HR Progress first` options and `Updated` badges on recently changed Kanban cards.
+- **1-Click `Archive >30d (N)` & 30-Day Active Response Rate**: Safely bulk-archive stale `applied` jobs older than 30 days with no HR progress (2-click safety confirmation, preserves active HR threads) and see your active 30-day response rate right alongside overall response rate.
+
+### Fixed
+- **Local Timezone Display for Cloud Sync & Job Intel**: Formatted Google Drive `Last sync`, Job Intel `Checked`, and Status Update timestamps in the user's exact local browser timezone (e.g. WIB) instead of raw UTC.
+
 ## [2.7.0] - 2026-12-02
 
 ### Added

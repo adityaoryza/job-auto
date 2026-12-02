@@ -134,8 +134,15 @@ class StudioState:
         self.auto_watch_minutes: int = 0
         self.auto_watch_platforms: list[str] = ["linkedin", "jobstreet", "glints"]
         self.next_watch_ts: float = 0.0
+        self.auto_sync_minutes: int = 0
+        self.auto_sync_portals: list[str] = list(SYNCABLE_PORTALS)
+        self.auto_sync_gmail: bool = True
+        self.auto_sync_linkedin_inbox: bool = True
+        self.next_sync_ts: float = 0.0
         self.alert_seq: int = 0
         self.last_alert: dict[str, Any] | None = None
+        self.sync_alert_seq: int = 0
+        self.last_sync_alert: dict[str, Any] | None = None
         self.last_sync_summary: dict[str, Any] | None = None
         self.sync_progress: dict[str, Any] | None = None
         self.auto_sync_after_watch: bool = True
@@ -181,6 +188,17 @@ class StudioState:
                 if mins > 0:
                     self.auto_watch_minutes = mins
                     self.next_watch_ts = time.time() + mins * 60
+            asy = raw.get("auto_sync_status") if isinstance(raw, dict) else None
+            if isinstance(asy, dict):
+                s_mins = max(0, int(asy.get("interval_minutes") or 0))
+                s_plats = [str(p).lower() for p in (asy.get("portals") or []) if str(p).lower() in SYNCABLE_PORTALS]
+                if s_plats:
+                    self.auto_sync_portals = s_plats
+                self.auto_sync_gmail = bool(asy.get("include_gmail", True))
+                self.auto_sync_linkedin_inbox = bool(asy.get("include_linkedin_inbox", True))
+                if s_mins > 0:
+                    self.auto_sync_minutes = s_mins
+                    self.next_sync_ts = time.time() + s_mins * 60
         except Exception:
             pass
 
@@ -193,6 +211,12 @@ class StudioState:
                 raw["auto_watch"] = {
                     "interval_minutes": self.auto_watch_minutes,
                     "platforms": list(self.auto_watch_platforms),
+                }
+                raw["auto_sync_status"] = {
+                    "interval_minutes": self.auto_sync_minutes,
+                    "portals": list(self.auto_sync_portals),
+                    "include_gmail": self.auto_sync_gmail,
+                    "include_linkedin_inbox": self.auto_sync_linkedin_inbox,
                 }
                 self.config_path.write_text(json.dumps(raw, indent=2, ensure_ascii=False), encoding="utf-8")
         except Exception:
@@ -286,26 +310,74 @@ class StudioState:
         else:
             self.log("info", "Auto-watch dimatikan.")
 
+    def configure_auto_sync_status(
+        self,
+        interval_minutes: int,
+        *,
+        portals: list[str] | None = None,
+        include_gmail: bool | None = None,
+        include_linkedin_inbox: bool | None = None,
+    ) -> None:
+        mins = max(0, min(1440, int(interval_minutes)))
+        with self.lock:
+            self.auto_sync_minutes = mins
+            if portals is not None:
+                clean = [p for p in portals if p in SYNCABLE_PORTALS]
+                if clean:
+                    self.auto_sync_portals = clean
+            if include_gmail is not None:
+                self.auto_sync_gmail = bool(include_gmail)
+            if include_linkedin_inbox is not None:
+                self.auto_sync_linkedin_inbox = bool(include_linkedin_inbox)
+            self.next_sync_ts = (time.time() + mins * 60) if mins > 0 else 0.0
+        self._save_autowatch_to_config()
+        if mins > 0:
+            self.log("ok", f"Background Auto-Sync Status aktif setiap {mins} menit (background minimized).")
+        else:
+            self.log("info", "Background Auto-Sync Status dimatikan.")
+
     def start_autowatch_daemon(self) -> None:
         def _loop() -> None:
             while True:
                 time.sleep(5)
-                should_run = False
+                should_watch = False
+                should_sync = False
                 plats: list[str] = []
                 mins = 0
+                s_mins = 0
+                s_plats: list[str] = []
+                s_gmail = True
+                s_li = True
+                now_ts = time.time()
                 with self.lock:
-                    if self.auto_watch_minutes > 0 and not self.busy and time.time() >= self.next_watch_ts:
+                    if self.auto_watch_minutes > 0 and not self.busy and now_ts >= self.next_watch_ts:
                         mins = self.auto_watch_minutes
                         plats = list(self.auto_watch_platforms) or ["linkedin"]
-                        self.next_watch_ts = time.time() + mins * 60
-                        should_run = True
-                if should_run:
+                        self.next_watch_ts = now_ts + mins * 60
+                        should_watch = True
+                    elif self.auto_sync_minutes > 0 and not self.busy and now_ts >= self.next_sync_ts:
+                        s_mins = self.auto_sync_minutes
+                        s_plats = list(self.auto_sync_portals) or list(SYNCABLE_PORTALS)
+                        s_gmail = self.auto_sync_gmail
+                        s_li = self.auto_sync_linkedin_inbox
+                        self.next_sync_ts = now_ts + s_mins * 60
+                        should_sync = True
+                if should_watch:
                     self.log("info", f"Auto-watch menjalankan scan terjadwal ({mins}m)...")
                     self.start_search(
                         plats,
                         posted_within_minutes=max(60, mins * 2),
                         early_applicant_only=True,
                         then_sync=self.auto_sync_after_watch,
+                    )
+                elif should_sync:
+                    self.log("info", f"Background Auto-Sync menjalankan cek status terjadwal ({s_mins}m)...")
+                    self.start_sync_status(
+                        s_plats,
+                        include_gmail=s_gmail,
+                        include_linkedin_inbox=s_li,
+                        import_missing=True,
+                        headed=False,
                     )
 
         threading.Thread(target=_loop, daemon=True).start()
@@ -607,7 +679,15 @@ class StudioState:
                 "headed_mode": self.headed_mode,
                 "auto_watch_minutes": self.auto_watch_minutes,
                 "next_watch_in_sec": max(0, int(self.next_watch_ts - time.time())) if self.auto_watch_minutes > 0 else 0,
+                "auto_sync_minutes": self.auto_sync_minutes,
+                "next_sync_in_sec": max(0, int(self.next_sync_ts - time.time())) if self.auto_sync_minutes > 0 else 0,
+                "auto_sync_portals": list(self.auto_sync_portals),
+                "auto_sync_gmail": self.auto_sync_gmail,
+                "auto_sync_linkedin_inbox": self.auto_sync_linkedin_inbox,
+                "unread_events": tracker.count_unread_events(),
+                "recent_events": tracker.list_status_events(days=14, limit=25),
                 "last_alert": self.last_alert,
+                "last_sync_alert": self.last_sync_alert,
                 "active_apply": self.active_apply,
                 "logs": self.logs[-80:],
             }
@@ -1314,6 +1394,37 @@ class StudioState:
                         f"{pr['old_status']} -> {pr['new_status']} [{pr['portal_stage']}]",
                     )
 
+                # Fire in-app & browser desktop notification alert whenever real status/stage updates occurred
+                recent_unread = tracker.list_status_events(days=1, unread_only=True, limit=10)
+                if promoted or (summary.get("updated") and recent_unread):
+                    top_items = [
+                        {
+                            "job_id": ev["job_id"],
+                            "company": ev["company"],
+                            "title": ev["title"],
+                            "old_status": ev["old_status"],
+                            "new_status": ev["new_status"],
+                            "new_stage": ev["new_stage"],
+                        }
+                        for ev in (recent_unread[:5] if recent_unread else [])
+                    ]
+                    if top_items:
+                        first_ev = top_items[0]
+                        lead = (
+                            f"{first_ev['company']}: {first_ev['new_stage'] or first_ev['new_status']}"
+                            if len(top_items) == 1
+                            else f"{len(recent_unread)} update baru ({first_ev['company']}: {first_ev['new_stage'] or first_ev['new_status']}, ...)"
+                        )
+                        with self.lock:
+                            self.sync_alert_seq += 1
+                            self.last_sync_alert = {
+                                "seq": self.sync_alert_seq,
+                                "count": len(recent_unread),
+                                "summary": lead,
+                                "items": top_items,
+                                "ts": datetime.datetime.now().strftime("%H:%M:%S"),
+                            }
+
                 if promoted and cfg and cfg.telegram.get("enabled"):
                     tg_ok, tg_msg = notify_status_updates_telegram(
                         cfg.telegram,
@@ -1601,6 +1712,22 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                 self._send_json(state.tracker().analytics())
                 return
 
+            if path == "/api/tracker/events":
+                try:
+                    days = int((qs.get("days", ["14"])[0] or "14"))
+                    limit = int((qs.get("limit", ["50"])[0] or "50"))
+                    tr = state.tracker()
+                    self._send_json(
+                        {
+                            "ok": True,
+                            "unread": tr.count_unread_events(),
+                            "events": tr.list_status_events(days=days, limit=limit),
+                        }
+                    )
+                except Exception as exc:
+                    self._send_json({"ok": False, "error": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
+                return
+
             if path == "/api/update/check":
                 force = (qs.get("force", ["0"])[0] or "0") == "1"
                 self._send_json(check_for_update(force=force))
@@ -1679,6 +1806,7 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                             "last_synced_at": j.last_synced_at,
                             "has_description": bool(j.description),
                             "discovered_at": j.discovered_at,
+                            "updated_at": j.updated_at,
                             "intel": _parse_intel_json(j.intel_json),
                         }
                     )
@@ -2313,6 +2441,52 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                     headed=headed,
                 )
                 self._send_json({"ok": ok, "message": msg}, HTTPStatus.OK if ok else HTTPStatus.CONFLICT)
+                return
+
+            if path == "/api/sync/schedule":
+                try:
+                    mins = int(body.get("interval_minutes") or 0)
+                    raw_p = body.get("portals")
+                    plats = [str(p).lower() for p in raw_p if str(p).lower() in SYNCABLE_PORTALS] if isinstance(raw_p, list) else None
+                    inc_g = bool(body["include_gmail"]) if "include_gmail" in body else None
+                    inc_li = bool(body["include_linkedin_inbox"]) if "include_linkedin_inbox" in body else None
+                    state.configure_auto_sync_status(
+                        mins,
+                        portals=plats,
+                        include_gmail=inc_g,
+                        include_linkedin_inbox=inc_li,
+                    )
+                    self._send_json(
+                        {
+                            "ok": True,
+                            "auto_sync_minutes": state.auto_sync_minutes,
+                            "next_sync_in_sec": max(0, int(state.next_sync_ts - time.time())) if state.auto_sync_minutes > 0 else 0,
+                        }
+                    )
+                except Exception as exc:
+                    self._send_json({"ok": False, "error": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
+                return
+
+            if path == "/api/tracker/events/seen":
+                try:
+                    raw_ids = body.get("event_ids")
+                    ev_ids = [int(x) for x in raw_ids] if isinstance(raw_ids, list) and raw_ids else None
+                    marked = state.tracker().mark_events_seen(ev_ids)
+                    self._send_json({"ok": True, "marked": marked, "unread": state.tracker().count_unread_events()})
+                except Exception as exc:
+                    self._send_json({"ok": False, "error": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
+                return
+
+            if path == "/api/tracker/archive-ghosted":
+                try:
+                    min_days = int(body.get("min_days") or 30)
+                    archived = state.tracker().archive_ghosted_applied(min_days=min_days)
+                    if archived > 0:
+                        state.log("ok", f"{archived} lamaran ghosted (>{min_days} hari) berhasil diarsipkan.")
+                        state.trigger_cloud_auto_sync_if_enabled()
+                    self._send_json({"ok": True, "archived": archived})
+                except Exception as exc:
+                    self._send_json({"ok": False, "error": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
                 return
 
             if path == "/api/reachouts/import":
