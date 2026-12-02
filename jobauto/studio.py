@@ -617,8 +617,131 @@ class StudioState:
             if not self.busy:
                 return False, "Tidak ada proses yang sedang berjalan."
             self.stop_event.set()
-        self.log("warn", "Stop diminta — berhenti setelah query saat ini selesai...")
-        return True, "Stopping search..."
+        self.log("warn", "Stop diminta — berhenti setelah item saat ini selesai...")
+        return True, "Stopping..."
+
+    def start_batch_intel(
+        self,
+        job_ids: list[int] | None = None,
+        *,
+        limit: int = 10,
+    ) -> tuple[bool, str, int]:
+        """Background throttled batch Fetch Intel for selected jobs or Top N un-enriched actionable jobs."""
+        with self.lock:
+            if self.busy:
+                return False, f"Sedang menjalankan: {self.current_task}", 0
+
+        tr = self.tracker()
+        max_n = max(1, min(25, int(limit or 10)))
+        targets = []
+        if job_ids:
+            seen_i: set[int] = set()
+            for raw_id in job_ids[:25]:
+                jid = int(raw_id)
+                if jid in seen_i:
+                    continue
+                seen_i.add(jid)
+                j = tr.get_job(jid)
+                if j and j.url and "/messaging/" not in j.url and "?jobauto_sync=" not in j.url:
+                    targets.append(j)
+        else:
+            # Top N actionable (new + shortlisted) ranked by score without intel yet
+            cands = tr.list_jobs(status="new", limit=300) + tr.list_jobs(status="shortlisted", limit=100)
+            cands.sort(key=lambda j: (j.score, j.id), reverse=True)
+            for j in cands:
+                if len(targets) >= max_n:
+                    break
+                if j.intel_json:
+                    continue
+                if not j.url or "/messaging/" in j.url or "?jobauto_sync=" in j.url:
+                    continue
+                targets.append(j)
+
+        if not targets:
+            return False, "Semua lowongan teratas sudah memiliki data Intel (atau tidak memiliki URL halaman publik).", 0
+
+        with self.lock:
+            if self.busy:
+                return False, f"Sedang menjalankan: {self.current_task}", 0
+            self.busy = True
+            self.stop_event.clear()
+            self.current_task = f"Fetching Intel 0/{len(targets)}..."
+            self.progress = {"done": 0, "total": len(targets)}
+
+        def _worker() -> None:
+            ok_n = 0
+            blocked_n = 0
+            err_n = 0
+            started_headless = False
+            try:
+                from playwright.sync_api import sync_playwright
+
+                tr_w = self.tracker()
+                cdp, started_headless = ensure_task_cdp(self.cdp_url, headed=self.headed_mode)
+                if not cdp:
+                    raise RuntimeError("Browser CDP tidak tersedia. Klik 'Launch Chrome' terlebih dahulu.")
+                self.log("info", f"Memulai Batch Fetch Intel untuk {len(targets)} lowongan (background minimized, jeda aman)...")
+                with sync_playwright() as p:
+                    browser = p.chromium.connect_over_cdp(cdp)
+                    ctx = browser.contexts[0] if browser.contexts else browser.new_context()
+                    page = ctx.new_page()
+                    set_browser_window_state(ctx, page, "minimized")
+                    try:
+                        for idx, job in enumerate(targets, 1):
+                            if self.stop_event.is_set():
+                                self.log("warn", f"Batch Fetch Intel dihentikan user ({idx - 1}/{len(targets)}).")
+                                break
+                            with self.lock:
+                                self.current_task = f"Fetching Intel {idx}/{len(targets)} · #{job.id} {job.company[:24]}"
+                            try:
+                                page.goto(job.url, wait_until="domcontentloaded", timeout=18000)
+                                page.wait_for_timeout(2200)
+                                intel_d, jd_snip = extract_page_intel(page)
+                                tr_w.update_job_intel(
+                                    job.id,
+                                    intel_d,
+                                    hidden_salary=str(intel_d.get("hidden_salary") or ""),
+                                    description=jd_snip,
+                                )
+                                blk = str(intel_d.get("blocked_reason") or "")
+                                if blk:
+                                    blocked_n += 1
+                                    self.log("warn", f"Intel #{job.id} ({job.company}): terblokir ({blk}), lanjut berikutnya...")
+                                else:
+                                    ok_n += 1
+                                    tag = intel_d.get("signal_label") or intel_d.get("applicants_text") or (
+                                        f"Posted {intel_d['posted_at']}" if intel_d.get("posted_at") else f"JD {len(jd_snip)} chars"
+                                    )
+                                    self.log("ok", f"Intel #{job.id} ({job.company}): {tag}")
+                            except Exception as exc_j:
+                                err_n += 1
+                                self.log("warn", f"Intel #{job.id} ({job.company}) dilewati: {str(exc_j).splitlines()[0]}")
+                            with self.lock:
+                                self.progress = {"done": idx, "total": len(targets)}
+                            # Safe inter-page throttle (interruptible by Stop)
+                            if idx < len(targets) and self.stop_event.wait(1.4):
+                                self.log("warn", f"Batch Fetch Intel dihentikan user ({idx}/{len(targets)}).")
+                                break
+                    finally:
+                        try:
+                            if page and not page.is_closed():
+                                page.close(run_before_unload=False)
+                        except Exception:
+                            pass
+                self.log("ok", f"Batch Fetch Intel selesai: {ok_n} berhasil, {blocked_n} terblokir, {err_n} error.")
+            except Exception as exc:
+                self.log("error", f"Batch Fetch Intel gagal: {exc}")
+            finally:
+                if started_headless:
+                    stop_headless_cdp()
+                with self.lock:
+                    self.busy = False
+                    self.current_task = ""
+                    self.progress = None
+                    self.stop_event.clear()
+
+        threading.Thread(target=_worker, daemon=True).start()
+        return True, f"Memindai Intel untuk {len(targets)} lowongan di background Chrome...", len(targets)
 
     def start_search(
         self,
@@ -2013,6 +2136,21 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                     self._send_json({"ok": True, "posts": posts, "keyword": kw, "search_url": search_url, "message": msg})
                 except Exception as exc:
                     state.log("warn", f"Hiring Posts Feed gagal: {exc}")
+                    self._send_json({"ok": False, "error": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
+                return
+
+            if path == "/api/jobs/intel-batch":
+                try:
+                    raw_ids = body.get("job_ids")
+                    job_ids = [int(x) for x in raw_ids] if isinstance(raw_ids, list) and raw_ids else None
+                    limit_n = int(body.get("limit") or 10)
+                    ok_b, msg_b, queued_n = state.start_batch_intel(job_ids=job_ids, limit=limit_n)
+                    self._send_json(
+                        {"ok": ok_b, "message": msg_b, "queued": queued_n},
+                        HTTPStatus.OK if ok_b else HTTPStatus.CONFLICT,
+                    )
+                except Exception as exc:
+                    state.log("warn", f"Batch Intel gagal: {exc}")
                     self._send_json({"ok": False, "error": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
                 return
 

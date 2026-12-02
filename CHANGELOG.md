@@ -4,6 +4,15 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.7.0] - 2026-12-02
+
+### Added
+- **Batch `Fetch Intel` (`Enrich Top 10` & Bulk `Fetch Intel (N)`)**: No need to click `Fetch Intel` one-by-one anymore!
+  - **1-Click `Enrich Top 10`** button in the Queue header automatically scans the top 10 highest-scoring un-enriched jobs (`new` / `shortlisted`) in a single minimized background Chrome tab with a safe 1.4s inter-page throttle.
+  - **Bulk `Fetch Intel (N)`** button in the multi-select bulk action bar lets you check any specific jobs (up to 25 at a time) and enrich them all in one click.
+  - **Live Progress Bar + Inline `Stop` Button**: Shows real-time per-job progress (`Fetching Intel 3/10 · #40 PT Nisson`), refreshes the Queue list badges live as each job completes, safely skips CAPTCHA/error pages without aborting the batch, and stops cleanly whenever you click `Stop`.
+  - **100% EN / ID i18n Parity**: All Batch Intel controls and labels switch cleanly between English and Bahasa Indonesia.
+
 ## [2.6.1] - 2026-12-02
 
 ### Fixed

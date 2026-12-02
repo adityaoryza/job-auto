@@ -938,15 +938,19 @@
             </div>
           </details>
 
-          <!-- Live Search Progress Bar (Always visible on Today view while scanning!) -->
+          <!-- Live Search / Batch Intel Progress Bar (Always visible on Today view while running!) -->
           <div id="searchProgressWrap"
             class="hidden rounded-xl border border-zinc-200 bg-white p-3.5 shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
-            <div class="flex items-center justify-between text-xs font-medium text-zinc-800 dark:text-zinc-200">
-              <div class="flex items-center gap-2">
-                <span class="h-2 w-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                <span id="searchProgressLabel">Scanning...</span>
+            <div class="flex items-center justify-between gap-2 text-xs font-medium text-zinc-800 dark:text-zinc-200">
+              <div class="flex min-w-0 items-center gap-2">
+                <span class="h-2 w-2 shrink-0 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span id="searchProgressLabel" class="truncate">Scanning...</span>
               </div>
-              <span id="searchProgressCount" class="font-mono tabular-nums">0 / 0</span>
+              <div class="flex shrink-0 items-center gap-2">
+                <span id="searchProgressCount" class="font-mono tabular-nums">0 / 0</span>
+                <button onclick="stopSearch()"
+                  class="inline-flex h-6 items-center rounded border border-zinc-300 bg-white px-2 text-[11px] font-medium text-rose-700 hover:bg-rose-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-rose-300" data-i18n="btn_stop_search">Stop</button>
+              </div>
             </div>
             <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
               <div id="searchProgressFill" class="sync-bar-active h-full rounded-full transition-all duration-300" style="width:0%"></div>
@@ -989,8 +993,10 @@
                 </div>
                 <p class="mt-0.5 text-xs text-zinc-500" data-i18n="queue_focus_desc">Cara pakai: klik <strong>Buka &amp; Isi Form</strong> &rarr; cek &amp; klik Submit di jendela Chrome &rarr; klik <strong>&check; Sudah Submit</strong>.</p>
               </div>
-              <div id="bulkBar" class="flex items-center gap-1.5">
+              <div id="bulkBar" class="flex flex-wrap items-center gap-2">
                 <span class="hidden font-mono text-[11px] text-zinc-400 lg:inline" data-i18n="lbl_shortcut_hint">Shortcut: j/k move · p open · s skip</span>
+                <button id="btnBatchIntel" onclick="runBatchIntel(null, this)"
+                  class="inline-flex h-7 items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700" data-i18n="btn_enrich_top10">Enrich Top 10</button>
               </div>
             </div>
 
@@ -1992,6 +1998,8 @@
         fp_full_post: 'Full Post Content',
         fp_preview: 'Preview',
         fp_contacts: 'Direct Contact & Apply Links',
+        btn_enrich_top10: 'Enrich Top 10',
+        btn_bulk_intel: 'Fetch Intel ({n})',
         pager_per_page: '/ page',
         sync_started: 'Syncing portals, Gmail & LinkedIn Inbox...',
       },
@@ -2280,6 +2288,8 @@
         fp_full_post: 'Isi Lengkap Postingan',
         fp_preview: 'Pratinjau',
         fp_contacts: 'Kontak HR & Tautan Lamar',
+        btn_enrich_top10: 'Ambil Intel Top 10',
+        btn_bulk_intel: 'Ambil Intel ({n})',
         pager_per_page: '/ halaman',
         sync_started: 'Menyinkronkan portal, Gmail & Kotak Masuk LinkedIn...',
       },
@@ -2325,6 +2335,7 @@
       if (renderedJobs.length) {
         renderJobsPage();
       }
+      updateBulkBar();
     }
 
     function toggleLang() {
@@ -2431,6 +2442,7 @@
     }
 
     let lastBusy = false;
+    let lastBatchIntelDone = 0;
     let platformsRendered = false;
     let syncPortalsRendered = false;
     let lastStatusSnapshot = null;
@@ -3354,6 +3366,8 @@
 
       const progWrap = document.getElementById('searchProgressWrap');
       const prog = st.progress;
+      const btnBatchIntel = document.getElementById('btnBatchIntel');
+      if (btnBatchIntel) btnBatchIntel.disabled = !!st.busy;
       if (st.busy && prog && prog.total > 0) {
         progWrap.classList.remove('hidden');
         const pct = Math.min(100, Math.round((prog.done / prog.total) * 100));
@@ -3361,7 +3375,12 @@
         document.getElementById('searchProgressCount').textContent = `${prog.done} / ${prog.total} (${pct}%)`;
         document.getElementById('searchProgressFill').style.width = pct + '%';
         document.title = `(${prog.done}/${prog.total}) Job-Auto Studio`;
+        if (String(st.current_task || '').startsWith('Fetching Intel') && prog.done > lastBatchIntelDone) {
+          lastBatchIntelDone = prog.done;
+          loadJobs();
+        }
       } else {
+        lastBatchIntelDone = 0;
         progWrap.classList.add('hidden');
         document.title = st.busy ? 'Working... · Job-Auto Studio' : 'Job-Auto Studio';
       }
@@ -3592,15 +3611,39 @@
     function updateBulkBar() {
       const bar = document.getElementById('bulkBar');
       if (!selectedJobIds.size) {
-        bar.innerHTML = '<span class="hidden font-mono text-[11px] text-zinc-400 md:inline">j/k move · p prepare · s skip · / search</span>';
+        bar.innerHTML = `
+          <span class="hidden font-mono text-[11px] text-zinc-400 lg:inline">${esc(t('lbl_shortcut_hint'))}</span>
+          <button id="btnBatchIntel" onclick="runBatchIntel(null, this)" class="inline-flex h-7 items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700">${esc(t('btn_enrich_top10'))}</button>
+        `;
       } else {
+        const intelLbl = t('btn_bulk_intel').replace('{n}', String(selectedJobIds.size));
         bar.innerHTML = `
           <span class="text-xs font-semibold">${selectedJobIds.size} selected</span>
+          <button onclick="runBatchIntel([...selectedJobIds], this)" class="h-6 rounded border border-indigo-200 bg-indigo-50 px-2 text-xs font-medium text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300">${esc(intelLbl)}</button>
           <button onclick="bulkMark('shortlisted')" class="h-6 rounded border border-zinc-300 bg-white px-2 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800">Shortlist</button>
           <button onclick="bulkMark('skipped')" class="h-6 rounded border border-zinc-300 bg-white px-2 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800">Skip</button>
           <button onclick="clearSelection()" class="h-6 rounded px-2 text-xs text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800">Clear</button>
         `;
       }
+    }
+
+    async function runBatchIntel(jobIds = null, btnEl = null) {
+      return withBtnLoading(btnEl || document.getElementById('btnBatchIntel'), async () => {
+        const payload = (Array.isArray(jobIds) && jobIds.length) ? { job_ids: jobIds } : { limit: 10 };
+        const res = await api('/api/jobs/intel-batch', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) {
+          toast(res.error || res.message || 'Batch Intel could not start', 'error');
+          return false;
+        }
+        toast(res.message || `Scanning intel for ${res.queued} jobs...`, 'ok');
+        if (Array.isArray(jobIds) && jobIds.length) clearSelection();
+        await loadStatus();
+        return true;
+      }, 'Starting...', 'Running');
     }
     function toggleJobSelect(id, checked) {
       if (checked) selectedJobIds.add(id); else selectedJobIds.delete(id);

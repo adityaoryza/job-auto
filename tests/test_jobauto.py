@@ -1581,6 +1581,97 @@ class TestTrackerAndStudioApi(unittest.TestCase):
         self.assertIsNone(_re.search(r"\blastStatus\b", ui_html))
         self.assertNotIn("state.load_config(", studio_py)
 
+    def test_v270_batch_intel_endpoint_and_filtering(self) -> None:
+        from http.server import ThreadingHTTPServer
+        import threading as _threading
+        import urllib.error
+        import urllib.request
+
+        from jobauto.studio import StudioState, make_handler
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cfg_p = root / "profile.json"
+            shutil.copy(EXAMPLE_CONFIG, cfg_p)
+            db_p = root / "jobs.db"
+
+            state = StudioState(cfg_p, db_p, None)
+            tr = state.tracker()
+
+            # 1) Already-enriched job (should be skipped in auto Top-N mode)
+            _, j_done = tr.upsert_job(
+                platform="linkedin",
+                external_id="li-done",
+                title="Senior Odoo Dev",
+                company="Done Corp",
+                location="Jakarta",
+                url="https://www.linkedin.com/jobs/view/999001/",
+                score=9,
+            )
+            tr.update_job_intel(j_done, {"signal": "hot", "posted_at": "2026-12-01"})
+
+            # 2) Messaging & synthetic sync URLs (should always be skipped)
+            _, j_msg = tr.upsert_job(
+                platform="linkedin",
+                external_id="li-msg",
+                title="Reachout Role",
+                company="HR Msg Co",
+                location="Remote",
+                url="https://www.linkedin.com/messaging/thread/abc123/",
+                score=8,
+            )
+            _, j_sync = tr.upsert_job(
+                platform="glints",
+                external_id="gl-sync",
+                title="Synced Role",
+                company="Sync Co",
+                location="Jakarta",
+                url="https://glints.com/id/opportunities/jobs/123?jobauto_sync=1",
+                score=8,
+            )
+
+            srv = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(state))
+            port = srv.server_address[1]
+            t = _threading.Thread(target=srv.serve_forever, daemon=True)
+            t.start()
+            try:
+                def _post(payload: dict) -> tuple[int, dict]:
+                    req = urllib.request.Request(
+                        f"http://127.0.0.1:{port}/api/jobs/intel-batch",
+                        data=json.dumps(payload).encode("utf-8"),
+                        headers={"Content-Type": "application/json"},
+                        method="POST",
+                    )
+                    try:
+                        with urllib.request.urlopen(req, timeout=5) as resp:
+                            return resp.status, json.loads(resp.read().decode("utf-8"))
+                    except urllib.error.HTTPError as he:
+                        return he.code, json.loads(he.read().decode("utf-8"))
+
+                # Auto Top-10 when nothing eligible -> 409 CONFLICT, queued=0
+                code, data = _post({"limit": 10})
+                self.assertEqual(code, 409)
+                self.assertFalse(data["ok"])
+                self.assertEqual(data["queued"], 0)
+
+                # Explicit job_ids pointing only to messaging/sync URLs -> 409 CONFLICT, queued=0
+                code2, data2 = _post({"job_ids": [j_msg, j_sync]})
+                self.assertEqual(code2, 409)
+                self.assertFalse(data2["ok"])
+                self.assertEqual(data2["queued"], 0)
+
+                # Busy guard -> 409 CONFLICT
+                state.busy = True
+                state.current_task = "Testing Busy"
+                code3, data3 = _post({"limit": 5})
+                self.assertEqual(code3, 409)
+                self.assertFalse(data3["ok"])
+                self.assertIn("Testing Busy", data3["message"])
+                state.busy = False
+            finally:
+                srv.shutdown()
+                srv.server_close()
+
 
 if __name__ == "__main__":
     unittest.main()
