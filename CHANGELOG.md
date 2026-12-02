@@ -4,6 +4,12 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.6.1] - 2026-12-02
+
+### Fixed
+- **Stale Job Intel Grid Flash on Drawer Switch**: Cleared `#jdIntelGrid` & `#jdIntelChecked` whenever opening a job without intel and right before starting a `Fetch Intel` scan (plus guarded against race conditions if you switch jobs mid-scan), so another job's old intel data never flashes inside a new job's card.
+- **Visible Intel Badges on Queue List View**: Expanded Queue row `intelPill` rendering to display `Posted YYYY-MM-DD (Xd)`, `Applicants`, `HR Active`, `HM: Name`, and `✓ Intel` directly in the main list view — not just `Early` / `Ghost Risk`.
+
 ## [2.6.0] - 2026-12-02
 
 ### Added

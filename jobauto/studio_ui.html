@@ -3796,11 +3796,29 @@
         const cvPill = j.cv_used ? `<span class="inline-flex items-center rounded border border-zinc-200 bg-zinc-100 px-1.5 py-0.5 font-mono text-[10.5px] text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">${esc(j.cv_used)}</span>` : '';
         const dupPill = j._dupCount ? `<span class="inline-flex items-center rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">+${j._dupCount} dup</span>` : '';
         const intel = j.intel || {};
-        const intelPill = intel.signal === 'hot'
-          ? `<span class="inline-flex items-center rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-emerald-700 dark:border-emerald-800/70 dark:bg-emerald-950 dark:text-emerald-200">${esc(intel.signal_label || 'Early')}</span>`
-          : (intel.signal === 'ghost'
-            ? `<span class="inline-flex items-center rounded border border-rose-200 bg-rose-50 px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-rose-700 dark:border-rose-800/70 dark:bg-rose-950 dark:text-rose-200">${esc(intel.signal_label || 'Ghost Risk')}</span>`
-            : (intel.applicants_text ? `<span class="inline-flex items-center rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 font-mono text-[10.5px] text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">${esc(intel.applicants_text)}</span>` : ''));
+        const intelParts = [];
+        if (intel.signal === 'hot') {
+          intelParts.push(`<span class="inline-flex items-center rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-emerald-700 dark:border-emerald-800/70 dark:bg-emerald-950 dark:text-emerald-200">${esc(intel.signal_label || 'Early')}</span>`);
+        } else if (intel.signal === 'ghost') {
+          intelParts.push(`<span class="inline-flex items-center rounded border border-rose-200 bg-rose-50 px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-rose-700 dark:border-rose-800/70 dark:bg-rose-950 dark:text-rose-200">${esc(intel.signal_label || 'Ghost Risk')}</span>`);
+        }
+        if (intel.applicants_text) {
+          intelParts.push(`<span class="inline-flex items-center rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 font-mono text-[10.5px] text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">${esc(intel.applicants_text)}</span>`);
+        }
+        if (intel.posted_at) {
+          const ageLbl = (typeof intel.posted_days === 'number' && intel.posted_days >= 0) ? ` (${intel.posted_days}d)` : '';
+          intelParts.push(`<span class="inline-flex items-center rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 font-mono text-[10.5px] text-zinc-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400">Posted ${esc(intel.posted_at)}${esc(ageLbl)}</span>`);
+        }
+        if (intel.hr_active) {
+          intelParts.push(`<span class="inline-flex items-center rounded border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[10.5px] font-medium text-sky-700 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300">${esc(intel.hr_active)}</span>`);
+        }
+        if (intel.hiring_manager_name) {
+          intelParts.push(`<span class="inline-flex items-center rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10.5px] font-medium text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200">HM: ${esc(intel.hiring_manager_name)}</span>`);
+        }
+        if (!intelParts.length && intel.checked_at) {
+          intelParts.push(`<span class="inline-flex items-center rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 font-mono text-[10.5px] text-zinc-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400">${intel.blocked_reason ? 'Intel blocked' : '✓ Intel'}</span>`);
+        }
+        const intelPill = intelParts.join('');
         const twinPills = (j.cross_platform || []).map(tw => {
           const isApplied = /applied|interview|offer/.test(tw);
           const cls = isApplied
@@ -4582,6 +4600,8 @@
           }
         } else {
           intelCard.classList.add('hidden');
+          intelGrid.innerHTML = '';
+          if (intelChk) intelChk.textContent = '';
         }
       }
 
@@ -4675,36 +4695,49 @@
 
     async function fetchJobIntel(btnEl = null) {
       if (!activeDetailJob) return;
+      const reqJobId = activeDetailJob.id;
+      const reqPlat = activeDetailJob.platform;
       const intelCard = document.getElementById('jdIntelCard');
+      const intelGrid = document.getElementById('jdIntelGrid');
+      const intelChk = document.getElementById('jdIntelChecked');
       const intelSt = document.getElementById('jdIntelStatus');
       const intelStTxt = document.getElementById('jdIntelStatusText');
       if (intelCard) intelCard.classList.remove('hidden');
+      // Always clear previous/stale cells before starting a new scan so another job's intel never flashes here
+      if (intelGrid) intelGrid.innerHTML = '';
+      if (intelChk) intelChk.textContent = currentLang === 'id' ? 'Memindai...' : 'Scanning...';
       if (intelSt) { intelSt.classList.remove('hidden'); intelSt.classList.add('flex'); }
       if (intelStTxt) {
         intelStTxt.textContent = currentLang === 'id'
-          ? `Membuka halaman ${activeDetailJob.platform} di background Chrome → memeriksa pelamar, gaji tersembunyi, Hiring Manager & JD...`
-          : `Opening ${activeDetailJob.platform} job page in background Chrome → scanning applicants, hidden salary, Hiring Manager & JD...`;
+          ? `Membuka halaman ${reqPlat} #${reqJobId} di background Chrome → memeriksa pelamar, gaji tersembunyi, Hiring Manager & JD...`
+          : `Opening ${reqPlat} job #${reqJobId} in background Chrome → scanning applicants, hidden salary, Hiring Manager & JD...`;
       }
       return withBtnLoading(btnEl || document.getElementById('jdIntelBtn'), async () => {
         try {
           const res = await api('/api/jobs/intel', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ job_id: activeDetailJob.id }),
+            body: JSON.stringify({ job_id: reqJobId }),
           });
           if (!res.ok) {
-            if (intelStTxt) intelStTxt.textContent = res.error || 'Could not fetch intel';
+            if (activeDetailJob && activeDetailJob.id === reqJobId && intelStTxt) {
+              intelStTxt.textContent = res.error || 'Could not fetch intel';
+            }
             toast(res.error || 'Could not fetch intel', 'error');
             return false;
           }
           const summaryMsg = res.summary || 'Job intel updated';
           toast(summaryMsg, res.blocked_reason ? 'warn' : 'ok');
-          await openJobDetail(activeDetailJob.id);
+          if (activeDetailJob && activeDetailJob.id === reqJobId) {
+            await openJobDetail(reqJobId);
+          }
           await loadJobs();
           return true;
         } catch (err) {
           const msg = err.message || 'Could not fetch intel';
-          if (intelStTxt) intelStTxt.textContent = msg;
+          if (activeDetailJob && activeDetailJob.id === reqJobId && intelStTxt) {
+            intelStTxt.textContent = msg;
+          }
           toast(msg, 'error');
           return false;
         }
