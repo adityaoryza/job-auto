@@ -9,6 +9,8 @@
   <meta name="apple-mobile-web-app-title" content="Job-Auto" />
   <title>Job-Auto Studio</title>
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -129,68 +131,14 @@
       border-color: rgba(255, 255, 255, 0.1) !important;
       color: #f4f4f5;
     }
-    .mobile-safe-pb {
-      padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
-    }
-    .safe-top-header {
-      padding-top: env(safe-area-inset-top, 0px);
-      min-height: calc(56px + env(safe-area-inset-top, 0px));
-    }
-    .safe-sidebar {
-      padding-top: calc(14px + env(safe-area-inset-top, 0px));
-      padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-    }
-    .safe-drawer-header {
-      padding-top: calc(14px + env(safe-area-inset-top, 0px));
-    }
-    .safe-drawer-body {
-      padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px));
-    }
-    .safe-bottom-nav {
-      padding-bottom: env(safe-area-inset-bottom, 0px);
-    }
-    .safe-bottom-nav .mob-nav-btn {
-      min-height: 52px;
-    }
-    .h-dvh-full {
-      height: 100vh;
-      height: 100dvh;
-    }
-    .mobile-toast {
-      bottom: calc(68px + env(safe-area-inset-bottom, 0px));
-      max-width: calc(100vw - 24px);
-    }
-    @media (min-width: 1280px) {
-      .mobile-safe-pb { padding-bottom: 48px; }
-      .mobile-toast { bottom: 1.5rem; }
-      .xl\:bottom-6 { bottom: 1.5rem; }
-    }
-    /* Mobile-only ergonomics (<640px): prevent iOS Safari zoom & ensure comfortable 40px touch targets */
-    @media (max-width: 639px) {
-      input:not([type="checkbox"]):not([type="file"]),
-      select.ui-select,
-      textarea {
-        font-size: 16px !important;
-      }
-      input:not([type="checkbox"]):not([type="file"]),
-      select.ui-select {
-        min-height: 38px;
-      }
-      .mob-pill-scroll {
-        flex-wrap: nowrap !important;
-        overflow-x: auto;
-        -webkit-overflow-scrolling: touch;
-        scrollbar-width: none;
-        padding-bottom: 2px;
-      }
-      .mob-pill-scroll::-webkit-scrollbar { display: none; }
-      .mob-pill-scroll > button { flex-shrink: 0; min-height: 32px; }
-      #openSidebarBtn, #closeSheetBtn, #modalCloseBtn {
-        min-width: 36px;
-        min-height: 36px;
-      }
-    }
-    /* Supplemental utilities for web companion components not present in desktop studio.css */
+    /* Safe-area insets for notched iOS/Android PWA standalone mode */
+    .safe-top { padding-top: env(safe-area-inset-top, 0px); }
+    .safe-bottom { padding-bottom: env(safe-area-inset-bottom, 0px); }
+    .safe-pb-nav { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px)); }
+    @media (min-width: 1280px) { .safe-pb-nav { padding-bottom: 3rem; } }
+    .pill-scroll { scrollbar-width: none; }
+    .pill-scroll::-webkit-scrollbar { display: none; }
+    /* Missing Tailwind v4 utilities not yet present in desktop studio.css */
     .bottom-0 { bottom: 0; }
     .bottom-16 { bottom: 4rem; }
     .left-1\/2 { left: 50%; }
@@ -209,9 +157,11 @@
       .sm\:flex-1 { flex: 1 1 0%; }
       .sm\:min-w-\[180px\] { min-width: 180px; }
     }
+    @media (min-width: 1280px) { .xl\:bottom-6 { bottom: 1.5rem; } }
     .max-w-\[540px\] { max-width: 540px; }
     .max-w-\[440px\] { max-width: 440px; }
     .max-h-64 { max-height: 16rem; }
+    .h-dvh { height: 100vh; height: 100dvh; }
     .bg-white\/95 { background-color: rgba(255, 255, 255, 0.95); }
     .dark .dark\:bg-zinc-900\/95 { background-color: rgba(23, 26, 33, 0.95) !important; }
     .bg-zinc-950\/45 { background-color: rgba(9, 9, 11, 0.45); }
@@ -248,7 +198,7 @@
   <div class="min-h-screen xl:grid xl:grid-cols-[252px_minmax(0,1fr)]">
     <!-- SIDEBAR (Exact Desktop Studio Sidebar) -->
     <aside id="sidebar"
-      class="safe-sidebar fixed inset-y-0 left-0 z-40 flex w-[252px] -translate-x-full flex-col gap-4 overflow-y-auto border-r border-zinc-200 bg-white px-3 py-3.5 transition-transform duration-200 dark:border-zinc-800 dark:bg-zinc-900 xl:sticky xl:top-0 xl:h-screen xl:translate-x-0">
+      class="safe-top safe-bottom fixed inset-y-0 left-0 z-40 flex w-[252px] -translate-x-full flex-col gap-4 overflow-y-auto border-r border-zinc-200 bg-white px-3 py-3.5 transition-transform duration-200 dark:border-zinc-800 dark:bg-zinc-900 xl:sticky xl:top-0 xl:h-screen xl:translate-x-0">
       <!-- Brand -->
       <div class="flex items-center justify-between px-2 py-0.5">
         <div class="flex items-center gap-2">
@@ -357,8 +307,9 @@
 
     <!-- MAIN CONTENT -->
     <div class="flex min-w-0 flex-col">
-      <!-- Topbar (Exact Desktop Topbar + iPhone notch safe-area top) -->
-      <header class="safe-top-header sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-zinc-200 bg-zinc-50/90 px-3 backdrop-blur-md dark:border-zinc-800 dark:bg-zinc-950/90 sm:gap-3 sm:px-6">
+      <!-- Topbar (Exact Desktop Topbar + safe-area top) -->
+      <header class="safe-top sticky top-0 z-20 border-b border-zinc-200 bg-zinc-50/90 backdrop-blur-md dark:border-zinc-800 dark:bg-zinc-950/90">
+        <div class="flex h-14 items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6">
         <div class="flex min-w-0 items-center gap-2.5">
           <button id="openSidebarBtn" type="button" aria-label="Open menu"
             class="inline-flex h-8 w-8 items-center justify-center rounded-md border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 xl:hidden">
@@ -387,10 +338,11 @@
             <span data-i18n="sign_in_google">Sign in with Google</span>
           </button>
         </div>
+        </div>
       </header>
 
       <!-- Workspace Container -->
-      <main class="mobile-safe-pb mx-auto flex w-full max-w-[1440px] flex-col gap-4 p-4 sm:p-6">
+      <main class="safe-pb-nav mx-auto flex w-full max-w-[1440px] flex-col gap-4 p-4 sm:p-6">
         <!-- Compact Onboarding Banner (exact Desktop onboardingBanner style — zero AI-slop hero!) -->
         <section id="welcomeCard"
           class="hidden flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-4 shadow-xs dark:border-zinc-800 dark:bg-zinc-900 sm:p-5">
@@ -476,10 +428,10 @@
             </div>
             <!-- Focus Pills + Stage Pills -->
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <div id="trackerFocusPills" class="mob-pill-scroll flex flex-wrap items-center gap-1.5"></div>
+              <div id="trackerFocusPills" class="pill-scroll flex items-center gap-1.5 overflow-x-auto"></div>
               <div id="trackerCountText" class="font-mono text-[11px] text-zinc-500">0 / 0</div>
             </div>
-            <div id="trackerStagePills" class="mob-pill-scroll flex flex-wrap items-center gap-1.5"></div>
+            <div id="trackerStagePills" class="pill-scroll flex items-center gap-1.5 overflow-x-auto"></div>
           </div>
 
           <!-- Kanban Board (Desktop 4 columns) OR Compact List -->
@@ -487,23 +439,33 @@
           <div id="trackerListWrap" class="hidden overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-2xs dark:border-zinc-800 dark:bg-zinc-900"></div>
         </section>
 
-        <!-- VIEW 2: TODAY · APPLY (QUEUE — Exact Desktop Queue List) -->
+        <!-- VIEW 2: TODAY · APPLY (QUEUE — Exact Desktop Queue List + clean mobile grid) -->
         <section id="view-queue" class="tab-view hidden flex flex-col gap-4">
-          <div class="flex flex-wrap items-center gap-2 rounded-xl border border-zinc-200 bg-white p-3 shadow-2xs dark:border-zinc-800 dark:bg-zinc-900">
+          <div class="flex flex-col gap-2 rounded-xl border border-zinc-200 bg-white p-3 shadow-2xs dark:border-zinc-800 dark:bg-zinc-900 sm:flex-row sm:flex-wrap sm:items-center">
             <input id="queueSearch" type="search" placeholder="Filter queue by role, company, location..."
-              class="h-8 min-w-[180px] flex-1 rounded-md border border-zinc-200 bg-white px-2.5 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-400 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100" />
-            <select id="queuePlatform"
-              class="ui-select h-8 rounded-md border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200">
-              <option value="all">All platforms</option>
-            </select>
-            <label class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-zinc-200 bg-zinc-50 px-2.5 text-xs font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
-              <input id="queueHideGhost" type="checkbox" />
-              <span data-i18n="hide_ghost">Hide Ghost Risk</span>
-            </label>
-            <button id="saveQueueDefaultBtn" type="button"
-              class="inline-flex h-8 items-center rounded-md border border-zinc-200 bg-zinc-50 px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700" data-i18n="save_default">Save Default</button>
-            <button id="queueRemoteSearchBtn" type="button"
-              class="inline-flex h-8 items-center gap-1.5 rounded-md bg-zinc-900 px-3 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white" data-i18n="remote_search">Trigger Search Jobs</button>
+              class="h-8 w-full rounded-md border border-zinc-200 bg-white px-2.5 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-400 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 sm:min-w-[180px] sm:flex-1" />
+            <div class="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+              <select id="queuePlatform"
+                class="ui-select h-8 w-full rounded-md border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200 sm:w-auto">
+                <option value="all">All platforms</option>
+              </select>
+              <label class="inline-flex h-8 w-full cursor-pointer items-center justify-center gap-1.5 rounded-md border border-zinc-200 bg-zinc-50 px-2.5 text-xs font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 sm:w-auto">
+                <input id="queueHideGhost" type="checkbox" />
+                <span data-i18n="hide_ghost">Hide Ghost Risk</span>
+              </label>
+            </div>
+            <div class="flex items-center justify-between gap-2 sm:justify-end">
+              <button id="saveQueueDefaultBtn" type="button"
+                class="inline-flex h-8 items-center gap-1.5 rounded-md border border-zinc-200 bg-zinc-50 px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700">
+                <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+                <span data-i18n="save_default">Save Default</span>
+              </button>
+              <button id="queueRemoteSearchBtn" type="button"
+                class="inline-flex h-8 items-center gap-1.5 rounded-md bg-zinc-900 px-3 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white">
+                <svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <span data-i18n="remote_search">Trigger Search Jobs</span>
+              </button>
+            </div>
           </div>
           <div id="queueCountText" class="px-1 font-mono text-[11px] text-zinc-500">0 jobs in queue</div>
           <div id="queueJobList" class="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-2xs dark:border-zinc-800 dark:bg-zinc-900"></div>
@@ -543,16 +505,22 @@
             <div class="flex items-start justify-between gap-2">
               <div>
                 <div class="text-sm font-semibold" data-i18n="remote_title">Desktop Remote Control</div>
-                <div id="setupDesktopStatus" class="mt-0.5 text-xs text-zinc-500">Triggers run automatically when Desktop is online (≤45s).</div>
+                <div id="setupDesktopStatus" class="mt-0.5 text-xs text-zinc-500">Triggers run automatically when Desktop is online (<=20s).</div>
               </div>
             </div>
             <div class="flex flex-wrap gap-2">
               <button id="remoteSyncBtn" type="button"
-                class="inline-flex h-8 items-center rounded-md bg-zinc-900 px-3 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white" data-i18n="remote_sync">Trigger Portal Sync</button>
+                class="inline-flex h-8 items-center gap-1.5 rounded-md bg-zinc-900 px-3 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white">
+                <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+                <span data-i18n="remote_sync">Trigger Portal Sync</span>
+              </button>
               <button id="remoteSearchBtn" type="button"
-                class="inline-flex h-8 items-center rounded-md border border-zinc-300 bg-white px-3 text-xs font-medium text-zinc-800 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700" data-i18n="remote_search">Trigger Search Jobs</button>
+                class="inline-flex h-8 items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-3 text-xs font-medium text-zinc-800 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700">
+                <svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <span data-i18n="remote_search">Trigger Search Jobs</span>
+              </button>
             </div>
-            <div id="remoteLastFulfilled" class="hidden rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs text-emerald-800 dark:border-emerald-800/80 dark:bg-emerald-950 dark:text-emerald-200"></div>
+            <div id="remoteLastFulfilled" class="hidden items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs text-emerald-800 dark:border-emerald-800/80 dark:bg-emerald-950 dark:text-emerald-200"></div>
           </div>
 
           <!-- OAuth Config Card -->
@@ -591,38 +559,45 @@
   </div>
 
   <!-- Mobile Bottom Bar (<1280px only, exact Desktop zinc hairline styling + safe-area) -->
-  <nav class="safe-bottom-nav fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 border-t border-zinc-200 bg-white/95 backdrop-blur-md dark:border-zinc-800 dark:bg-zinc-900/95 xl:hidden">
-    <button data-tab="tracker" type="button" class="mob-nav-btn flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-medium text-zinc-950 dark:text-zinc-100">
+  <nav class="safe-bottom fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 border-t border-zinc-200 bg-white/95 backdrop-blur-md dark:border-zinc-800 dark:bg-zinc-900/95 xl:hidden">
+    <button data-tab="tracker" type="button" class="mob-nav-btn flex flex-col items-center justify-center gap-0.5 py-2.5 text-[11px] font-medium text-zinc-950 dark:text-zinc-100">
       <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="11" rx="1"/><rect x="17" y="4" width="4" height="14" rx="1"/></svg>
       <span>Applications</span>
     </button>
-    <button data-tab="queue" type="button" class="mob-nav-btn flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+    <button data-tab="queue" type="button" class="mob-nav-btn flex flex-col items-center justify-center gap-0.5 py-2.5 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
       <svg class="ico" viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
       <span>Queue</span>
     </button>
-    <button data-tab="setup" type="button" class="mob-nav-btn flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+    <button data-tab="setup" type="button" class="mob-nav-btn flex flex-col items-center justify-center gap-0.5 py-2.5 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
       <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 20h8M12 18v2"/></svg>
       <span>Sync</span>
     </button>
   </nav>
 
-  <!-- Exact Desktop Slide-Over Detail Drawer (safe-area aware for iPhone notch + bottom home bar) -->
+  <!-- Exact Desktop Slide-Over Detail Drawer (safe-area aware) -->
   <div id="detailSheet" class="fixed inset-0 z-50 hidden bg-zinc-950/45 backdrop-blur-[2px]" role="dialog" aria-modal="true">
-    <div class="h-dvh-full ml-auto flex w-full max-w-[540px] flex-col border-l border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900">
-      <div class="safe-drawer-header flex items-start justify-between gap-3 border-b border-zinc-200 px-4 py-3.5 dark:border-zinc-800 sm:px-5 sm:py-4">
-        <div class="min-w-0">
-          <div id="sheetBadges" class="mb-1.5 flex flex-wrap items-center gap-1.5"></div>
-          <h2 id="sheetTitle" class="text-base font-semibold leading-snug tracking-tight text-zinc-950 dark:text-zinc-100"></h2>
-          <div id="sheetCompany" class="mt-0.5 text-xs text-zinc-500"></div>
+    <div class="h-dvh ml-auto flex w-full max-w-[540px] flex-col border-l border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900">
+      <div class="safe-top border-b border-zinc-200 dark:border-zinc-800">
+        <div class="flex items-start justify-between gap-3 px-4 py-3.5 sm:px-5 sm:py-4">
+          <div class="min-w-0">
+            <div id="sheetBadges" class="mb-1.5 flex flex-wrap items-center gap-1.5"></div>
+            <h2 id="sheetTitle" class="text-base font-semibold leading-snug tracking-tight text-zinc-950 dark:text-zinc-100"></h2>
+            <div id="sheetCompany" class="mt-0.5 text-xs text-zinc-500"></div>
+          </div>
+          <button id="closeSheetBtn" type="button" aria-label="Close"
+            class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-zinc-200 bg-white text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400">
+            <svg class="ico ico-sm" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
         </div>
-        <button id="closeSheetBtn" type="button" aria-label="Close"
-          class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-zinc-200 bg-white text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400">✕</button>
       </div>
 
-      <div class="safe-drawer-body flex flex-1 flex-col gap-4 overflow-y-auto px-4 py-4 sm:px-5">
+      <div class="safe-bottom flex flex-1 flex-col gap-4 overflow-y-auto px-4 py-4 sm:px-5">
         <div class="flex flex-wrap items-center gap-2">
           <a id="sheetOpenLink" target="_blank" rel="noopener noreferrer"
-            class="inline-flex h-8 items-center gap-1.5 rounded-md bg-zinc-900 px-3 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white" data-i18n="open_job">Open Job</a>
+            class="inline-flex h-8 items-center gap-1.5 rounded-md bg-zinc-900 px-3 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white">
+            <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+            <span data-i18n="open_job">Open Job</span>
+          </a>
           <select id="sheetStatusSelect"
             class="ui-select h-8 rounded-md border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-800 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100">
             <option value="new">New</option>
@@ -635,7 +610,10 @@
             <option value="skipped">Skipped</option>
           </select>
           <button id="sheetQueueIntelBtn" type="button"
-            class="inline-flex h-8 items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700" data-i18n="queue_intel">Fetch Intel (Desktop)</button>
+            class="inline-flex h-8 items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700">
+            <svg class="ico ico-sm" viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            <span data-i18n="queue_intel">Fetch Intel (Desktop)</span>
+          </button>
           <button id="sheetCheckCompanyBtn" type="button"
             class="inline-flex h-8 items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700">
             <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
@@ -692,7 +670,9 @@
     <div class="w-full max-w-[440px] rounded-xl border border-zinc-200 bg-white p-5 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900">
       <div class="mb-3 flex items-center justify-between gap-2">
         <div id="modalTitle" class="text-sm font-semibold"></div>
-        <button id="modalCloseBtn" type="button" class="inline-flex h-7 w-7 items-center justify-center rounded-md border border-zinc-200 text-xs text-zinc-500 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800">✕</button>
+        <button id="modalCloseBtn" type="button" aria-label="Close" class="inline-flex h-7 w-7 items-center justify-center rounded-md border border-zinc-200 text-zinc-500 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800">
+          <svg class="ico ico-sm" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
       </div>
       <div id="modalBody" class="mb-4 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400"></div>
       <div id="modalFooter" class="flex justify-end gap-2"></div>
@@ -700,6 +680,6 @@
   </div>
 
   <!-- Toast -->
-  <div id="toast" class="mobile-toast fixed left-1/2 z-50 hidden -translate-x-1/2 rounded-lg border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-center text-xs font-medium text-white shadow-lg dark:border-zinc-200 dark:bg-zinc-100 dark:text-zinc-950"></div>
+  <div id="toast" class="fixed bottom-16 left-1/2 z-50 hidden -translate-x-1/2 rounded-lg border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-center text-xs font-medium text-white shadow-lg dark:border-zinc-200 dark:bg-zinc-100 dark:text-zinc-950 xl:bottom-6"></div>
 </body>
 </html>

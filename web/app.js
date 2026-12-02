@@ -714,8 +714,8 @@
     sendRemoteCommandNow(
       { request_sync: true },
       state.lang === "id"
-        ? "✓ Perintah Sync Portal terkirim! Desktop akan menjalankan dalam ≤20 detik."
-        : "✓ Portal Sync command sent! Desktop will execute within ≤20s."
+        ? "Perintah Sync Portal terkirim! Desktop akan menjalankan dalam <=20 detik."
+        : "Portal Sync command sent! Desktop will execute within <=20s."
     );
   }
 
@@ -741,8 +741,8 @@
             sendRemoteCommandNow(
               { request_search: true, search_query: kw },
               state.lang === "id"
-                ? "✓ Perintah Search Jobs terkirim! Desktop akan menjalankan dalam ≤20 detik."
-                : "✓ Search Jobs command sent! Desktop will execute within ≤20s."
+                ? "Perintah Search Jobs terkirim! Desktop akan menjalankan dalam <=20 detik."
+                : "Search Jobs command sent! Desktop will execute within <=20s."
             );
           },
         },
@@ -911,10 +911,12 @@
     const lf = $("remoteLastFulfilled");
     if (lf) {
       if (req.last_fulfilled_at && req.last_fulfilled_summary) {
-        lf.textContent = `✓ Desktop (${formatLocalTime(req.last_fulfilled_at)}): ${req.last_fulfilled_summary}`;
+        lf.innerHTML = `<svg class="ico ico-sm shrink-0 text-emerald-600 dark:text-emerald-400" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg><span>Desktop (${esc(formatLocalTime(req.last_fulfilled_at))}): ${esc(req.last_fulfilled_summary)}</span>`;
         lf.classList.remove("hidden");
+        lf.classList.add("flex");
       } else {
         lf.classList.add("hidden");
+        lf.classList.remove("flex");
       }
     }
   }

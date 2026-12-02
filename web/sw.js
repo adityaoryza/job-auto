@@ -1,4 +1,4 @@
-const CACHE_NAME = "jobauto-companion-v4";
+const CACHE_NAME = "jobauto-companion-v5";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -8,6 +8,8 @@ const APP_SHELL = [
   "./config.js",
   "./manifest.json",
   "./icon.svg",
+  "./icon-192.png",
+  "./icon-512.png",
 ];
 
 self.addEventListener("install", (event) => {
