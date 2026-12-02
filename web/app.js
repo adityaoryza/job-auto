@@ -953,16 +953,16 @@
       .slice(0, 12)
       .map(
         (ev, idx) => `
-        <div data-ev-idx="${idx}" class="flex cursor-pointer items-center justify-between gap-3 px-4 py-2.5 text-xs transition hover:bg-zinc-50 dark:hover:bg-zinc-800/40">
-          <div class="flex min-w-0 items-center gap-2.5">
+        <div data-ev-idx="${idx}" class="flex cursor-pointer flex-col gap-1.5 px-3.5 py-2.5 text-xs transition hover:bg-zinc-50 dark:hover:bg-zinc-800/40 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-4">
+          <div class="flex min-w-0 items-center gap-2">
             <span class="h-1.5 w-1.5 shrink-0 rounded-full ${ev.seen ? "bg-zinc-300 dark:bg-zinc-700" : "bg-blue-500"}"></span>
             ${platformIconHtml(ev.platform)}
-            <div class="min-w-0">
+            <div class="min-w-0 truncate">
               <span class="font-medium text-zinc-900 dark:text-zinc-100">${esc(ev.title || "")}</span>
               <span class="text-zinc-500"> · ${esc(ev.company || "")}</span>
             </div>
           </div>
-          <div class="flex shrink-0 items-center gap-2">
+          <div class="flex shrink-0 items-center gap-2 pl-6 sm:pl-0">
             ${statusBadgeHtml(ev.new_stage || ev.new_status, ev.new_status)}
             <span class="hidden font-mono text-[10.5px] text-zinc-400 sm:inline">${esc(formatLocalTime(ev.created_at))}</span>
           </div>
@@ -1054,7 +1054,7 @@
     $("trackerFocusPills").innerHTML = focuses
       .map(
         ([k, lbl]) =>
-          `<button data-focus="${k}" type="button" class="rounded-md border px-2.5 py-1 text-[11.5px] font-medium transition ${
+          `<button data-focus="${k}" type="button" class="inline-flex shrink-0 items-center whitespace-nowrap rounded-md border px-2.5 py-1 text-[11.5px] font-medium transition ${
             state.filters.trackerFocus === k
               ? "border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950"
               : "border-zinc-200 bg-zinc-50 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
@@ -1074,11 +1074,11 @@
     $("trackerStagePills").innerHTML = stages
       .map(
         (s) =>
-          `<button data-stage="${s}" type="button" class="rounded-md border px-2 py-0.5 text-[11px] font-medium transition ${
+          `<button data-stage="${s}" type="button" class="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border px-2.5 py-1 text-[11px] font-medium transition ${
             state.filters.trackerStage === s
               ? "border-zinc-800 bg-zinc-800 text-white dark:border-zinc-200 dark:bg-zinc-200 dark:text-zinc-950"
               : "border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400"
-          }">${s[0].toUpperCase() + s.slice(1)} <span class="font-mono opacity-75">${counts[s] || 0}</span></button>`
+          }"><span>${s[0].toUpperCase() + s.slice(1)}</span><span class="font-mono opacity-75">${counts[s] || 0}</span></button>`
       )
       .join("");
     $("trackerStagePills").querySelectorAll("[data-stage]").forEach((b) => {
