@@ -4,6 +4,16 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.5.0] - 2026-12-02
+
+### Added
+- **Backendless, Zero-Cost Google Drive Cloud Sync (`jobauto/cloud_sync.py`)**:
+  - Added 100% serverless multi-device sync using Google OAuth 2.0 + PKCE (`S256`) on loopback (`http://127.0.0.1:8765/api/auth/google/callback`) storing a single private encrypted-in-transit archive inside the user's own hidden Google Drive `appDataFolder` (`drive.appdata` non-sensitive scope — zero backend servers, zero fees, 100% private).
+  - Implemented row-level bidirectional **Smart Merge** across devices (`Pull → Merge → Pack → Push`): merges SQLite jobs by `(platform, external_id / url / fingerprint)` preserving highest pipeline stage and exact platform `applied_at` dates, automatically remaps CV paths between different PCs, merges `*_reachouts.json` with `tracked_job_id`, and supports optional Auto-Sync right after Portal Sync.
+  - Added **Google Drive Cloud Sync** card in `Profile & Setup` (`Sign in with Google`, `Sync Now`, `Disconnect`, `Auto-Sync after Portal Sync`, and 1-time Desktop OAuth Client ID setup helper).
+- **`Archive` Status for Completed / Past Applications (`archived`)**: Added `Archive` button on active `Offer` and `Interview` Kanban cards (and `Archived (Past / Closed)` in Job Detail status dropdown) so historical accepted/past jobs (e.g. from prior years) move cleanly out of your active pipeline and are **never re-promoted** during future Portal/Gmail syncs.
+- **Instant `Run Search` Feedback**: Clicking `Run Search` now immediately activates the button spinner and surfaces the live scan progress bar right away.
+
 ## [2.4.4] - 2026-12-02
 
 ### Added

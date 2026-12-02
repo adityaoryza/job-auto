@@ -759,6 +759,70 @@
               </div>
             </div>
           </details>
+
+          <!-- Google Drive Cloud Sync (100% Backendless & Free via appDataFolder) -->
+          <div id="cloudSyncCard" class="rounded-xl border border-zinc-200 bg-white p-4 shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <h3 class="text-sm font-semibold tracking-tight">Google Drive Cloud Sync</h3>
+                  <span id="cloudSyncBadge" class="rounded-full border border-zinc-200 bg-zinc-100 px-2 py-0.5 text-[10.5px] font-medium text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">Not connected</span>
+                  <span class="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-mono text-[10px] font-medium text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">100% Free · No Server</span>
+                </div>
+                <p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">Sync profil, CV, dan riwayat lamaran ke folder privat <code>appDataFolder</code> di Google Drive Anda sendiri (smart merge antar perangkat).</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button id="btnCloudSignIn" onclick="startGoogleCloudAuth(this)"
+                  class="inline-flex h-8 items-center gap-1.5 rounded-md bg-zinc-900 px-3 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white">Sign in with Google</button>
+                <button id="btnCloudSyncNow" onclick="runGoogleCloudSync(this)"
+                  class="hidden h-8 items-center gap-1.5 rounded-md bg-zinc-900 px-3 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white">Sync Now</button>
+                <button id="btnCloudDisconnect" onclick="disconnectGoogleCloud(this)"
+                  class="hidden h-8 items-center rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-rose-700 hover:bg-rose-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-rose-300">Disconnect</button>
+              </div>
+            </div>
+
+            <div id="cloudConnectedInfo" class="mt-3 hidden flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs dark:border-emerald-800 dark:bg-emerald-950/60">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="h-2 w-2 rounded-full bg-emerald-500"></span>
+                <span id="cloudAccountLabel" class="font-medium text-emerald-800 dark:text-emerald-200">—</span>
+                <span id="cloudLastSyncLabel" class="text-[11px] text-emerald-700 dark:text-emerald-300"></span>
+              </div>
+              <label class="inline-flex cursor-pointer items-center gap-1.5 text-[11.5px] font-medium text-emerald-800 dark:text-emerald-200">
+                <input type="checkbox" id="cloudAutoSyncChk" onchange="saveCloudAutoSync(this.checked)" checked />
+                <span>Auto-Sync after Portal Sync</span>
+              </label>
+            </div>
+
+            <details id="cloudOAuthConfigDetails" class="mt-3">
+              <summary class="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200">
+                <span>Google OAuth Client ID (Desktop App · 1x setup)</span>
+                <svg class="ico ico-sm acc-chev transition-transform" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+              </summary>
+              <div class="mt-2.5 space-y-2.5 rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-xs dark:border-zinc-800 dark:bg-zinc-950/60">
+                <div class="text-[11.5px] leading-relaxed text-zinc-600 dark:text-zinc-400">
+                  1. Buka <strong>Google Cloud Console &rarr; APIs &amp; Services &rarr; Library</strong> &rarr; aktifkan <strong>Google Drive API</strong>.<br />
+                  2. Masuk ke <strong>Credentials &rarr; Create Credentials &rarr; OAuth client ID &rarr; Desktop app</strong>.<br />
+                  3. Tempel <strong>Client ID</strong> (dan Client Secret jika ada) di bawah lalu klik <strong>Sign in with Google</strong>.
+                </div>
+                <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <input id="cloudClientIdInput" type="text" placeholder="xxx.apps.googleusercontent.com"
+                    class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 font-mono text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900" />
+                  <input id="cloudClientSecretInput" type="password" placeholder="Client Secret (optional for PKCE / Desktop)"
+                    class="h-8 rounded-md border border-zinc-300 bg-white px-2.5 font-mono text-xs outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900" />
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex items-center gap-1.5 text-[11px] text-zinc-500">
+                    <span>Callback:</span>
+                    <code id="cloudRedirectUriCode" class="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10.5px] dark:bg-zinc-800">http://127.0.0.1:8765/api/auth/google/callback</code>
+                    <button onclick="copySnippet('Callback URL', document.getElementById('cloudRedirectUriCode').textContent)"
+                      class="rounded border border-zinc-300 bg-white px-1.5 py-0.5 text-[10.5px] font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">Copy</button>
+                  </div>
+                  <button onclick="saveCloudConfig(this)"
+                    class="inline-flex h-7 items-center rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">Save OAuth ID</button>
+                </div>
+              </div>
+            </details>
+          </div>
         </section>
 
         <!-- VIEW: TODAY · APPLY (Unified Priority Follow-Ups + Inline Scan + Clean Unapplied Queue) -->
@@ -1459,6 +1523,7 @@
           <option value="offer">Offer</option>
           <option value="rejected">Rejected</option>
           <option value="skipped">Skipped</option>
+          <option value="archived">Archived (Past / Closed)</option>
         </select>
         <a id="jdOpenUrl" href="#" target="_blank"
           class="inline-flex h-8 items-center rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200" data-i18n="btn_open_job">Open Job</a>
@@ -3747,10 +3812,26 @@
       const withinVal = document.getElementById('searchWithin').value;
       const earlyOnly = document.getElementById('searchEarlyOnly').checked;
       const workers = Number(document.getElementById('searchWorkers').value || '3');
-      const res = await api('/api/search', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ platforms, posted_within_minutes: withinVal ? Number(withinVal) : null, early_applicant_only: earlyOnly, parallel_workers: workers }) });
-      if (res.ok) toast(`Scanning ${platforms.join(', ')} (${workers}x)`);
-      else toast(res.error || res.message, 'error');
-      await loadStatus();
+      const wrap = document.getElementById('searchProgressWrap');
+      const lbl = document.getElementById('searchProgressLabel');
+      if (wrap) wrap.classList.remove('hidden');
+      if (lbl) lbl.textContent = currentLang === 'id'
+        ? `Memulai scan ${platforms.join(', ')} (${workers} tab paralel)...`
+        : `Starting scan across ${platforms.join(', ')} (${workers} parallel tabs)...`;
+      return withBtnLoading(document.getElementById('btnSearch'), async () => {
+        const res = await api('/api/search', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ platforms, posted_within_minutes: withinVal ? Number(withinVal) : null, early_applicant_only: earlyOnly, parallel_workers: workers }),
+        });
+        if (res.ok) toast(`Scanning ${platforms.join(', ')} (${workers}x)`, 'ok');
+        else {
+          if (wrap) wrap.classList.add('hidden');
+          toast(res.error || res.message || 'Search could not start', 'error');
+        }
+        await loadStatus();
+        return !!res.ok;
+      }, 'Starting...', 'Running');
     }
     async function stopSearch() {
       await api('/api/search/stop', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
@@ -5102,6 +5183,9 @@
           const salTag = j.salary ? `<span class="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-mono text-[10px] text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">${esc(j.salary)}</span>` : '';
           const pStageTag = stageBadgeHtml(j.portal_stage, j.status);
           const nextBtn = col.next ? `<button onclick="event.stopPropagation();moveTrackerStage(${j.id}, '${col.next}', this)" class="rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 text-[10.5px] font-medium text-zinc-600 hover:border-zinc-400 hover:bg-zinc-100 hover:text-zinc-900 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-800/80 dark:text-zinc-300 dark:hover:border-zinc-500 dark:hover:text-white">&rarr; ${col.nextLabel}</button>` : '';
+          const archBtn = (col.key === 'offer' || col.key === 'interview')
+            ? `<button onclick="event.stopPropagation();moveTrackerStage(${j.id}, 'archived', this)" title="Archive past/completed application (won't be re-promoted on Sync)" class="rounded border border-zinc-200 bg-white px-1.5 py-0.5 text-[10.5px] font-medium text-zinc-500 hover:border-zinc-400 hover:bg-zinc-100 hover:text-zinc-800 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200">Archive</button>`
+            : '';
           return `
             <div draggable="true" ondragstart="onKanbanDragStart(event, ${j.id}, this)" ondragend="onKanbanDragEnd(this)" onclick="openJobDetail(${j.id})" class="cursor-pointer rounded-lg border border-zinc-200 bg-white p-3 transition hover:border-zinc-400 dark:border-zinc-800 dark:bg-zinc-950/80 dark:hover:border-zinc-600">
               <div class="flex items-start justify-between gap-2">
@@ -5115,7 +5199,7 @@
               ${j.notes ? `<div class="mt-1 line-clamp-2 text-[11px] text-zinc-500">${esc(j.notes)}</div>` : ''}
               <div class="mt-2 flex flex-wrap items-center justify-between gap-1.5">
                 <div class="flex flex-wrap items-center gap-1">${pStageTag}${salTag}${agePill}</div>
-                ${nextBtn}
+                <div class="flex items-center gap-1">${archBtn}${nextBtn}</div>
               </div>
             </div>
           `;
@@ -5140,9 +5224,152 @@
       }).join('');
     }
 
+    // ===== GOOGLE DRIVE CLOUD SYNC (BACKENDLESS appDataFolder) =====
+    let _cloudPollTimer = null;
+
+    async function loadCloudStatus() {
+      try {
+        const st = await api('/api/cloud/status');
+        if (!st || !st.ok) return;
+        const badge = document.getElementById('cloudSyncBadge');
+        const btnSign = document.getElementById('btnCloudSignIn');
+        const btnSync = document.getElementById('btnCloudSyncNow');
+        const btnDisc = document.getElementById('btnCloudDisconnect');
+        const infoBox = document.getElementById('cloudConnectedInfo');
+        const accLbl = document.getElementById('cloudAccountLabel');
+        const lastLbl = document.getElementById('cloudLastSyncLabel');
+        const autoChk = document.getElementById('cloudAutoSyncChk');
+        const redirCode = document.getElementById('cloudRedirectUriCode');
+        const cfgDet = document.getElementById('cloudOAuthConfigDetails');
+        const cidIn = document.getElementById('cloudClientIdInput');
+
+        if (redirCode && st.redirect_uri) redirCode.textContent = st.redirect_uri;
+        if (autoChk) autoChk.checked = !!st.auto_sync;
+        if (cidIn && !cidIn.value && st.client_id_preview) cidIn.placeholder = `Saved: ${st.client_id_preview}`;
+
+        if (st.connected) {
+          if (badge) {
+            badge.textContent = 'Connected';
+            badge.className = 'rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10.5px] font-medium text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300';
+          }
+          if (btnSign) btnSign.classList.add('hidden');
+          if (btnSync) { btnSync.classList.remove('hidden'); btnSync.classList.add('inline-flex'); }
+          if (btnDisc) { btnDisc.classList.remove('hidden'); btnDisc.classList.add('inline-flex'); }
+          if (infoBox) { infoBox.classList.remove('hidden'); infoBox.classList.add('flex'); }
+          if (accLbl) accLbl.textContent = st.email || st.name || 'Google Account';
+          if (lastLbl) {
+            const s = st.last_sync_summary;
+            lastLbl.textContent = st.last_sync_at
+              ? `· Last sync ${String(st.last_sync_at).replace('T', ' ').slice(0, 16)}${s ? ` (${s.total_jobs || 0} jobs · ${s.size_kb || 0} KB)` : ''}`
+              : '· Ready to sync';
+          }
+          if (cfgDet) cfgDet.open = false;
+          if (_cloudPollTimer) { clearInterval(_cloudPollTimer); _cloudPollTimer = null; }
+        } else {
+          if (badge) {
+            badge.textContent = st.has_client_id ? 'Ready to sign in' : 'Not connected';
+            badge.className = 'rounded-full border border-zinc-200 bg-zinc-100 px-2 py-0.5 text-[10.5px] font-medium text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300';
+          }
+          if (btnSign) btnSign.classList.remove('hidden');
+          if (btnSync) { btnSync.classList.add('hidden'); btnSync.classList.remove('inline-flex'); }
+          if (btnDisc) { btnDisc.classList.add('hidden'); btnDisc.classList.remove('inline-flex'); }
+          if (infoBox) { infoBox.classList.add('hidden'); infoBox.classList.remove('flex'); }
+          if (cfgDet && !st.has_client_id) cfgDet.open = true;
+        }
+      } catch (_e) {}
+    }
+
+    async function saveCloudConfig(btnEl = null) {
+      const cid = (document.getElementById('cloudClientIdInput')?.value || '').trim();
+      const csec = (document.getElementById('cloudClientSecretInput')?.value || '').trim();
+      if (!cid && !csec) {
+        toast('Paste your Google OAuth Client ID first', 'error');
+        return false;
+      }
+      return withBtnLoading(btnEl, async () => {
+        const body = {};
+        if (cid) body.client_id = cid;
+        if (csec) body.client_secret = csec;
+        const res = await api('/api/cloud/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        if (!res.ok) { toast(res.error || 'Could not save OAuth config', 'error'); return false; }
+        toast(currentLang === 'id' ? 'Google OAuth Client ID tersimpan! Klik Sign in with Google.' : 'Google OAuth Client ID saved! Click Sign in with Google.', 'ok');
+        await loadCloudStatus();
+        return true;
+      }, 'Saving...', 'Saved');
+    }
+
+    async function saveCloudAutoSync(enabled) {
+      await api('/api/cloud/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ auto_sync: !!enabled }),
+      });
+      toast(enabled ? 'Google Drive Auto-Sync enabled' : 'Google Drive Auto-Sync disabled');
+    }
+
+    async function startGoogleCloudAuth(btnEl = null) {
+      const cid = (document.getElementById('cloudClientIdInput')?.value || '').trim();
+      const csec = (document.getElementById('cloudClientSecretInput')?.value || '').trim();
+      return withBtnLoading(btnEl, async () => {
+        const res = await api('/api/cloud/auth/start', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ client_id: cid, client_secret: csec }),
+        });
+        if (!res.ok) {
+          const det = document.getElementById('cloudOAuthConfigDetails');
+          if (det) det.open = true;
+          toast(res.error || 'Google OAuth Client ID required', 'error');
+          return false;
+        }
+        window.open(res.auth_url, '_blank');
+        toast(currentLang === 'id' ? 'Halaman login Google dibuka — selesaikan izin di browser.' : 'Google sign-in opened — approve access in your browser.', 'ok');
+        if (_cloudPollTimer) clearInterval(_cloudPollTimer);
+        let tries = 0;
+        _cloudPollTimer = setInterval(async () => {
+          tries += 1;
+          await loadCloudStatus();
+          if (tries >= 45 && _cloudPollTimer) { clearInterval(_cloudPollTimer); _cloudPollTimer = null; }
+        }, 2500);
+        return true;
+      }, 'Opening...', 'Opened');
+    }
+
+    async function runGoogleCloudSync(btnEl = null) {
+      return withBtnLoading(btnEl, async () => {
+        const res = await api('/api/cloud/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+        if (!res.ok) {
+          toast(res.error || 'Google Drive Sync failed', 'error');
+          return false;
+        }
+        toast(
+          currentLang === 'id'
+            ? `Cloud Sync selesai: ${res.total_jobs} job · ${res.size_kb} KB (+${res.pulled_new_jobs} baru, ${res.merged_jobs} merge)`
+            : `Cloud Sync done: ${res.total_jobs} jobs · ${res.size_kb} KB (+${res.pulled_new_jobs} new, ${res.merged_jobs} merged)`,
+          'ok'
+        );
+        await loadCloudStatus();
+        await refreshAll();
+        return true;
+      }, 'Syncing...', 'Synced');
+    }
+
+    async function disconnectGoogleCloud(btnEl = null) {
+      return withBtnLoading(btnEl, async () => {
+        const res = await api('/api/cloud/disconnect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+        if (res.ok) toast('Google Drive disconnected (local data untouched)');
+        await loadCloudStatus();
+        return !!res.ok;
+      }, 'Disconnecting...', 'Done');
+    }
+
     async function refreshAll(triggerEl = null) {
       const run = async () => {
-        const tasks = [loadStatus(), loadJobs()];
+        const tasks = [loadStatus(), loadJobs(), loadCloudStatus()];
         if (currentView === 'tracker') tasks.push(loadTrackerBoard());
         if (currentView === 'insights') tasks.push(loadInsights());
         await Promise.all(tasks);

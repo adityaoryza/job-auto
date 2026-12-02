@@ -25,6 +25,16 @@ from urllib.parse import parse_qs, urlparse
 from . import APP_VERSION
 from .ai_helper import analyze_skill_gap, generate_application_text
 from .backup import export_workspace_zip, import_workspace_zip
+from .cloud_sync import (
+    build_google_auth_url,
+    exchange_code_for_tokens,
+    fetch_google_userinfo,
+    generate_pkce_pair,
+    load_cloud_auth,
+    resolve_oauth_credentials,
+    save_cloud_auth,
+    sync_with_google_drive,
+)
 from .browser import (
     DEFAULT_CDP_URL,
     check_environment_requirements,
@@ -97,6 +107,18 @@ def _parse_intel_json(raw: str) -> dict[str, Any]:
         return {}
 
 
+def _run_initial_cloud_sync(state: "StudioState") -> None:
+    try:
+        res = sync_with_google_drive(ROOT_DIR, state.cloud_auth_path())
+        state.log(
+            "ok",
+            f"Google Drive Sync awal selesai: {res['total_jobs']} job · {res['size_kb']} KB "
+            f"(+{res['pulled_new_jobs']} baru, {res['merged_jobs']} merge, +{res['restored_resumes']} CV).",
+        )
+    except Exception as exc:
+        state.log("warn", f"Google Drive Sync awal gagal: {str(exc).splitlines()[0]}")
+
+
 class StudioState:
     def __init__(self, config_path: Path | str, db_path: Path | str | None, cdp_url: str | None) -> None:
         self.config_path = Path(config_path)
@@ -120,7 +142,30 @@ class StudioState:
         self.headed_mode: bool = False  # Default False = silent background headless; toggle ON for Developer headed view
         self.last_client_ping: float = 0.0
         self._cv_text_cache: dict[tuple[str, float], str] = {}
+        self.cloud_oauth_pending: dict[str, dict[str, str]] = {}
         self._load_autowatch_from_config()
+
+    def cloud_auth_path(self) -> Path:
+        return DATA_DIR / "cloud_auth.json"
+
+    def trigger_cloud_auto_sync_if_enabled(self) -> None:
+        auth_p = self.cloud_auth_path()
+        auth = load_cloud_auth(auth_p)
+        if not auth.get("auto_sync") or not (auth.get("refresh_token") or auth.get("access_token")):
+            return
+
+        def _bg() -> None:
+            try:
+                res = sync_with_google_drive(ROOT_DIR, auth_p)
+                self.log(
+                    "ok",
+                    f"Google Drive Auto-Sync selesai: {res['total_jobs']} job · {res['size_kb']} KB "
+                    f"(+{res['pulled_new_jobs']} baru, {res['merged_jobs']} merge).",
+                )
+            except Exception as exc:
+                self.log("warn", f"Google Drive Auto-Sync dilewati: {str(exc).splitlines()[0]}")
+
+        threading.Thread(target=_bg, daemon=True).start()
 
     def _load_autowatch_from_config(self) -> None:
         if not self.config_path.is_file():
@@ -1161,6 +1206,7 @@ class StudioState:
                     "ok",
                     f"Sync selesai: {summary['checked']} dicek, {summary['updated']} diperbarui, {summary['imported']} lamaran baru di-import.",
                 )
+                self.trigger_cloud_auto_sync_if_enabled()
             except Exception as exc:
                 self.log("error", f"Sync status gagal: {exc}")
                 with self.lock:
@@ -1575,6 +1621,109 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                 )
                 return
 
+            if path == "/api/cloud/status":
+                auth_p = state.cloud_auth_path()
+                auth = load_cloud_auth(auth_p)
+                cid, _ = resolve_oauth_credentials(auth)
+                port = self.server.server_port
+                redirect_uri = f"http://127.0.0.1:{port}/api/auth/google/callback"
+                connected = bool(auth.get("refresh_token") or auth.get("access_token"))
+                cid_preview = (f"{cid[:12]}...{cid[-18:]}" if len(cid) > 34 else cid) if cid else ""
+                self._send_json(
+                    {
+                        "ok": True,
+                        "connected": connected,
+                        "email": str(auth.get("email") or ""),
+                        "name": str(auth.get("name") or ""),
+                        "picture": str(auth.get("picture") or ""),
+                        "has_client_id": bool(cid),
+                        "client_id_preview": cid_preview,
+                        "auto_sync": bool(auth.get("auto_sync", True)),
+                        "last_sync_at": str(auth.get("last_sync_at") or ""),
+                        "last_sync_summary": auth.get("last_sync_summary") or None,
+                        "redirect_uri": redirect_uri,
+                    }
+                )
+                return
+
+            if path == "/api/auth/google/callback":
+                import html as _html
+
+                qs = parse_qs(parsed.query)
+                err = (qs.get("error") or [""])[0]
+                code = (qs.get("code") or [""])[0]
+                st_tok = (qs.get("state") or [""])[0]
+
+                def _send_callback_html(ok_flag: bool, title_txt: str, body_txt: str) -> None:
+                    accent = "#10b981" if ok_flag else "#ef4444"
+                    html_doc = (
+                        "<!doctype html><html><head><meta charset='utf-8'>"
+                        "<title>Job-Auto Studio · Google Sync</title>"
+                        "<style>body{font-family:system-ui,-apple-system,sans-serif;background:#09090b;color:#f4f4f5;"
+                        "display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:20px}"
+                        ".card{max-width:440px;background:#18181b;border:1px solid #27272a;border-radius:14px;padding:28px;text-align:center}"
+                        f".dot{{width:12px;height:12px;border-radius:999px;background:{accent};display:inline-block;margin-right:8px}}"
+                        "h1{font-size:18px;margin:0 0 10px}p{font-size:13px;color:#a1a1aa;line-height:1.6;margin:0 0 18px}"
+                        "button{background:#fafafa;color:#09090b;border:none;border-radius:8px;padding:8px 16px;font-weight:600;cursor:pointer}"
+                        "</style></head><body><div class='card'>"
+                        f"<h1><span class='dot'></span>{_html.escape(title_txt)}</h1>"
+                        f"<p>{_html.escape(body_txt)}</p>"
+                        "<button onclick='window.close()'>Tutup Tab Ini</button>"
+                        "</div></body></html>"
+                    )
+                    raw_h = html_doc.encode("utf-8")
+                    self.send_response(HTTPStatus.OK if ok_flag else HTTPStatus.BAD_REQUEST)
+                    self.send_header("Content-Type", "text/html; charset=utf-8")
+                    self.send_header("Content-Length", str(len(raw_h)))
+                    self.end_headers()
+                    self.wfile.write(raw_h)
+
+                if err:
+                    state.log("warn", f"Google OAuth dibatalkan: {err}")
+                    _send_callback_html(False, "Login Google Dibatalkan", f"Google mengembalikan error: {err}")
+                    return
+                with state.lock:
+                    pending = state.cloud_oauth_pending.pop(st_tok, None)
+                if not pending or not code:
+                    _send_callback_html(False, "Sesi OAuth Tidak Valid", "State OAuth tidak cocok atau sudah kedaluwarsa. Coba klik 'Sign in with Google' lagi dari Job-Auto Studio.")
+                    return
+                try:
+                    auth_p = state.cloud_auth_path()
+                    auth = load_cloud_auth(auth_p)
+                    cid, csec = resolve_oauth_credentials(auth)
+                    tok = exchange_code_for_tokens(
+                        code=code,
+                        client_id=cid,
+                        client_secret=csec,
+                        redirect_uri=pending["redirect_uri"],
+                        code_verifier=pending["code_verifier"],
+                    )
+                    uinfo = fetch_google_userinfo(str(tok.get("access_token") or ""))
+                    auth["access_token"] = str(tok.get("access_token") or "")
+                    if tok.get("refresh_token"):
+                        auth["refresh_token"] = str(tok["refresh_token"])
+                    auth["expires_at"] = int(tok.get("expires_at") or 0)
+                    auth["email"] = uinfo.get("email") or ""
+                    auth["name"] = uinfo.get("name") or ""
+                    auth["picture"] = uinfo.get("picture") or ""
+                    auth.setdefault("auto_sync", True)
+                    save_cloud_auth(auth_p, auth)
+                    state.log("ok", f"Google Drive Cloud Sync terhubung sebagai {auth['email'] or auth['name']}.")
+                    # Kick off initial bidirectional pull+merge+push in background
+                    threading.Thread(
+                        target=lambda: _run_initial_cloud_sync(state),
+                        daemon=True,
+                    ).start()
+                    _send_callback_html(
+                        True,
+                        "Google Drive Sync Terhubung!",
+                        f"Akun {auth['email'] or auth['name']} berhasil terhubung ke Google Drive (appDataFolder privat). Data sedang disinkronkan di latar belakang — Anda bisa kembali ke Job-Auto Studio sekarang.",
+                    )
+                except Exception as exc:
+                    state.log("error", f"Google OAuth token exchange gagal: {exc}")
+                    _send_callback_html(False, "Gagal Menghubungkan Google", str(exc))
+                return
+
             if path == "/api/backup/export":
                 raw = export_workspace_zip(ROOT_DIR)
                 fname = f"JobAutoStudio-Backup-{datetime.date.today().isoformat()}.zip"
@@ -1613,6 +1762,89 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                 body = self._read_json()
             except Exception as exc:
                 self._send_json({"error": f"Invalid JSON: {exc}"}, HTTPStatus.BAD_REQUEST)
+                return
+
+            if path == "/api/cloud/config":
+                auth_p = state.cloud_auth_path()
+                auth = load_cloud_auth(auth_p)
+                if "client_id" in body:
+                    auth["client_id"] = str(body.get("client_id") or "").strip()
+                if "client_secret" in body:
+                    val = str(body.get("client_secret") or "").strip()
+                    if val:
+                        auth["client_secret"] = val
+                    elif body.get("clear_secret"):
+                        auth.pop("client_secret", None)
+                if "auto_sync" in body:
+                    auth["auto_sync"] = bool(body.get("auto_sync"))
+                save_cloud_auth(auth_p, auth)
+                cid, _ = resolve_oauth_credentials(auth)
+                self._send_json({"ok": True, "has_client_id": bool(cid), "auto_sync": bool(auth.get("auto_sync", True))})
+                return
+
+            if path == "/api/cloud/auth/start":
+                import secrets as _secrets
+
+                auth_p = state.cloud_auth_path()
+                auth = load_cloud_auth(auth_p)
+                req_cid = str(body.get("client_id") or "").strip()
+                req_csec = str(body.get("client_secret") or "").strip()
+                if req_cid:
+                    auth["client_id"] = req_cid
+                if req_csec:
+                    auth["client_secret"] = req_csec
+                if req_cid or req_csec:
+                    save_cloud_auth(auth_p, auth)
+                cid, _ = resolve_oauth_credentials(auth)
+                if not cid:
+                    self._send_json(
+                        {
+                            "ok": False,
+                            "error": "Masukkan Google OAuth Client ID (Desktop App) terlebih dahulu. Gratis 100% dari Google Cloud Console (APIs & Services → Credentials).",
+                        },
+                        HTTPStatus.BAD_REQUEST,
+                    )
+                    return
+                verifier, challenge = generate_pkce_pair()
+                st_tok = _secrets.token_urlsafe(24)
+                port = self.server.server_port
+                redirect_uri = f"http://127.0.0.1:{port}/api/auth/google/callback"
+                with state.lock:
+                    state.cloud_oauth_pending[st_tok] = {
+                        "code_verifier": verifier,
+                        "redirect_uri": redirect_uri,
+                    }
+                auth_url = build_google_auth_url(
+                    client_id=cid,
+                    redirect_uri=redirect_uri,
+                    state=st_tok,
+                    code_challenge=challenge,
+                )
+                self._send_json({"ok": True, "auth_url": auth_url, "redirect_uri": redirect_uri})
+                return
+
+            if path == "/api/cloud/sync":
+                try:
+                    res = sync_with_google_drive(ROOT_DIR, state.cloud_auth_path())
+                    state.log(
+                        "ok",
+                        f"Google Drive Sync selesai: {res['total_jobs']} job · {res['size_kb']} KB "
+                        f"(+{res['pulled_new_jobs']} baru, {res['merged_jobs']} merge, +{res['restored_resumes']} CV).",
+                    )
+                    self._send_json(res)
+                except Exception as exc:
+                    state.log("warn", f"Google Drive Sync gagal: {exc}")
+                    self._send_json({"ok": False, "error": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
+                return
+
+            if path == "/api/cloud/disconnect":
+                auth_p = state.cloud_auth_path()
+                auth = load_cloud_auth(auth_p)
+                for k in ("access_token", "refresh_token", "expires_at", "email", "name", "picture"):
+                    auth.pop(k, None)
+                save_cloud_auth(auth_p, auth)
+                state.log("info", "Google Drive Cloud Sync diputuskan (data lokal tetap aman).")
+                self._send_json({"ok": True})
                 return
 
             if path in ("/api/brave", "/api/browser"):

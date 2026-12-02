@@ -1422,6 +1422,127 @@ class TestTrackerAndStudioApi(unittest.TestCase):
             tr.update_job_intel(j1, {"signal": "hot"}, description=long_jd)
             self.assertEqual(tr.get_job(j1).description, long_jd)
 
+    def test_v250_google_drive_cloud_sync_pkce_and_smart_merge(self) -> None:
+        from jobauto.cloud_sync import (
+            build_cloud_snapshot,
+            build_google_auth_url,
+            generate_pkce_pair,
+            merge_cloud_snapshot,
+        )
+
+        # 1. PKCE & OAuth URL generation
+        verifier, challenge = generate_pkce_pair()
+        self.assertGreaterEqual(len(verifier), 43)
+        self.assertNotIn("=", challenge)
+        auth_url = build_google_auth_url(
+            client_id="12345.apps.googleusercontent.com",
+            redirect_uri="http://127.0.0.1:8765/api/auth/google/callback",
+            state="st-abc",
+            code_challenge=challenge,
+        )
+        self.assertIn("drive.appdata", auth_url)
+        self.assertIn("code_challenge_method=S256", auth_url)
+        self.assertIn("12345.apps.googleusercontent.com", auth_url)
+
+        # 2. Cross-device snapshot build & smart merge (Device A -> Cloud -> Device B)
+        with tempfile.TemporaryDirectory() as dev_a_s, tempfile.TemporaryDirectory() as dev_b_s:
+            dev_a, dev_b = Path(dev_a_s), Path(dev_b_s)
+            (dev_a / "resumes").mkdir(parents=True)
+            (dev_a / "data").mkdir(parents=True)
+            (dev_a / "resumes" / "my-cv.pdf").write_bytes(b"%PDF-1.4 sample cv")
+            (dev_a / "profile.json").write_text(
+                json.dumps(
+                    {
+                        "candidate": {
+                            "full_name": "Aditya Test",
+                            "resume_path": r"C:\Users\DeviceA\AppData\Local\JobAutoStudio\resumes\my-cv.pdf",
+                        },
+                        "screening_answers": {"python": "Yes"},
+                    }
+                ),
+                encoding="utf-8",
+            )
+            (dev_a / "data" / "default_reachouts.json").write_text(
+                json.dumps([{"id": "ro-1", "sender": "Rachel", "company": "Sociolla", "tracked_job_id": 10}]),
+                encoding="utf-8",
+            )
+            tr_a = JobTracker(dev_a / "data" / "jobs.db")
+            _, j_a1 = tr_a.upsert_job(
+                platform="linkedin",
+                external_id="li-100",
+                title="Odoo Developer",
+                company="Acme Corp",
+                location="Jakarta",
+                url="https://www.linkedin.com/jobs/view/100/",
+                easy_apply=True,
+                score=8,
+                match_reason="odoo",
+                description="Full JD from Device A with Python and PostgreSQL",
+            )
+            tr_a.update_status(j_a1, "interview", notes="User interview scheduled")
+            _, j_a2 = tr_a.upsert_job(
+                platform="glints",
+                external_id="gl-200",
+                title="Backend Engineer",
+                company="Beta Tech",
+                location="Remote",
+                url="https://glints.com/id/user/applications/gl-200",
+                easy_apply=True,
+                score=7,
+                match_reason="backend",
+            )
+            tr_a.update_status(j_a2, "applied")
+
+            snap_bytes, manifest = build_cloud_snapshot(dev_a)
+            self.assertEqual(manifest["total_jobs"], 2)
+            self.assertEqual(manifest["resumes_packed"], 1)
+
+            # Device B already has job li-100 as 'applied' plus its own local job 'gl-300'
+            (dev_b / "data").mkdir(parents=True)
+            tr_b = JobTracker(dev_b / "data" / "jobs.db")
+            _, j_b1 = tr_b.upsert_job(
+                platform="linkedin",
+                external_id="li-100",
+                title="Odoo Developer",
+                company="Acme Corp",
+                location="Jakarta",
+                url="https://www.linkedin.com/jobs/view/100/",
+                easy_apply=True,
+                score=8,
+                match_reason="odoo",
+                description="short",
+            )
+            tr_b.update_status(j_b1, "applied")
+            tr_b.upsert_job(
+                platform="jobstreet",
+                external_id="js-300",
+                title="Python Developer",
+                company="Local Only Co",
+                location="Bandung",
+                url="https://id.jobstreet.com/id/job/300",
+                easy_apply=True,
+                score=6,
+                match_reason="python",
+            )
+
+            merge_res = merge_cloud_snapshot(dev_b, snap_bytes)
+            self.assertEqual(merge_res["jobs_inserted"], 1)  # gl-200 pulled from Cloud
+            self.assertEqual(merge_res["jobs_updated"], 1)  # li-100 promoted applied -> interview
+            self.assertEqual(merge_res["resumes_restored"], 1)
+            self.assertTrue((dev_b / "resumes" / "my-cv.pdf").is_file())
+
+            # Device B's profile.json should automatically remap resume_path to Device B's local resumes/ path!
+            prof_b = json.loads((dev_b / "profile.json").read_text(encoding="utf-8"))
+            self.assertEqual(Path(prof_b["candidate"]["resume_path"]), dev_b / "resumes" / "my-cv.pdf")
+
+            # Device B still keeps its own local job js-300 AND promoted li-100 to interview with Device A's notes
+            all_b = {j.external_id: j for j in tr_b.list_jobs(limit=20)}
+            self.assertIn("js-300", all_b)
+            self.assertIn("gl-200", all_b)
+            self.assertEqual(all_b["li-100"].status, "interview")
+            self.assertIn("User interview", all_b["li-100"].notes)
+            self.assertIn("PostgreSQL", all_b["li-100"].description)
+
 
 if __name__ == "__main__":
     unittest.main()

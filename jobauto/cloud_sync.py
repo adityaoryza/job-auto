@@ -1,0 +1,814 @@
+"""Backendless, zero-cost Google Drive appDataFolder Cloud Sync for Job-Auto Studio.
+
+Uses standard OAuth 2.0 + PKCE (S256) on localhost loopback with scope:
+  - https://www.googleapis.com/auth/drive.appdata (private hidden app folder only)
+  - openid email profile
+
+Zero third-party dependencies (pure Python stdlib) so the standalone Windows build stays tiny.
+"""
+from __future__ import annotations
+
+import base64
+import datetime
+import hashlib
+import io
+import json
+import os
+import platform as _platform
+import secrets
+import sqlite3
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import zipfile
+from pathlib import Path
+from typing import Any
+
+from .tracker import JobTracker, normalize_url, role_company_fingerprint
+
+GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
+GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
+GOOGLE_USERINFO_URL = "https://www.googleapis.com/oauth2/v3/userinfo"
+GOOGLE_DRIVE_FILES_URL = "https://www.googleapis.com/drive/v3/files"
+GOOGLE_DRIVE_UPLOAD_URL = "https://www.googleapis.com/upload/drive/v3/files"
+
+GOOGLE_SCOPES = "https://www.googleapis.com/auth/drive.appdata openid email profile"
+CLOUD_SNAPSHOT_NAME = "jobauto-cloud-sync-v1.zip"
+MAX_RESUME_BYTES = 15 * 1024 * 1024
+
+# Optional built-in Desktop OAuth Client ID (can be overridden by env var or local cloud_auth.json)
+DEFAULT_GOOGLE_CLIENT_ID = os.environ.get("JOBAUTO_GOOGLE_CLIENT_ID", "").strip()
+DEFAULT_GOOGLE_CLIENT_SECRET = os.environ.get("JOBAUTO_GOOGLE_CLIENT_SECRET", "").strip()
+
+_STAGE_RANK: dict[str, int] = {
+    "skipped": 0,
+    "failed": 0,
+    "new": 1,
+    "shortlisted": 2,
+    "applied": 3,
+    "interview": 4,
+    "offer": 5,
+    "rejected": 5,
+    "archived": 6,
+}
+
+_JOB_COLUMNS: tuple[str, ...] = (
+    "platform",
+    "external_id",
+    "title",
+    "company",
+    "location",
+    "url",
+    "easy_apply",
+    "score",
+    "match_reason",
+    "status",
+    "notes",
+    "discovered_at",
+    "updated_at",
+    "cv_used",
+    "applied_at",
+    "salary",
+    "work_mode",
+    "description",
+    "interview_at",
+    "interview_link",
+    "hr_name",
+    "portal_stage",
+    "last_synced_at",
+    "intel_json",
+)
+
+
+def _utc_now() -> str:
+    return datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+
+
+def generate_pkce_pair() -> tuple[str, str]:
+    """Generate RFC 7636 PKCE (code_verifier, S256 code_challenge)."""
+    verifier = secrets.token_urlsafe(48)
+    digest = hashlib.sha256(verifier.encode("ascii")).digest()
+    challenge = base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
+    return verifier, challenge
+
+
+def load_cloud_auth(auth_path: Path) -> dict[str, Any]:
+    if not auth_path.is_file():
+        return {}
+    try:
+        data = json.loads(auth_path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def save_cloud_auth(auth_path: Path, data: dict[str, Any]) -> None:
+    auth_path.parent.mkdir(parents=True, exist_ok=True)
+    auth_path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+
+
+def resolve_oauth_credentials(auth_data: dict[str, Any]) -> tuple[str, str]:
+    cid = str(auth_data.get("client_id") or os.environ.get("JOBAUTO_GOOGLE_CLIENT_ID") or DEFAULT_GOOGLE_CLIENT_ID).strip()
+    csec = str(
+        auth_data.get("client_secret") or os.environ.get("JOBAUTO_GOOGLE_CLIENT_SECRET") or DEFAULT_GOOGLE_CLIENT_SECRET
+    ).strip()
+    return cid, csec
+
+
+def build_google_auth_url(
+    *,
+    client_id: str,
+    redirect_uri: str,
+    state: str,
+    code_challenge: str,
+) -> str:
+    params = {
+        "client_id": client_id,
+        "redirect_uri": redirect_uri,
+        "response_type": "code",
+        "scope": GOOGLE_SCOPES,
+        "access_type": "offline",
+        "prompt": "consent",
+        "state": state,
+        "code_challenge": code_challenge,
+        "code_challenge_method": "S256",
+    }
+    return f"{GOOGLE_AUTH_URL}?{urllib.parse.urlencode(params)}"
+
+
+def _http_json(
+    url: str,
+    *,
+    method: str = "GET",
+    headers: dict[str, str] | None = None,
+    data: bytes | None = None,
+    timeout: int = 25,
+) -> dict[str, Any]:
+    req = urllib.request.Request(url, data=data, headers=headers or {}, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw = resp.read().decode("utf-8", errors="replace")
+            return json.loads(raw) if raw.strip() else {}
+    except urllib.error.HTTPError as exc:
+        body = exc.read().decode("utf-8", errors="replace")[:400]
+        try:
+            err_obj = json.loads(body)
+            msg = err_obj.get("error_description") or err_obj.get("error", {}).get("message") or err_obj.get("error") or body
+        except Exception:
+            msg = body or str(exc)
+        raise RuntimeError(f"Google API HTTP {exc.code}: {msg}") from exc
+
+
+def exchange_code_for_tokens(
+    *,
+    code: str,
+    client_id: str,
+    client_secret: str,
+    redirect_uri: str,
+    code_verifier: str,
+) -> dict[str, Any]:
+    payload: dict[str, str] = {
+        "code": code,
+        "client_id": client_id,
+        "redirect_uri": redirect_uri,
+        "grant_type": "authorization_code",
+        "code_verifier": code_verifier,
+    }
+    if client_secret:
+        payload["client_secret"] = client_secret
+    body = urllib.parse.urlencode(payload).encode("utf-8")
+    tok = _http_json(
+        GOOGLE_TOKEN_URL,
+        method="POST",
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+        data=body,
+    )
+    expires_in = int(tok.get("expires_in") or 3500)
+    tok["expires_at"] = int(time.time()) + expires_in
+    return tok
+
+
+def refresh_access_token(
+    *,
+    refresh_token: str,
+    client_id: str,
+    client_secret: str,
+) -> dict[str, Any]:
+    payload: dict[str, str] = {
+        "refresh_token": refresh_token,
+        "client_id": client_id,
+        "grant_type": "refresh_token",
+    }
+    if client_secret:
+        payload["client_secret"] = client_secret
+    body = urllib.parse.urlencode(payload).encode("utf-8")
+    tok = _http_json(
+        GOOGLE_TOKEN_URL,
+        method="POST",
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+        data=body,
+    )
+    expires_in = int(tok.get("expires_in") or 3500)
+    tok["expires_at"] = int(time.time()) + expires_in
+    return tok
+
+
+def fetch_google_userinfo(access_token: str) -> dict[str, str]:
+    info = _http_json(
+        GOOGLE_USERINFO_URL,
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+    return {
+        "email": str(info.get("email") or ""),
+        "name": str(info.get("name") or ""),
+        "picture": str(info.get("picture") or ""),
+    }
+
+
+def ensure_valid_access_token(auth_path: Path) -> tuple[str, dict[str, Any]]:
+    auth = load_cloud_auth(auth_path)
+    access_token = str(auth.get("access_token") or "")
+    refresh_tok = str(auth.get("refresh_token") or "")
+    expires_at = int(auth.get("expires_at") or 0)
+    if not access_token and not refresh_tok:
+        raise RuntimeError("Belum login Google. Klik 'Sign in with Google' terlebih dahulu.")
+    if access_token and expires_at > int(time.time()) + 60:
+        return access_token, auth
+    if not refresh_tok:
+        raise RuntimeError("Sesi Google berakhir. Silakan klik 'Sign in with Google' ulang.")
+    cid, csec = resolve_oauth_credentials(auth)
+    if not cid:
+        raise RuntimeError("Google OAuth Client ID belum dikonfigurasi.")
+    refreshed = refresh_access_token(refresh_token=refresh_tok, client_id=cid, client_secret=csec)
+    auth["access_token"] = str(refreshed.get("access_token") or "")
+    auth["expires_at"] = int(refreshed.get("expires_at") or 0)
+    if refreshed.get("refresh_token"):
+        auth["refresh_token"] = str(refreshed["refresh_token"])
+    save_cloud_auth(auth_path, auth)
+    return auth["access_token"], auth
+
+
+# ---------------- Google Drive appDataFolder REST v3 ----------------
+
+
+def find_cloud_snapshot(access_token: str, filename: str = CLOUD_SNAPSHOT_NAME) -> dict[str, Any] | None:
+    params = urllib.parse.urlencode(
+        {
+            "spaces": "appDataFolder",
+            "q": f"name='{filename}' and trashed=false",
+            "fields": "files(id,name,modifiedTime,size)",
+            "pageSize": "5",
+        }
+    )
+    res = _http_json(
+        f"{GOOGLE_DRIVE_FILES_URL}?{params}",
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+    files = res.get("files") or []
+    return files[0] if files else None
+
+
+def download_cloud_snapshot(access_token: str, file_id: str) -> bytes:
+    url = f"{GOOGLE_DRIVE_FILES_URL}/{urllib.parse.quote(file_id)}?alt=media"
+    req = urllib.request.Request(url, headers={"Authorization": f"Bearer {access_token}"}, method="GET")
+    try:
+        with urllib.request.urlopen(req, timeout=45) as resp:
+            return resp.read()
+    except urllib.error.HTTPError as exc:
+        body = exc.read().decode("utf-8", errors="replace")[:300]
+        raise RuntimeError(f"Drive download HTTP {exc.code}: {body}") from exc
+
+
+def upload_cloud_snapshot(
+    access_token: str,
+    zip_bytes: bytes,
+    *,
+    existing_file_id: str = "",
+    filename: str = CLOUD_SNAPSHOT_NAME,
+) -> dict[str, Any]:
+    boundary = f"jobauto_sync_{secrets.token_hex(10)}"
+    metadata: dict[str, Any] = {"name": filename, "mimeType": "application/zip"}
+    if not existing_file_id:
+        metadata["parents"] = ["appDataFolder"]
+
+    body = (
+        f"--{boundary}\r\n"
+        f"Content-Type: application/json; charset=UTF-8\r\n\r\n"
+        f"{json.dumps(metadata)}\r\n"
+        f"--{boundary}\r\n"
+        f"Content-Type: application/zip\r\n\r\n"
+    ).encode("utf-8") + zip_bytes + f"\r\n--{boundary}--\r\n".encode("utf-8")
+
+    headers = {
+        "Authorization": f"Bearer {access_token}",
+        "Content-Type": f"multipart/related; boundary={boundary}",
+        "Content-Length": str(len(body)),
+    }
+    if existing_file_id:
+        url = f"{GOOGLE_DRIVE_UPLOAD_URL}/{urllib.parse.quote(existing_file_id)}?uploadType=multipart&fields=id,name,modifiedTime,size"
+        method = "PATCH"
+    else:
+        url = f"{GOOGLE_DRIVE_UPLOAD_URL}?uploadType=multipart&fields=id,name,modifiedTime,size"
+        method = "POST"
+    return _http_json(url, method=method, headers=headers, data=body, timeout=60)
+
+
+# ---------------- Portable Snapshot & Smart Multi-Device Merge ----------------
+
+
+def _portable_resume_path(raw_path: str) -> str:
+    s = (raw_path or "").strip()
+    if not s:
+        return ""
+    norm = s.replace("\\", "/")
+    if "/resumes/" in norm.lower():
+        idx = norm.lower().rfind("/resumes/")
+        return "resumes/" + norm[idx + len("/resumes/") :].lstrip("/")
+    if norm.lower().startswith("resumes/"):
+        return norm
+    return Path(norm).name
+
+
+def _localize_resume_path(raw_path: str, root_dir: Path) -> str:
+    s = (raw_path or "").strip()
+    if not s:
+        return ""
+    norm = s.replace("\\", "/")
+    if "/resumes/" in norm.lower():
+        fname = norm[norm.lower().rfind("/resumes/") + len("/resumes/") :].lstrip("/")
+    elif norm.lower().startswith("resumes/"):
+        fname = norm[len("resumes/") :].lstrip("/")
+    else:
+        fname = Path(norm).name
+    cand = root_dir / "resumes" / fname
+    return str(cand) if cand.is_file() else s
+
+
+def _normalize_profile_for_cloud(prof: dict[str, Any]) -> dict[str, Any]:
+    out = json.loads(json.dumps(prof))
+    cand = out.get("candidate")
+    if isinstance(cand, dict):
+        if cand.get("resume_path"):
+            cand["resume_path"] = _portable_resume_path(str(cand["resume_path"]))
+        rbk = cand.get("resume_by_keyword")
+        if isinstance(rbk, dict):
+            cand["resume_by_keyword"] = {k: _portable_resume_path(str(v)) for k, v in rbk.items() if v}
+    return out
+
+
+def _localize_profile_from_cloud(prof: dict[str, Any], root_dir: Path) -> dict[str, Any]:
+    out = json.loads(json.dumps(prof))
+    cand = out.get("candidate")
+    if isinstance(cand, dict):
+        if cand.get("resume_path"):
+            cand["resume_path"] = _localize_resume_path(str(cand["resume_path"]), root_dir)
+        rbk = cand.get("resume_by_keyword")
+        if isinstance(rbk, dict):
+            cand["resume_by_keyword"] = {k: _localize_resume_path(str(v), root_dir) for k, v in rbk.items() if v}
+    return out
+
+
+def _export_db_rows(db_path: Path) -> list[dict[str, Any]]:
+    if not db_path.is_file():
+        return []
+    tr = JobTracker(db_path)  # ensures schema migrations exist
+    _ = tr
+    conn = sqlite3.connect(db_path)
+    conn.row_factory = sqlite3.Row
+    try:
+        rows = conn.execute(f"SELECT {', '.join(_JOB_COLUMNS)} FROM jobs ORDER BY id ASC").fetchall()
+        return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
+def _pick_best_applied_at(local_ts: str, cloud_ts: str) -> str:
+    a = (local_ts or "").strip()
+    b = (cloud_ts or "").strip()
+    if not a:
+        return b
+    if not b:
+        return a
+    # Prefer exact midnight platform dates ("T00:00:00") over sync-time timestamps
+    a_mid = "T00:00:00" in a
+    b_mid = "T00:00:00" in b
+    if a_mid and not b_mid:
+        return a
+    if b_mid and not a_mid:
+        return b
+    return min(a, b)
+
+
+def merge_jobs_into_db(db_path: Path, cloud_rows: list[dict[str, Any]]) -> dict[str, int]:
+    """Row-level smart merge of cloud job rows into a local SQLite tracker DB."""
+    tr = JobTracker(db_path)
+    _ = tr
+    stats = {"inserted": 0, "updated": 0, "kept_local": 0}
+    if not cloud_rows:
+        return stats
+
+    conn = sqlite3.connect(db_path)
+    conn.row_factory = sqlite3.Row
+    try:
+        existing_rows = [dict(r) for r in conn.execute("SELECT * FROM jobs").fetchall()]
+        by_ext: dict[tuple[str, str], dict[str, Any]] = {}
+        by_url: dict[str, dict[str, Any]] = {}
+        by_fp: dict[tuple[str, str], dict[str, Any]] = {}
+        for r in existing_rows:
+            plat = str(r.get("platform") or "").lower()
+            ext = str(r.get("external_id") or "")
+            u = normalize_url(str(r.get("url") or ""))
+            fp = role_company_fingerprint(str(r.get("title") or ""), str(r.get("company") or ""))
+            if plat and ext:
+                by_ext[(plat, ext)] = r
+            if u:
+                by_url[u] = r
+            if plat and fp:
+                by_fp[(plat, fp)] = r
+
+        now = _utc_now()
+        for c in cloud_rows:
+            plat = str(c.get("platform") or "").lower().strip()
+            title = str(c.get("title") or "").strip()
+            company = str(c.get("company") or "").strip()
+            url = normalize_url(str(c.get("url") or ""))
+            ext = str(c.get("external_id") or "").strip() or url
+            if not plat or not title or not url:
+                continue
+            fp = role_company_fingerprint(title, company)
+            loc = by_ext.get((plat, ext)) or by_url.get(url) or (by_fp.get((plat, fp)) if fp else None)
+
+            if not loc:
+                vals = [
+                    plat,
+                    ext,
+                    title,
+                    company,
+                    str(c.get("location") or ""),
+                    url,
+                    1 if c.get("easy_apply") else 0,
+                    int(c.get("score") or 0),
+                    str(c.get("match_reason") or ""),
+                    str(c.get("status") or "new"),
+                    str(c.get("notes") or ""),
+                    str(c.get("discovered_at") or now),
+                    str(c.get("updated_at") or now),
+                    str(c.get("cv_used") or ""),
+                    str(c.get("applied_at") or ""),
+                    str(c.get("salary") or ""),
+                    str(c.get("work_mode") or ""),
+                    str(c.get("description") or "")[:4000],
+                    str(c.get("interview_at") or ""),
+                    str(c.get("interview_link") or ""),
+                    str(c.get("hr_name") or ""),
+                    str(c.get("portal_stage") or ""),
+                    str(c.get("last_synced_at") or ""),
+                    str(c.get("intel_json") or ""),
+                ]
+                placeholders = ", ".join(["?"] * len(_JOB_COLUMNS))
+                cur = conn.execute(
+                    f"INSERT OR IGNORE INTO jobs ({', '.join(_JOB_COLUMNS)}) VALUES ({placeholders})",
+                    vals,
+                )
+                if cur.rowcount:
+                    stats["inserted"] += 1
+                    new_row = dict(zip(_JOB_COLUMNS, vals))
+                    new_row["id"] = cur.lastrowid
+                    by_ext[(plat, ext)] = new_row
+                    by_url[url] = new_row
+                    if fp:
+                        by_fp[(plat, fp)] = new_row
+                continue
+
+            # Merge existing row: higher status rank wins, else newer updated_at
+            l_st = str(loc.get("status") or "new")
+            c_st = str(c.get("status") or "new")
+            l_rank = _STAGE_RANK.get(l_st, 1)
+            c_rank = _STAGE_RANK.get(c_st, 1)
+            l_upd = str(loc.get("updated_at") or "")
+            c_upd = str(c.get("updated_at") or "")
+
+            if c_rank > l_rank:
+                win_st = c_st
+            elif l_rank > c_rank:
+                win_st = l_st
+            else:
+                win_st = c_st if c_upd > l_upd else l_st
+
+            win_applied = _pick_best_applied_at(str(loc.get("applied_at") or ""), str(c.get("applied_at") or ""))
+            win_notes = str(c.get("notes") or "") if (len(str(c.get("notes") or "")) > len(str(loc.get("notes") or "")) or (c_upd > l_upd and c.get("notes"))) else str(loc.get("notes") or "")
+            win_desc = str(c.get("description") or "") if len(str(c.get("description") or "")) > len(str(loc.get("description") or "")) else str(loc.get("description") or "")
+            win_sal = str(loc.get("salary") or "") or str(c.get("salary") or "")
+            win_mode = str(loc.get("work_mode") or "") or str(c.get("work_mode") or "")
+            win_iv_at = str(c.get("interview_at") or "") if (c_upd > l_upd and c.get("interview_at")) else (str(loc.get("interview_at") or "") or str(c.get("interview_at") or ""))
+            win_iv_link = str(c.get("interview_link") or "") if (c_upd > l_upd and c.get("interview_link")) else (str(loc.get("interview_link") or "") or str(c.get("interview_link") or ""))
+            win_hr = str(loc.get("hr_name") or "") or str(c.get("hr_name") or "")
+            win_cv = str(loc.get("cv_used") or "") or str(c.get("cv_used") or "")
+            win_stage = str(c.get("portal_stage") or "") if (c_upd > l_upd and c.get("portal_stage")) else (str(loc.get("portal_stage") or "") or str(c.get("portal_stage") or ""))
+            win_intel = str(c.get("intel_json") or "") if len(str(c.get("intel_json") or "")) > len(str(loc.get("intel_json") or "")) else str(loc.get("intel_json") or "")
+            win_upd = max(l_upd, c_upd) or now
+
+            changed = (
+                win_st != l_st
+                or win_applied != str(loc.get("applied_at") or "")
+                or win_notes != str(loc.get("notes") or "")
+                or win_desc != str(loc.get("description") or "")
+                or win_sal != str(loc.get("salary") or "")
+                or win_mode != str(loc.get("work_mode") or "")
+                or win_iv_at != str(loc.get("interview_at") or "")
+                or win_iv_link != str(loc.get("interview_link") or "")
+                or win_hr != str(loc.get("hr_name") or "")
+                or win_cv != str(loc.get("cv_used") or "")
+                or win_stage != str(loc.get("portal_stage") or "")
+                or win_intel != str(loc.get("intel_json") or "")
+            )
+            if changed:
+                conn.execute(
+                    """
+                    UPDATE jobs
+                    SET status=?, applied_at=?, notes=?, description=?, salary=?, work_mode=?,
+                        interview_at=?, interview_link=?, hr_name=?, cv_used=?, portal_stage=?,
+                        intel_json=?, updated_at=?
+                    WHERE id=?
+                    """,
+                    (
+                        win_st,
+                        win_applied,
+                        win_notes,
+                        win_desc[:4000],
+                        win_sal,
+                        win_mode,
+                        win_iv_at,
+                        win_iv_link,
+                        win_hr,
+                        win_cv,
+                        win_stage,
+                        win_intel,
+                        win_upd,
+                        int(loc["id"]),
+                    ),
+                )
+                stats["updated"] += 1
+            else:
+                stats["kept_local"] += 1
+        conn.commit()
+    finally:
+        conn.close()
+    return stats
+
+
+def build_cloud_snapshot(root_dir: Path) -> tuple[bytes, dict[str, Any]]:
+    """Build a portable ZIP snapshot of profiles, resumes, reachouts, and JSON job exports."""
+    buf = io.BytesIO()
+    job_counts: dict[str, int] = {}
+    resumes_packed = 0
+    profiles_packed = 0
+    reachouts_packed = 0
+
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        # 1. Default profile.json + profiles/*.json (with portable resume paths)
+        prof_default = root_dir / "profile.json"
+        if prof_default.is_file():
+            try:
+                p_obj = _normalize_profile_for_cloud(json.loads(prof_default.read_text(encoding="utf-8")))
+                zf.writestr("profile.json", json.dumps(p_obj, indent=2, ensure_ascii=False))
+                profiles_packed += 1
+            except Exception:
+                pass
+        profs_dir = root_dir / "profiles"
+        if profs_dir.is_dir():
+            for pf in sorted(profs_dir.glob("*.json")):
+                try:
+                    p_obj = _normalize_profile_for_cloud(json.loads(pf.read_text(encoding="utf-8")))
+                    zf.writestr(f"profiles/{pf.name}", json.dumps(p_obj, indent=2, ensure_ascii=False))
+                    profiles_packed += 1
+                except Exception:
+                    pass
+
+        # 2. Resumes (PDF/DOCX, capped at MAX_RESUME_BYTES)
+        res_dir = root_dir / "resumes"
+        if res_dir.is_dir():
+            for rf in sorted(res_dir.iterdir()):
+                if rf.is_file() and rf.stat().st_size <= MAX_RESUME_BYTES:
+                    zf.write(rf, arcname=f"resumes/{rf.name}")
+                    resumes_packed += 1
+
+        # 3. Reach-outs JSON + portable JSON export of every SQLite DB in data/
+        data_dir = root_dir / "data"
+        if data_dir.is_dir():
+            for rof in sorted(data_dir.glob("*_reachouts.json")):
+                if rof.is_file():
+                    zf.write(rof, arcname=f"data/{rof.name}")
+                    reachouts_packed += 1
+            for dbf in sorted(data_dir.glob("*.db")):
+                if dbf.is_file():
+                    rows = _export_db_rows(dbf)
+                    job_counts[dbf.name] = len(rows)
+                    zf.writestr(f"data/{dbf.stem}_jobs_snapshot.json", json.dumps(rows, ensure_ascii=False))
+
+        manifest = {
+            "format_version": 1,
+            "device": _platform.node() or "JobAuto-Device",
+            "synced_at": _utc_now(),
+            "profiles_packed": profiles_packed,
+            "resumes_packed": resumes_packed,
+            "reachouts_packed": reachouts_packed,
+            "job_counts": job_counts,
+            "total_jobs": sum(job_counts.values()),
+        }
+        zf.writestr("manifest.json", json.dumps(manifest, indent=2, ensure_ascii=False))
+
+    return buf.getvalue(), manifest
+
+
+def merge_cloud_snapshot(root_dir: Path, zip_bytes: bytes) -> dict[str, Any]:
+    """Safely smart-merge a cloud snapshot ZIP into the local workspace (never overwrites newer local work)."""
+    summary: dict[str, Any] = {
+        "jobs_inserted": 0,
+        "jobs_updated": 0,
+        "profiles_merged": 0,
+        "resumes_restored": 0,
+        "reachouts_merged": 0,
+        "cloud_manifest": {},
+    }
+    root_resolved = root_dir.resolve()
+    with zipfile.ZipFile(io.BytesIO(zip_bytes), "r") as zf:
+        infos = [i for i in zf.infolist() if not i.is_dir()]
+        # Pass 1: Extract resumes first so profile localization resolves paths to existing local files
+        for info in infos:
+            raw_name = info.filename.replace("\\", "/").lstrip("/")
+            if not raw_name or ".." in raw_name.split("/"):
+                continue
+            parts = raw_name.split("/")
+            if len(parts) == 2 and parts[0] == "resumes":
+                dest = (root_dir / "resumes" / parts[1]).resolve()
+                if not str(dest).startswith(str(root_resolved)):
+                    continue
+                payload = zf.read(info)
+                if len(payload) > MAX_RESUME_BYTES:
+                    continue
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                if not dest.is_file() or dest.stat().st_size != len(payload):
+                    dest.write_bytes(payload)
+                    summary["resumes_restored"] += 1
+
+        # Pass 2: Merge manifest, profiles, reach-outs, and SQLite job snapshots
+        for info in infos:
+            raw_name = info.filename.replace("\\", "/").lstrip("/")
+            if not raw_name or ".." in raw_name.split("/"):
+                continue
+            if raw_name == "manifest.json":
+                try:
+                    summary["cloud_manifest"] = json.loads(zf.read(info).decode("utf-8"))
+                except Exception:
+                    pass
+                continue
+
+            parts = raw_name.split("/")
+            if len(parts) == 2 and parts[0] == "resumes":
+                continue
+
+            # 2. Profiles (profile.json or profiles/*.json)
+            if raw_name == "profile.json" or (len(parts) == 2 and parts[0] == "profiles" and parts[1].endswith(".json")):
+                dest = (root_dir / raw_name).resolve()
+                if not str(dest).startswith(str(root_resolved)):
+                    continue
+                try:
+                    cloud_prof = _localize_profile_from_cloud(json.loads(zf.read(info).decode("utf-8")), root_dir)
+                except Exception:
+                    continue
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                if not dest.is_file():
+                    dest.write_text(json.dumps(cloud_prof, indent=2, ensure_ascii=False), encoding="utf-8")
+                    summary["profiles_merged"] += 1
+                else:
+                    # Backfill empty candidate fields & union resume_by_keyword / screening_answers
+                    try:
+                        loc_prof = json.loads(dest.read_text(encoding="utf-8"))
+                        changed = False
+                        lc = loc_prof.setdefault("candidate", {})
+                        cc = cloud_prof.get("candidate") or {}
+                        for k, v in cc.items():
+                            if isinstance(v, dict):
+                                ld = lc.setdefault(k, {})
+                                for dk, dv in v.items():
+                                    if dv and not ld.get(dk):
+                                        ld[dk] = dv
+                                        changed = True
+                            elif v and not lc.get(k):
+                                lc[k] = v
+                                changed = True
+                        lsa = loc_prof.setdefault("screening_answers", {})
+                        for k, v in (cloud_prof.get("screening_answers") or {}).items():
+                            if v and not lsa.get(k):
+                                lsa[k] = v
+                                changed = True
+                        if changed:
+                            dest.write_text(json.dumps(loc_prof, indent=2, ensure_ascii=False), encoding="utf-8")
+                            summary["profiles_merged"] += 1
+                    except Exception:
+                        pass
+                continue
+
+            # 3. Reach-outs JSON
+            if len(parts) == 2 and parts[0] == "data" and parts[1].endswith("_reachouts.json"):
+                dest = (root_dir / raw_name).resolve()
+                if not str(dest).startswith(str(root_resolved)):
+                    continue
+                try:
+                    cloud_ro = json.loads(zf.read(info).decode("utf-8"))
+                    if not isinstance(cloud_ro, list):
+                        continue
+                except Exception:
+                    continue
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                local_ro: list[dict[str, Any]] = []
+                if dest.is_file():
+                    try:
+                        tmp = json.loads(dest.read_text(encoding="utf-8"))
+                        if isinstance(tmp, list):
+                            local_ro = tmp
+                    except Exception:
+                        pass
+                by_key: dict[str, dict[str, Any]] = {}
+                for m in local_ro:
+                    k = str(m.get("id") or f"{m.get('sender','')}|{m.get('url','')}").lower()
+                    by_key[k] = dict(m)
+                added_ro = 0
+                for m in cloud_ro:
+                    k = str(m.get("id") or f"{m.get('sender','')}|{m.get('url','')}").lower()
+                    if k not in by_key:
+                        by_key[k] = dict(m)
+                        added_ro += 1
+                    else:
+                        if m.get("tracked_job_id") and not by_key[k].get("tracked_job_id"):
+                            by_key[k]["tracked_job_id"] = m["tracked_job_id"]
+                            by_key[k]["tracked_status"] = m.get("tracked_status") or "shortlisted"
+                            added_ro += 1
+                merged_ro = list(by_key.values())
+                merged_ro.sort(key=lambda x: (1 if x.get("unread") else 0, x.get("date_iso") or "0000-00-00"), reverse=True)
+                dest.write_text(json.dumps(merged_ro[:60], indent=2, ensure_ascii=False), encoding="utf-8")
+                summary["reachouts_merged"] += added_ro
+                continue
+
+            # 4. Portable JSON job snapshots -> smart-merge into matching SQLite DB
+            if len(parts) == 2 and parts[0] == "data" and parts[1].endswith("_jobs_snapshot.json"):
+                db_stem = parts[1][: -len("_jobs_snapshot.json")]
+                if not db_stem:
+                    continue
+                db_path = (root_dir / "data" / f"{db_stem}.db").resolve()
+                if not str(db_path).startswith(str(root_resolved)):
+                    continue
+                try:
+                    c_rows = json.loads(zf.read(info).decode("utf-8"))
+                    if not isinstance(c_rows, list):
+                        continue
+                except Exception:
+                    continue
+                st = merge_jobs_into_db(db_path, c_rows)
+                summary["jobs_inserted"] += st["inserted"]
+                summary["jobs_updated"] += st["updated"]
+
+    return summary
+
+
+def sync_with_google_drive(root_dir: Path, auth_path: Path) -> dict[str, Any]:
+    """Full bidirectional cloud sync: Pull -> Smart Merge -> Pack -> Push to Google Drive appDataFolder."""
+    access_token, auth = ensure_valid_access_token(auth_path)
+
+    existing = find_cloud_snapshot(access_token)
+    merge_summary: dict[str, Any] = {
+        "jobs_inserted": 0,
+        "jobs_updated": 0,
+        "profiles_merged": 0,
+        "resumes_restored": 0,
+        "reachouts_merged": 0,
+    }
+    if existing and existing.get("id"):
+        cloud_bytes = download_cloud_snapshot(access_token, str(existing["id"]))
+        merge_summary = merge_cloud_snapshot(root_dir, cloud_bytes)
+
+    zip_bytes, manifest = build_cloud_snapshot(root_dir)
+    uploaded = upload_cloud_snapshot(
+        access_token,
+        zip_bytes,
+        existing_file_id=str(existing["id"]) if existing and existing.get("id") else "",
+    )
+
+    synced_at = _utc_now()
+    result = {
+        "ok": True,
+        "synced_at": synced_at,
+        "file_id": str(uploaded.get("id") or ""),
+        "size_kb": round(len(zip_bytes) / 1024, 1),
+        "total_jobs": int(manifest.get("total_jobs") or 0),
+        "resumes_packed": int(manifest.get("resumes_packed") or 0),
+        "pulled_new_jobs": int(merge_summary.get("jobs_inserted") or 0),
+        "merged_jobs": int(merge_summary.get("jobs_updated") or 0),
+        "restored_resumes": int(merge_summary.get("resumes_restored") or 0),
+    }
+    auth["last_sync_at"] = synced_at
+    auth["last_sync_summary"] = result
+    save_cloud_auth(auth_path, auth)
+    return result

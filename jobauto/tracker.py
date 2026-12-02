@@ -13,7 +13,7 @@ from urllib.parse import urlparse, urlunparse
 
 from .config import DEFAULT_DB_PATH
 
-VALID_STATUSES = ("new", "shortlisted", "applied", "interview", "offer", "rejected", "skipped", "failed")
+VALID_STATUSES = ("new", "shortlisted", "applied", "interview", "offer", "rejected", "skipped", "failed", "archived")
 
 
 @dataclass
@@ -527,6 +527,9 @@ class JobTracker:
 
                 if existing:
                     old_st = existing.status
+                    # Respect manually archived past/closed applications (e.g. old offers/jobs from prior years)
+                    if old_st == "archived":
+                        continue
                     target_st = old_st
                     if new_st == "rejected":
                         if old_st not in ("offer", "rejected"):

@@ -24,6 +24,9 @@ def export_workspace_zip(root_dir: Path) -> bytes:
             for item in sorted(dpath.rglob("*")):
                 if item.is_file():
                     rel = item.relative_to(root_dir).as_posix()
+                    # Never include local OAuth tokens or nested rolling backup archives inside exported ZIPs
+                    if rel.endswith("cloud_auth.json") or "/backups/" in rel or rel.endswith(".log"):
+                        continue
                     zf.write(item, arcname=rel)
     return buf.getvalue()
 
