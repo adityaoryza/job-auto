@@ -1364,7 +1364,37 @@ class TestTrackerAndStudioApi(unittest.TestCase):
         )
         self.assertIsNotNone(hp)
         self.assertEqual(hp["author"], "Raj Batra")
+        self.assertEqual(hp["company"], "Chaos Industries")
         self.assertIn("Backend", hp["role"])
+
+        # Additional v2.6.0 checks: filter out "Open to New Opportunities" & "I'm an Odoo developer open to roles",
+        # unwrap linkedin safety redirect, extract HR email, and never echo role/city as company
+        self.assertIsNone(
+            parse_hiring_post_item(
+                {"author": "Ahsan", "headline": "Open to Opportunities", "text": "Open to New Opportunities | Software Engineer | Odoo ERP"},
+                "Odoo Developer",
+            )
+        )
+        self.assertIsNone(
+            parse_hiring_post_item(
+                {"author": "Ahmed", "text": "I'm an Odoo developer open to roles in Saudi Arabia / Gulf & Remote. DM me!"},
+                "Odoo Developer",
+            )
+        )
+        hp2 = parse_hiring_post_item(
+            {
+                "author": "Preetvanti Thakkar • 3rd+",
+                "headline": "Senior Recruiter at Quantzig",
+                "body": "Feed post\nPreetvanti Thakkar • 3rd+\nSenior Recruiter at Quantzig\n16h • Follow\nHappy Tuesday!\nWe're Hiring | Odoo Developer\n- Experience: 3+ Years\nSend CV to hr@quantzig.com",
+                "external_url": "https://www.linkedin.com/safety/go/?url=https%3A%2F%2Fcareers.quantzig.com%2Fodoo",
+            },
+            "Odoo Developer",
+        )
+        self.assertIsNotNone(hp2)
+        self.assertEqual(hp2["company"], "Quantzig")
+        self.assertEqual(hp2["emails"], ["hr@quantzig.com"])
+        self.assertEqual(hp2["external_url"], "https://careers.quantzig.com/odoo")
+        self.assertFalse(hp2["body"].startswith("Preetvanti"))
 
         # 6. Tracker same-platform dedup + exact applied_at override + longer JD update on intel
         with tempfile.TemporaryDirectory() as td:

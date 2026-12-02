@@ -4,6 +4,16 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.6.0] - 2026-12-02
+
+### Added
+- **Clean In-App Preview / Reader for Both Job Listings & Hiring Posts (Zero Redirect Needed)**:
+  - **Slide-Over Hiring Post Reader (`#feedPreviewDrawer`)**: Click any Hiring Post card (or `Preview`) to read the full expanded post text in clean formatted paragraphs & bullet lists right inside Studio, complete with extracted HR emails (1-click Copy), unwrapped apply links, DM Author shortcut, and persistent `✓ Tracked #ID` state.
+  - **Formatted Job Description Reader (`#jdReaderCard`)**: Upgraded Job Detail Drawer with a clean formatted JD Reader (paragraphs, section headings, bullet points, matched CV skills highlighted, clickable email copy chips, and a 1-click `Fetch Full JD` button when the snippet is short).
+
+### Fixed
+- **Higher-Precision LinkedIn Hiring Posts Extraction**: Automatically clicks `…more` buttons before scraping so full posts are captured (with newlines preserved), filters out job-seeker posts (`"Open to New Opportunities"`, `"I'm an Odoo developer open to roles..."`), strips duplicated LinkedIn author/Follow headers, unwraps `linkedin.com/safety/go/` redirects into clean career URLs, extracts HR emails & company pages properly, and prevents cities/role names from showing as Company.
+
 ## [2.5.3] - 2026-12-02
 
 ### Fixed

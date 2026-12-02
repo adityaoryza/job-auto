@@ -1975,63 +1975,135 @@ def scrape_linkedin_inbox(
 
 # ===== LINKEDIN HIRING POSTS FEED SCRAPER (READ-ONLY) =====
 _SEEKER_POST_PATTERNS = (
-    r"\blooking\s+for\s+my\s+next\s+(?:opportunity|role|chapter|job)\b",
+    r"\blooking\s+for\s+(?:my\s+next|a\s+new)\s+(?:opportunity|role|chapter|job|position)\b",
     r"\bopen\s+to\s+work\b",
+    r"\bopen\s+to\s+(?:new\s+)?(?:opportunities|roles|positions)\b",
+    r"\bopen\s+to\s+roles\s+in\b",
     r"\bseeking\s+(?:a\s+)?new\s+(?:opportunity|role|position)\b",
-    r"\bi['’]?m\s+actively\s+looking\s+for\b",
+    r"\bactively\s+(?:looking|seeking)\b",
+    r"\bi['’]?m\s+(?:an?\s+[a-z0-9/ +-]{2,35}\s+)?(?:open\s+to|actively\s+looking)\b",
+    r"\bavailable\s+for\s+(?:new\s+)?(?:roles|opportunities|projects|work)\b",
     r"\bsaya\s+sedang\s+mencari\s+(?:pekerjaan|kesempatan)\b",
 )
 
 _HIRING_POST_SIGNALS = (
     "is hiring", "are hiring", "we're hiring", "we’re hiring", "we are hiring", "currently hiring",
-    "hiring a ", "hiring an ", "hiring for", "open role", "open position", "job opening",
-    "join our team", "dm me", "send your cv", "send your resume", "apply here", "apply now",
-    "lowongan", "sedang membuka", "dibutuhkan", "loker", "kirim cv", "rekrutmen",
+    "hiring a ", "hiring an ", "hiring for", "hiring -", "hiring –", "hiring |", "hiring:",
+    "open role", "open position", "job opening", "join our team", "dm me", "send your cv",
+    "send your resume", "apply here", "apply now", "lowongan", "sedang membuka", "dibutuhkan",
+    "loker", "kirim cv", "rekrutmen",
 )
+
+_BAD_COMPANY_VALUES = {
+    "dubai", "bangalore", "bengaluru", "jakarta", "singapore", "india", "indonesia", "remote",
+    "batam", "surabaya", "bandung", "yogyakarta", "hyderabad", "pune", "mumbai", "chennai",
+    "open to opportunities", "open to work", "linkedin", "linkedin poster", "hiring",
+}
+
+
+def _unwrap_linkedin_redirect(url: str) -> str:
+    u = (url or "").strip()
+    if "linkedin.com/safety/go/" in u:
+        from urllib.parse import parse_qs, unquote, urlparse
+
+        q = parse_qs(urlparse(u).query)
+        target = (q.get("url") or [""])[0]
+        if target:
+            return unquote(target).strip()
+    return u
+
+
+def _clean_hiring_post_body(raw_body: str) -> str:
+    """Strip LinkedIn feed card header/footer boilerplate while preserving readable paragraph breaks."""
+    txt = (raw_body or "").replace("\r\n", "\n").strip()
+    txt = re.sub(r"^Feed\s+post\s*", "", txt, flags=re.I).strip()
+    # Strip header up to Follow / Connect / Following button text
+    m_hdr = re.search(r"(?:^|\n|\s[•·]\s)(?:Follow|Following|Connect)\s*(?:\n|\s+)", txt[:360])
+    if m_hdr:
+        txt = txt[m_hdr.end() :].strip()
+    # Strip trailing LinkedIn engagement chrome ("Like", "Comment", "Repost", "Send", "…more")
+    txt = re.split(r"\n(?:Like|Suka)\n(?:Comment|Komentar)\b", txt, maxsplit=1)[0]
+    txt = re.sub(r"\n?\d+\s+(?:reactions?|comments?|reposts?)\b.*$", "", txt, flags=re.I | re.S).strip()
+    txt = re.sub(r"\s*(?:…\s*more|\.\.\.\s*more|see more|lihat selengkapnya)\s*$", "", txt, flags=re.I).strip()
+    # Collapse excessive blank lines while keeping paragraph structure
+    lines = [re.sub(r"[ \t]+", " ", ln).strip() for ln in txt.split("\n")]
+    out_lines: list[str] = []
+    prev_empty = False
+    for ln in lines:
+        if not ln:
+            if not prev_empty and out_lines:
+                out_lines.append("")
+            prev_empty = True
+        else:
+            out_lines.append(ln)
+            prev_empty = False
+    return "\n".join(out_lines).strip()
 
 
 def parse_hiring_post_item(raw: dict[str, Any], keyword: str = "") -> dict[str, Any] | None:
     """Clean & classify a raw LinkedIn content search post into a structured hiring post dict."""
-    text = " ".join(str(raw.get("text") or "").split()).strip()
-    if len(text) < 40:
+    raw_body = str(raw.get("body") or raw.get("text") or "").strip()
+    body_clean = _clean_hiring_post_body(raw_body)
+    text_flat = " ".join(body_clean.split()).strip()
+    if len(text_flat) < 35:
         return None
-    low = text.lower()
-    if any(re.search(p, low) for p in _SEEKER_POST_PATTERNS):
+    full_low = f"{raw.get('headline') or ''} {text_flat}".lower()
+    if any(re.search(p, full_low) for p in _SEEKER_POST_PATTERNS):
         return None
-    if not any(sig in low for sig in _HIRING_POST_SIGNALS):
+    if not any(sig in text_flat.lower() for sig in _HIRING_POST_SIGNALS):
         return None
 
     author = str(raw.get("author") or "").strip()
     author = re.sub(r"\s*[•·]\s*(?:1st|2nd|3rd\+?|Following|Follow).*$", "", author, flags=re.I).strip()[:90]
-    headline = str(raw.get("headline") or "").strip()[:120]
+    headline = str(raw.get("headline") or "").strip()
+    headline = re.sub(r"\s*[•·]\s*(?:1st|2nd|3rd\+?|Following|Follow).*$", "", headline, flags=re.I).strip()[:130]
+    if not author and headline:
+        author = headline[:90]
     time_label = str(raw.get("time_label") or "").strip()[:30]
-    body = str(raw.get("body") or text).strip()
-    # Strip boilerplate "Feed post <Author> ... Follow" prefix from body when needed
-    body_clean = re.sub(r"^Feed\s+post\s+", "", body, flags=re.I).strip()
-    if "Follow " in body_clean[:260]:
-        body_clean = body_clean.split("Follow ", 1)[1].strip()
-    body_clean = re.sub(r"\s*(?:…\s*more|see more|lihat selengkapnya)\s*$", "", body_clean, flags=re.I).strip()
 
-    details = extract_reachout_details(author, headline, body_clean, body_clean[:240])
-    company = details.get("company") or details.get("hr_company") or ""
-    role = details.get("role") or keyword or ""
-    ext_url = str(raw.get("external_url") or details.get("company_website") or "").strip()
+    details = extract_reachout_details(author, headline, body_clean, text_flat[:260])
+    role = (details.get("role") or keyword or "").strip()[:100]
+
+    # Prefer HR's employer from headline or company page name; avoid cities/role echoes
+    company = ""
+    for cand in (details.get("hr_company"), details.get("company"), raw.get("company_page")):
+        c = str(cand or "").strip()
+        if not c:
+            continue
+        c_low = c.lower()
+        if c_low in _BAD_COMPANY_VALUES or (role and c_low == role.lower()):
+            continue
+        if len(c) > 60:
+            c = c.split("&")[0].split("|")[0].strip()[:60]
+        company = c
+        break
+
+    loc = str(details.get("location") or "").strip()
+    if re.search(r"\b(not available|this role|applicable|required)\b", loc, re.I):
+        loc = ""
+
+    ext_url = _unwrap_linkedin_redirect(str(raw.get("external_url") or details.get("company_website") or ""))
     post_url = str(raw.get("post_url") or "").strip()
     author_url = str(raw.get("author_url") or "").strip()
 
-    pid = re.sub(r"[^a-z0-9]+", "-", f"{author}-{body_clean[:32]}".lower()).strip("-")[:54] or "post"
+    # Extract any direct HR / recruiter email mentioned in the post
+    emails = sorted({m.group(0) for m in re.finditer(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", body_clean)})
+
+    pid = re.sub(r"[^a-z0-9]+", "-", f"{author}-{text_flat[:32]}".lower()).strip("-")[:54] or "post"
     return {
         "id": pid,
         "author": author or "LinkedIn Poster",
-        "headline": details.get("hr_headline") or headline,
+        "headline": details.get("hr_headline") or (headline if headline != author else ""),
         "author_url": author_url,
         "post_url": post_url or author_url,
         "external_url": ext_url,
+        "emails": emails[:3],
         "time_label": time_label,
-        "body": body_clean[:700],
-        "role": role[:100],
+        "body": body_clean[:3200],
+        "snippet": text_flat[:240],
+        "role": role,
         "company": company[:90],
-        "location": details.get("location") or "",
+        "location": loc[:80],
         "work_mode": details.get("work_mode") or "",
         "salary": details.get("salary") or "",
         "keyword": keyword,
@@ -2046,9 +2118,9 @@ def scrape_linkedin_hiring_posts(
     progress_cb: Callable[[str], None] | None = None,
     stop_event: Any = None,
 ) -> tuple[list[dict[str, Any]], str, str]:
-    """Read-only scrape of LinkedIn Feed posts where HR/founders announce open roles."""
+    """Read-only scrape of LinkedIn Feed posts where HR/founders announce open roles (expands full text)."""
     kw = (keyword or "").strip()
-    query = f'("hiring" OR "looking for" OR "lowongan") "{kw}"' if kw else '"we are hiring" OR "open position"'
+    query = f'("we are hiring" OR "we\'re hiring" OR "is hiring" OR "lowongan") "{kw}"' if kw else '"we are hiring" OR "open position"'
 
     def _build_url(date_filter: str) -> str:
         return (
@@ -2076,6 +2148,25 @@ def scrape_linkedin_hiring_posts(
             _scroll_all_containers_to_bottom(page)
             page.wait_for_timeout(900)
 
+        # Expand "…more" / "see more" buttons inside visible posts so full details are readable in-app
+        try:
+            page.evaluate(
+                """() => {
+                    const btns = Array.from(document.querySelectorAll('button, span[role="button"]'));
+                    let clicked = 0;
+                    for (const b of btns) {
+                        const t = (b.innerText || '').trim().toLowerCase();
+                        if ((t === '…more' || t === '...more' || t === 'more' || t === 'see more' || t === 'lihat selengkapnya') && b.offsetParent) {
+                            try { b.click(); clicked++; } catch (e) {}
+                            if (clicked >= 15) break;
+                        }
+                    }
+                }"""
+            )
+            page.wait_for_timeout(700)
+        except Exception:
+            pass
+
         raw_items = (
             page.evaluate(
                 """(limit) => {
@@ -2086,21 +2177,26 @@ def scrape_linkedin_hiring_posts(
                     const seen = new Set();
                     for (const el of els) {
                         const rawTxt = (el.innerText || '').trim();
-                        if (rawTxt.length < 55 || rawTxt.length > 5000) continue;
+                        if (rawTxt.length < 55 || rawTxt.length > 8000) continue;
                         const lines = rawTxt.split('\\n').map(s => s.trim()).filter(Boolean);
                         const sig = rawTxt.slice(0, 90);
                         if (seen.has(sig)) continue;
                         seen.add(sig);
 
-                        const inLinks = Array.from(el.querySelectorAll('a[href*="/in/"]'));
+                        const inLinks = Array.from(el.querySelectorAll('a[href*="/in/"], a[href*="/company/"]'));
                         let author = '';
                         let authorUrl = '';
+                        let companyPage = '';
                         for (const a of inLinks) {
+                            const h = (a.href || '').split('?')[0];
                             const t = (a.innerText || '').replace(/\\s+/g, ' ').trim();
-                            if (!authorUrl && a.href) authorUrl = a.href.split('?')[0];
+                            if (h.includes('/company/') && t && !companyPage) {
+                                companyPage = t.replace(/\\s*\\d[\\d,.]*\\s*followers?.*$/i, '').trim();
+                            }
+                            if (!authorUrl && h) authorUrl = h;
                             if (t && t.length >= 2 && !author) {
-                                author = t;
-                                authorUrl = a.href.split('?')[0];
+                                author = t.replace(/\\s*\\d[\\d,.]*\\s*followers?.*$/i, '').trim();
+                                authorUrl = h;
                                 break;
                             }
                         }
@@ -2113,7 +2209,7 @@ def scrape_linkedin_hiring_posts(
                         let extUrl = '';
                         for (const a of el.querySelectorAll('a[href^="http"]')) {
                             const h = a.href || '';
-                            if (/lnkd\\.in\\/|greenhouse|lever|ashby|workday|jobs\\.|careers|apply|glints|jobstreet|dealls|kalibrr/i.test(h)) {
+                            if (/lnkd\\.in\\/|safety\\/go|greenhouse|lever|ashby|workday|jobs\\.|careers|apply|glints|jobstreet|dealls|kalibrr/i.test(h)) {
                                 extUrl = h;
                                 break;
                             }
@@ -2123,19 +2219,20 @@ def scrape_linkedin_hiring_posts(
                         for (const ln of lines.slice(0, 8)) {
                             if (/^\\d+[mhwd]$|^\\d+\\s*(?:m|h|d|w|mo|yr|min|hr|day|week|month)\\b/i.test(ln.replace(/[•·].*/, '').trim())) {
                                 timeLabel = ln.replace(/[•·].*/, '').trim();
-                            } else if (!headline && ln.length >= 12 && ln !== 'Feed post' && (!author || !ln.includes(author.split('•')[0].trim()))) {
+                            } else if (!headline && ln.length >= 10 && ln !== 'Feed post' && (!author || !ln.includes(author.split('•')[0].trim()))) {
                                 headline = ln;
                             }
                         }
                         out.push({
                             author,
                             author_url: authorUrl,
+                            company_page: companyPage,
                             post_url: postUrl,
                             external_url: extUrl,
                             headline,
                             time_label: timeLabel,
-                            text: rawTxt.slice(0, 1400),
-                            body: rawTxt.slice(0, 1200),
+                            text: rawTxt.slice(0, 4000),
+                            body: rawTxt.slice(0, 4000),
                         });
                         if (out.length >= limit * 3) break;
                     }

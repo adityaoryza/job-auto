@@ -264,7 +264,20 @@ def extract_page_intel(page: Page) -> tuple[dict[str, object], str]:
         hiring_manager_name=str(raw.get("hmName") or ""),
         hiring_manager_url=str(raw.get("hmUrl") or ""),
     )
-    jd_snippet = " ".join((jd_text or body_text).split())[:3000]
+    # Preserve paragraph and bullet newlines so the in-app JD Reader renders cleanly
+    raw_jd = (jd_text or body_text).replace("\r\n", "\n")
+    jd_lines: list[str] = []
+    prev_blank = False
+    for ln in raw_jd.split("\n"):
+        cleaned_ln = re.sub(r"[ \t]+", " ", ln).strip()
+        if not cleaned_ln:
+            if not prev_blank and jd_lines:
+                jd_lines.append("")
+            prev_blank = True
+        else:
+            jd_lines.append(cleaned_ln)
+            prev_blank = False
+    jd_snippet = "\n".join(jd_lines).strip()[:3500]
     intel["jd_chars"] = len(jd_snippet)
     return intel, jd_snippet
 
