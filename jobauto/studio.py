@@ -1355,6 +1355,7 @@ class StudioState:
                                             "linkedin-inbox", state="running", detail=d, message=f"LinkedIn Inbox: {d}"
                                         ),
                                         stop_event=self.stop_event,
+                                        quick_mode=use_quick_gmail,
                                     )
                                     self.log("info", f"Sync {li_note}")
                                     is_skip_li = "belum login" in li_note.lower()

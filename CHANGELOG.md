@@ -4,6 +4,17 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.8.3] - 2026-12-02
+
+### Added & Optimized
+- **Stage Priority Guard & Gmail Per-Job Deduplication (Zero False Notification Spam)**:
+  - `apply_portal_sync()` now protects richer stage labels (`Gmail: ...`, `Interview`, `HR Chat Started`, `Not selected`) from ever being overwritten downwards by generic portal labels (`Applied`, `Viewed by HR`) — eliminating ping-pong events during Background Auto-Sync Cron.
+  - `scrape_gmail_hr_updates()` deduplicates multiple matching emails per job, keeping only the highest-status / newest email.
+- **Even Faster Quick Sync (`~35–45s`)**:
+  - LinkedIn `Applied` quick-stop no longer resets on jobs already promoted to `interview` via Gmail, LinkedIn `Archived` caps to page 1 in Quick mode, and LinkedIn Inbox scans the top 20 recent threads in Quick mode (`~8–10s` instead of `20s`).
+  - **Auto-Uncheck "Belum Login" Portals**: Any portal detected as not logged in (e.g. Dealls) is automatically unchecked & persisted for faster future syncs (can be re-checked anytime after logging in).
+- **`Hide Ghost Risk` Queue Filter**: Added a persistent `Hide Ghost Risk` / `Sembunyikan Ghost Risk` checkbox next to `Hide below target salary` to filter out stale listings (`≥45 days` old or reposted).
+
 ## [2.8.2] - 2026-12-02
 
 ### Fixed

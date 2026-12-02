@@ -1019,6 +1019,10 @@
                   <input type="checkbox" id="filterHideLowSal" checked onchange="loadJobs()" />
                   <span data-i18n="lbl_hide_low_sal">Sembunyikan gaji di bawah target</span>
                 </label>
+                <label class="inline-flex cursor-pointer items-center gap-1.5 hover:text-zinc-900 dark:hover:text-zinc-200" title="Hide stale/ghost listings (≥45 days old or reposted with 100+ applicants)">
+                  <input type="checkbox" id="filterHideGhost" onchange="localStorage.setItem('jobauto-hide-ghost', this.checked ? '1' : '0');loadJobs()" />
+                  <span data-i18n="lbl_hide_ghost">Hide Ghost Risk</span>
+                </label>
               </div>
             </div>
 
@@ -1784,6 +1788,7 @@
         opt_actionable: 'Ready to Apply (New + Saved)',
         lbl_dedup: 'Hide duplicates',
         lbl_hide_low_sal: 'Hide below target salary',
+        lbl_hide_ghost: 'Hide Ghost Risk',
         btn_open_fill: 'Open & Auto-Fill',
         btn_open_scan: 'Open Scan Panel',
         lbl_select_portals: 'Select portals to scan:',
@@ -1800,6 +1805,7 @@
         lbl_dup_word: 'duplicates',
         lbl_applied_elsewhere_word: 'already applied',
         lbl_low_sal_word: 'below target salary',
+        lbl_ghost_word: 'ghost risk',
         lbl_hidden_word: 'hidden',
         btn_open_link: 'Open Link',
         btn_scan_new_jobs: 'Scan New Jobs',
@@ -2099,6 +2105,7 @@
         opt_actionable: 'Siap Dilamar (Baru + Disimpan)',
         lbl_dedup: 'Sembunyikan duplikat',
         lbl_hide_low_sal: 'Sembunyikan gaji di bawah target',
+        lbl_hide_ghost: 'Sembunyikan Ghost Risk',
         btn_open_fill: 'Buka & Isi Form',
         btn_open_scan: 'Buka Panel Scan',
         lbl_select_portals: 'Pilih portal yang ingin di-scan:',
@@ -2115,6 +2122,7 @@
         lbl_dup_word: 'duplikat',
         lbl_applied_elsewhere_word: 'sudah dilamar',
         lbl_low_sal_word: 'gaji < target',
+        lbl_ghost_word: 'ghost risk',
         lbl_hidden_word: 'disembunyikan',
         btn_open_link: 'Buka Link',
         btn_scan_new_jobs: 'Scan Lowongan Baru',
@@ -2583,6 +2591,7 @@
     let trackerFocus = localStorage.getItem('jobauto-tracker-focus') || 'all';
     let _archiveConfirmArmed = false;
     let _archiveConfirmTimer = null;
+    let lastAutoSkippedSyncAt = '';
 
     function formatLocalDateTime(iso) {
       if (!iso) return '';
@@ -3458,7 +3467,31 @@
         const badge = document.getElementById('lastSyncBadge');
         if (badge) {
           badge.classList.remove('hidden');
-          badge.textContent = `Synced ${ls.synced_at || ''} · ${ls.checked || 0} checked · ${ls.updated || 0} updated · ${ls.imported || 0} imported`;
+          const durTxt = ls.elapsed_sec ? ` · ${ls.elapsed_sec}s` : '';
+          badge.textContent = `Synced ${ls.synced_at || ''}${durTxt} · ${ls.checked || 0} checked · ${ls.updated || 0} updated · ${ls.imported || 0} imported`;
+        }
+        // Auto-uncheck portals that returned "Belum login" so future Quick/Cron syncs don't waste 5-9s each run!
+        if (ls.synced_at && ls.synced_at !== lastAutoSkippedSyncAt && Array.isArray(ls.per_target)) {
+          lastAutoSkippedSyncAt = ls.synced_at;
+          const unlogged = [];
+          for (const tgt of ls.per_target) {
+            if (tgt && tgt.state === 'skipped' && /belum login/i.test(String(tgt.detail || ''))) {
+              const chk = document.querySelector(`#syncPortalChecks input[name="syncPlat"][value="${tgt.id}"]`);
+              if (chk && chk.checked) {
+                chk.checked = false;
+                unlogged.push((PLATFORM_META[tgt.id] && PLATFORM_META[tgt.id].label) || tgt.id);
+              }
+            }
+          }
+          if (unlogged.length) {
+            saveSyncSourcesPref();
+            toast(
+              currentLang === 'id'
+                ? `${unlogged.join(', ')} belum login — otomatis dinonaktifkan untuk Sync berikutnya (hemat waktu).`
+                : `${unlogged.join(', ')} not logged in — auto-unchecked for faster future syncs.`,
+              'info'
+            );
+          }
         }
       }
       if (!syncPortalsRendered && st.syncable_portals) {
@@ -3900,8 +3933,15 @@
       const salaryOnly = document.getElementById('filterHasSalary').checked;
       const dedupOn = !!(document.getElementById('filterDedup') && document.getElementById('filterDedup').checked);
       const hideLowSal = !!(document.getElementById('filterHideLowSal') && document.getElementById('filterHideLowSal').checked);
+      const hideGhostEl = document.getElementById('filterHideGhost');
+      if (hideGhostEl && !hideGhostEl.dataset.initDone) {
+        hideGhostEl.dataset.initDone = '1';
+        hideGhostEl.checked = localStorage.getItem('jobauto-hide-ghost') === '1';
+      }
+      const hideGhost = !!(hideGhostEl && hideGhostEl.checked);
 
       let hiddenLowCount = 0;
+      let hiddenGhostCount = 0;
       let hiddenDupCount = 0;
       let hiddenAppliedElsewhereCount = 0;
 
@@ -3922,6 +3962,10 @@
         if (salaryOnly && !(j.salary && j.salary.trim())) return false;
         if (hideLowSal && j.salary_target && j.salary_target.status === 'below') {
           hiddenLowCount++;
+          return false;
+        }
+        if (hideGhost && j.intel && (j.intel.signal === 'ghost' || Number(j.intel.posted_days) >= 45)) {
+          hiddenGhostCount++;
           return false;
         }
         return true;
@@ -3966,6 +4010,7 @@
         if (hiddenDupCount > 0) parts.push(`${hiddenDupCount} ${t('lbl_dup_word')}`);
         if (hiddenAppliedElsewhereCount > 0) parts.push(`${hiddenAppliedElsewhereCount} ${t('lbl_applied_elsewhere_word')}`);
         if (hiddenLowCount > 0) parts.push(`${hiddenLowCount} ${t('lbl_low_sal_word')}`);
+        if (hiddenGhostCount > 0) parts.push(`${hiddenGhostCount} ${t('lbl_ghost_word')}`);
         noiseEl.classList.toggle('hidden', !parts.length);
         if (parts.length) noiseEl.textContent = `(${parts.join(' · ')} ${t('lbl_hidden_word')})`;
       }

@@ -485,6 +485,9 @@ def _page_all_known_unchanged(
         known_st, known_stage = hit
         if known_st in ("archived", "offer", "rejected"):
             continue
+        # A job already promoted to 'interview' (e.g. via Gmail) still appears as 'Applied' on portal Applied tabs
+        if known_st == "interview" and rec.mapped_status == "applied":
+            continue
         if rec.mapped_status != known_st:
             return False
         st_lbl = (rec.stage_label or "").strip().lower()
@@ -775,7 +778,8 @@ def _scrape_linkedin(
         pages_visited = 0
         tab_before = len(records)
         allow_quick_stop = bool((not full_history) and known_state and tab_label != "Interview")
-        for p_idx in range(max_pages):
+        eff_max_pages = 1 if (allow_quick_stop and tab_label == "Archived") else max_pages
+        for p_idx in range(eff_max_pages):
             if _is_stopped(stop_event):
                 break
             pages_visited = p_idx + 1
@@ -805,13 +809,13 @@ def _scrape_linkedin(
             else:
                 stagnant_pages = 0
 
-            if p_idx + 1 < max_pages:
+            if p_idx + 1 < eff_max_pages:
                 if not _advance_linkedin_page(page, p_idx + 2, page_sig):
                     break
 
         tab_added = len(records) - tab_before
         if pages_visited:
-            q_tag = " quick" if stopped_quick else ""
+            q_tag = " quick" if (stopped_quick or (allow_quick_stop and tab_label == "Archived")) else ""
             tab_stats.append(f"{tab_label}:{tab_added}/{pages_visited}p{q_tag}")
 
     # Fallback: if /jobs-tracker/ yielded 0 (e.g. account still on classic /my-items/ UI), try classic Applied Jobs
@@ -1643,7 +1647,11 @@ def scrape_gmail_hr_updates(
             if not _wait_for_dom_change(page, _gm_sig, page_sig, timeout_ms=5500, poll_ms=350):
                 break
 
-    records: list[SyncedApplication] = []
+    # Deduplicate matched Gmail updates per job: Gmail returns newest-first, so keep the highest status
+    # (offer > rejected > interview > applied) and break ties by newest email (first seen) to prevent stage ping-pong!
+    _gm_rank = {"applied": 1, "interview": 2, "rejected": 3, "offer": 4}
+    best_by_job: dict[tuple[str, str], SyncedApplication] = {}
+    ordered_keys: list[tuple[str, str]] = []
     for r in all_rows:
         matched = match_email_to_jobs(
             str(r.get("sender") or ""),
@@ -1651,8 +1659,16 @@ def scrape_gmail_hr_updates(
             str(r.get("snippet") or ""),
             active_jobs,
         )
-        records.extend(matched)
+        for rec in matched:
+            jkey = (rec.platform, rec.external_id or rec.url)
+            prev = best_by_job.get(jkey)
+            if prev is None:
+                best_by_job[jkey] = rec
+                ordered_keys.append(jkey)
+            elif _gm_rank.get(rec.mapped_status, 0) > _gm_rank.get(prev.mapped_status, 0):
+                best_by_job[jkey] = rec
 
+    records = [best_by_job[k] for k in ordered_keys]
     return records, f"gmail: {len(all_rows)} email HR dipindai, {len(records)} cocok"
 
 
@@ -1866,8 +1882,11 @@ def scrape_linkedin_inbox(
     *,
     progress_cb: Callable[[str], None] | None = None,
     stop_event: Any = None,
+    quick_mode: bool = False,
 ) -> tuple[list[dict[str, Any]], list[SyncedApplication], str]:
     """Read-only scan of LinkedIn Messaging (Focused + InMail + Jobs pills) for HR reach-outs & status replies."""
+    eff_max_threads = min(max_threads, 20) if quick_mode else max_threads
+    max_scroll_rounds = 3 if quick_mode else 15
     _report_progress(progress_cb, "Opening LinkedIn Messaging...")
     page.goto("https://www.linkedin.com/messaging/", wait_until="domcontentloaded", timeout=35000)
     try:
@@ -1883,7 +1902,7 @@ def scrape_linkedin_inbox(
         if do_scroll:
             prev_cnt = 0
             stagnant_scrolls = 0
-            for _ in range(15):
+            for _ in range(max_scroll_rounds):
                 if _is_stopped(stop_event):
                     break
                 try:
@@ -1897,7 +1916,7 @@ def scrape_linkedin_inbox(
                         )
                         or 0
                     )
-                    if cur_cnt >= max_threads:
+                    if cur_cnt >= eff_max_threads:
                         break
                     if cur_cnt <= prev_cnt:
                         stagnant_scrolls += 1
@@ -1906,7 +1925,7 @@ def scrape_linkedin_inbox(
                     else:
                         stagnant_scrolls = 0
                         prev_cnt = cur_cnt
-                    page.wait_for_timeout(650)
+                    page.wait_for_timeout(450 if quick_mode else 650)
                 except Exception:
                     break
         rows = page.evaluate(
@@ -1924,7 +1943,7 @@ def scrape_linkedin_inbox(
                     return { name, time, snippet, unread };
                 }).filter(r => r.name && r.snippet);
             }""",
-            max_threads,
+            eff_max_threads,
         )
         out: list[dict[str, Any]] = []
         for r in rows or []:

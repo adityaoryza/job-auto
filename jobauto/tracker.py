@@ -513,6 +513,18 @@ class JobTracker:
     ) -> dict[str, object]:
         """Reconcile synced portal/Gmail application statuses into SQLite without ever downgrading stages."""
         stage_rank = {"new": 0, "shortlisted": 1, "skipped": 1, "failed": 1, "applied": 2, "interview": 3, "offer": 4}
+
+        def _stage_label_priority(lbl: str) -> int:
+            low = (lbl or "").strip().lower()
+            if not low or low in ("applied", "lamaran terkirim", "synced", "archived", "submitted"):
+                return 0
+            if any(k in low for k in ("gmail:", "linkedin dm", "interview", "wawancara", "assessment", "psikotes", "undangan", "offer", "not selected", "belum sesuai", "rejected", "ditolak")):
+                return 3
+            if any(k in low for k in ("chat", "shortlist", "seleksi", "test", "tes")):
+                return 2
+            if any(k in low for k in ("viewed", "downloaded", "review", "dilihat")):
+                return 1
+            return 1
         now = _utc_now()
         updated = 0
         imported = 0
@@ -558,7 +570,17 @@ class JobTracker:
 
                     old_stage = existing.portal_stage or ""
                     changed_stage = target_st != old_st
-                    changed_label = bool(stage_lbl and stage_lbl != old_stage)
+                    # Stage Priority Guard: never let a generic portal label ('Applied' / 'Viewed by HR')
+                    # overwrite a richer stage label ('Gmail: ...', 'HR Chat Started', 'Interview', etc.)!
+                    old_prio = _stage_label_priority(old_stage)
+                    new_prio = _stage_label_priority(stage_lbl)
+                    allow_label_update = bool(
+                        stage_lbl
+                        and stage_lbl != old_stage
+                        and (changed_stage or new_prio > old_prio or (new_prio == old_prio and old_prio < 3))
+                    )
+                    changed_label = allow_label_update
+                    effective_stage = stage_lbl if (changed_stage or changed_label) else ""
                     rec_date_iso = str(getattr(rec, "applied_date_iso", "") or "").strip()
                     sync_applied_at = (
                         f"{rec_date_iso}T00:00:00+00:00"
@@ -587,8 +609,8 @@ class JobTracker:
                             """,
                             (
                                 target_st,
-                                stage_lbl,
-                                stage_lbl,
+                                effective_stage,
+                                effective_stage,
                                 1 if needs_date_fix else 0,
                                 sync_applied_at,
                                 now,
@@ -597,14 +619,14 @@ class JobTracker:
                             ),
                         )
                         existing.status = target_st
-                        if stage_lbl:
-                            existing.portal_stage = stage_lbl
+                        if effective_stage:
+                            existing.portal_stage = effective_stage
                         if needs_date_fix:
                             existing.applied_at = sync_applied_at
                         updated += 1
                         meaningful_label_change = bool(
                             changed_label
-                            and stage_lbl.lower() not in ("applied", "lamaran terkirim", "synced", "")
+                            and effective_stage.lower() not in ("applied", "lamaran terkirim", "synced", "")
                         )
                         if changed_stage or meaningful_label_change:
                             conn.execute(
@@ -623,7 +645,7 @@ class JobTracker:
                                     old_st,
                                     target_st,
                                     old_stage,
-                                    stage_lbl,
+                                    effective_stage or stage_lbl,
                                     src,
                                     now,
                                 ),

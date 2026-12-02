@@ -1901,6 +1901,91 @@ class TestTrackerAndStudioApi(unittest.TestCase):
         self.assertEqual(by_id["4440001"].stage_label, "Archived")
         self.assertEqual(by_id["4440002"].mapped_status, "rejected")
 
+    def test_v283_stage_priority_guard_no_pingpong(self) -> None:
+        from jobauto.sync_status import SyncedApplication, _page_all_known_unchanged
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tr = JobTracker(Path(tmp) / "jobs.db")
+            _, jid = tr.upsert_job(
+                platform="linkedin",
+                external_id="li-bri-1",
+                title="BRI IT Specialist",
+                company="PT Bank Rakyat Indonesia",
+                location="Jakarta",
+                url="https://www.linkedin.com/jobs/view/991001/",
+                score=8,
+            )
+            tr.update_status(jid, "applied")
+
+            # 1) Gmail promotes job to interview with rich Gmail stage label
+            tr.apply_portal_sync(
+                [
+                    SyncedApplication(
+                        platform="linkedin",
+                        title="BRI IT Specialist",
+                        company="PT Bank Rakyat Indonesia",
+                        url="https://www.linkedin.com/jobs/view/991001/",
+                        raw_status="BRI IT Hiring - Online Assessment Information",
+                        mapped_status="interview",
+                        stage_label="Gmail: BRI IT Hiring - Online Assessment Information",
+                        external_id="li-bri-1",
+                        source="gmail",
+                    )
+                ]
+            )
+            self.assertEqual(tr.get_job(jid).portal_stage, "Gmail: BRI IT Hiring - Online Assessment Information")
+            self.assertEqual(tr.count_unread_events(), 1)
+            tr.mark_events_seen()
+
+            # 2) Subsequent LinkedIn portal sync sees generic 'Applied' and an older Gmail email sees 'Viewed by HR'
+            #    NEITHER may overwrite the richer 'Gmail: BRI IT Hiring...' label or spawn ping-pong status_events!
+            tr.apply_portal_sync(
+                [
+                    SyncedApplication(
+                        platform="linkedin",
+                        title="BRI IT Specialist",
+                        company="PT Bank Rakyat Indonesia",
+                        url="https://www.linkedin.com/jobs/view/991001/",
+                        raw_status="Applied",
+                        mapped_status="applied",
+                        stage_label="Applied",
+                        external_id="li-bri-1",
+                        source="portal",
+                    ),
+                    SyncedApplication(
+                        platform="linkedin",
+                        title="BRI IT Specialist",
+                        company="PT Bank Rakyat Indonesia",
+                        url="https://www.linkedin.com/jobs/view/991001/",
+                        raw_status="Application viewed",
+                        mapped_status="applied",
+                        stage_label="Viewed by HR",
+                        external_id="li-bri-1",
+                        source="gmail",
+                    ),
+                ]
+            )
+            self.assertEqual(tr.get_job(jid).status, "interview")
+            self.assertEqual(tr.get_job(jid).portal_stage, "Gmail: BRI IT Hiring - Online Assessment Information")
+            self.assertEqual(tr.count_unread_events(), 0)
+
+            # 3) _page_all_known_unchanged treats interview-promoted job seen as 'Applied' on portal as unchanged
+            known = {"li-bri-1": ("interview", "gmail: bri it hiring - online assessment information")}
+            rec_portal = [
+                SyncedApplication(
+                    platform="linkedin",
+                    title="BRI IT Specialist",
+                    company="PT Bank Rakyat Indonesia",
+                    url="https://www.linkedin.com/jobs/view/991001/",
+                    raw_status="Applied",
+                    mapped_status="applied",
+                    stage_label="Applied",
+                    external_id="li-bri-1",
+                    source="portal",
+                )
+            ]
+            self.assertTrue(_page_all_known_unchanged(rec_portal, known))
+
 
 if __name__ == "__main__":
     unittest.main()
