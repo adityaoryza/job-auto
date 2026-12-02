@@ -1161,17 +1161,23 @@
         .slice(0, 100)
         .map((j) => {
           const key = Sync.jobKey(j);
+          const coRev = state.companyReviews[Sync.normalizeCompanyKey(j.company)];
           return `
-            <div data-job-key="${esc(key)}" class="flex cursor-pointer flex-wrap items-center justify-between gap-2 px-4 py-3 transition hover:bg-zinc-50 dark:hover:bg-zinc-800/40">
-              <div class="flex min-w-0 items-center gap-2.5">
-                ${platformIconHtml(j.platform)}
-                <div class="min-w-0">
-                  <div class="truncate text-[13px] font-semibold text-zinc-900 dark:text-zinc-100">${esc(j.title)}</div>
-                  <div class="truncate text-xs text-zinc-500">${esc(j.company)}${j.location ? ` · ${esc(j.location)}` : ""}</div>
+            <div data-job-key="${esc(key)}" class="flex cursor-pointer flex-col gap-2 px-3.5 py-3 transition hover:bg-zinc-50 dark:hover:bg-zinc-800/40 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-4">
+              <div class="flex min-w-0 flex-1 items-start gap-2.5 sm:items-center">
+                <div class="mt-0.5 shrink-0 sm:mt-0">${platformIconHtml(j.platform)}</div>
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="truncate text-[13px] font-semibold text-zinc-900 dark:text-zinc-100">${esc(j.title)}</div>
+                    <span class="shrink-0 font-mono text-[10.5px] text-zinc-400 sm:hidden">${esc((j.updated_at || j.applied_at || "").slice(0, 10))}</span>
+                  </div>
+                  <div class="mt-0.5 truncate text-xs text-zinc-500">${esc(j.company)}${j.location ? ` · ${esc(j.location)}` : ""}</div>
                 </div>
               </div>
-              <div class="flex shrink-0 items-center gap-2">
+              <div class="flex flex-wrap items-center gap-1.5 pl-6 sm:shrink-0 sm:justify-end sm:pl-0">
                 ${statusBadgeHtml(j.portal_stage || j.status, j.status)}
+                ${coRev ? companyVerdictBadgeHtml(coRev) : ""}
+                ${j.salary ? `<span class="inline-flex items-center rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10.5px] font-medium text-emerald-700 dark:border-emerald-800/80 dark:bg-emerald-950 dark:text-emerald-200">${esc(j.salary)}</span>` : ""}
                 <span class="hidden font-mono text-[11px] text-zinc-400 sm:inline">${esc(formatLocalTime(j.updated_at || j.applied_at))}</span>
               </div>
             </div>`;
