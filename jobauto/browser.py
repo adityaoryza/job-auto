@@ -1,7 +1,9 @@
 """Browser lifecycle helper supporting bundled Chromium or external CDP (Windows native / WSL2)."""
 from __future__ import annotations
 
+import hashlib
 import os
+import re
 import subprocess
 import sys
 import time
@@ -22,6 +24,30 @@ BROWSER_DEFAULTS: dict[str, dict[str, object]] = {
 }
 
 DEFAULT_CDP_URL = "http://localhost:9222"
+
+
+def profile_browser_spec(profile_id: str = "default", browser: str = "chrome") -> tuple[int, str, str]:
+    """Return isolated (port, user_data_profile_name, cdp_url) for a Job-Auto profile.
+
+    - 'default' preserves the original chrome-job-auto:9222 / brave-job-auto:9223 session.
+    - Every additional profile gets its own dedicated user-data-dir and deterministic CDP port
+      (9230-9299 for Chrome, 9330-9399 for Brave) so 2+ people never share cookies or logins.
+    """
+    key = browser.lower().strip()
+    if key not in BROWSER_DEFAULTS:
+        key = "chrome"
+    cfg = BROWSER_DEFAULTS[key]
+    pid = (profile_id or "default").strip().lower()
+    if not pid or pid == "default":
+        port = int(cfg["port"])
+        prof = str(cfg["profile"])
+        return port, prof, f"http://localhost:{port}"
+    slug = re.sub(r"[^a-z0-9]+", "-", pid).strip("-")[:32] or "user"
+    digest = int(hashlib.sha256(pid.encode("utf-8")).hexdigest()[:8], 16)
+    base_port = 9230 if key == "chrome" else 9330
+    port = base_port + (digest % 70)
+    prof = f"{cfg['profile']}-{slug}"
+    return port, prof, f"http://localhost:{port}"
 
 
 def _candidate_executables(browser: str) -> list[Path]:
@@ -244,18 +270,33 @@ def ensure_task_cdp(
     *,
     browser: str = "chrome",
     headed: bool = False,
+    profile_id: str = "default",
 ) -> tuple[str | None, bool]:
-    """Ensure a CDP browser is ready for Search/Sync.
+    """Ensure a CDP browser is ready for Search/Sync (strictly isolated per profile_id).
 
-    Returns (cdp_url, spawned_headless). If a browser CDP is already running, reuses it
-    (spawned_headless=False). Otherwise launches Chrome/Brave in `--headless=new` mode by
-    default (when headed=False) or visibly (when headed=True) using the saved profile.
+    Returns (cdp_url, spawned_headless). If the profile's own browser CDP is already running,
+    reuses it (spawned_headless=False). Otherwise launches Chrome/Brave using that profile's
+    isolated user-data-dir and port.
     """
+    pid = (profile_id or "default").strip().lower()
+    port, prof_name, spec_cdp = profile_browser_spec(pid, browser)
+    if pid != "default":
+        # Strict isolation: NEVER fall back to default profile's port 9222/9223!
+        if is_cdp_alive(spec_cdp, timeout=0.8):
+            return spec_cdp, False
+        try:
+            url = launch_windows_browser(browser, port=port, profile_name=prof_name, headless=not headed)
+            if is_cdp_alive(url, timeout=1.0):
+                return url, (not headed)
+        except Exception:
+            pass
+        return None, False
+
     existing = resolve_cdp_url(preferred_cdp)
     if existing and is_cdp_alive(existing, timeout=0.8):
         return existing, False
     try:
-        url = launch_windows_browser(browser, headless=not headed)
+        url = launch_windows_browser(browser, port=port, profile_name=prof_name, headless=not headed)
         if is_cdp_alive(url, timeout=1.0):
             return url, (not headed)
     except Exception:
@@ -281,19 +322,19 @@ def set_browser_window_state(ctx: Any, page: Any, state: str = "minimized") -> N
         pass
 
 
-def stop_headless_cdp(browser: str = "chrome") -> None:
-    """Cleanly stop the temporary headless debug profile after a background task completes."""
-    cfg = BROWSER_DEFAULTS.get(browser.lower().strip(), BROWSER_DEFAULTS["chrome"])
-    _stop_debug_profile(str(cfg["profile"]))
+def stop_headless_cdp(browser: str = "chrome", *, profile_id: str = "default") -> None:
+    """Cleanly stop the temporary headless debug profile for the given profile_id only."""
+    _, prof_name, _ = profile_browser_spec(profile_id, browser)
+    _stop_debug_profile(prof_name)
 
 
-def check_environment_requirements() -> dict[str, bool]:
-    """Check whether Chrome/Brave is installed and whether a Job-Auto debug profile has been initialized."""
+def check_environment_requirements(profile_id: str = "default") -> dict[str, bool]:
+    """Check whether Chrome/Brave is installed and whether this profile's Job-Auto debug browser has been initialized."""
     chrome_ok = _find_browser_exe("chrome") is not None
     brave_ok = _find_browser_exe("brave") is not None
     profile_init = False
     for bname in ("chrome", "brave"):
-        prof = str(BROWSER_DEFAULTS[bname]["profile"])
+        _, prof, _ = profile_browser_spec(profile_id, bname)
         if IS_WINDOWS:
             base = Path(os.environ.get("USERPROFILE") or str(Path.home()))
             if (base / prof / "Default").is_dir():

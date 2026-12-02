@@ -43,6 +43,7 @@ from .browser import (
     is_cdp_alive,
     launch_windows_browser,
     open_context,
+    profile_browser_spec,
     resolve_cdp_url,
     set_browser_window_state,
     stop_headless_cdp,
@@ -133,12 +134,13 @@ _CLOUD_MUTATING_PATHS = frozenset(
 )
 
 
-def _run_initial_cloud_sync(state: "StudioState") -> None:
+def _run_initial_cloud_sync(state: "StudioState", profile_id: str | None = None) -> None:
     try:
-        res = sync_with_google_drive(ROOT_DIR, state.cloud_auth_path())
+        pid = profile_id or state.active_profile_id()
+        res = sync_with_google_drive(ROOT_DIR, state.cloud_auth_path(pid), profile_id=pid)
         state.log(
             "ok",
-            f"Google Drive Sync awal selesai: {res['total_jobs']} job · {res['size_kb']} KB "
+            f"Google Drive Sync awal ({pid}) selesai: {res['total_jobs']} job · {res['size_kb']} KB "
             f"(+{res['pulled_new_jobs']} baru, {res['merged_jobs']} merge, +{res['restored_resumes']} CV).",
         )
     except Exception as exc:
@@ -182,12 +184,16 @@ class StudioState:
         self._cloud_sync_pending: bool = False
         self._load_autowatch_from_config()
 
-    def cloud_auth_path(self) -> Path:
-        return DATA_DIR / "cloud_auth.json"
+    def cloud_auth_path(self, profile_id: str | None = None) -> Path:
+        pid = (profile_id or self.active_profile_id() or "default").strip().lower()
+        if pid == "default":
+            return DATA_DIR / "cloud_auth.json"
+        return DATA_DIR / f"{pid}_cloud_auth.json"
 
     def schedule_cloud_auto_sync(self, reason: str = "", delay_sec: float = 8.0) -> bool:
-        """Debounced Notion/Docs-style cloud auto-sync: collapses bursts of edits into 1 Drive sync."""
-        auth_p = self.cloud_auth_path()
+        """Debounced Notion/Docs-style cloud auto-sync scoped to the active profile."""
+        pid = self.active_profile_id()
+        auth_p = self.cloud_auth_path(pid)
         auth = load_cloud_auth(auth_p)
         if not auth.get("auto_sync") or not (auth.get("refresh_token") or auth.get("access_token")):
             return False
@@ -195,7 +201,7 @@ class StudioState:
         def _fire() -> None:
             with self._cloud_sync_lock:
                 self._cloud_sync_timer = None
-            self.trigger_cloud_auto_sync_if_enabled(reason=reason)
+            self.trigger_cloud_auto_sync_if_enabled(reason=reason, profile_id=pid)
 
         with self._cloud_sync_lock:
             if self._cloud_sync_timer is not None:
@@ -209,8 +215,9 @@ class StudioState:
             t.start()
         return True
 
-    def trigger_cloud_auto_sync_if_enabled(self, reason: str = "") -> None:
-        auth_p = self.cloud_auth_path()
+    def trigger_cloud_auto_sync_if_enabled(self, reason: str = "", profile_id: str | None = None) -> None:
+        pid = (profile_id or self.active_profile_id() or "default").strip().lower()
+        auth_p = self.cloud_auth_path(pid)
         auth = load_cloud_auth(auth_p)
         if not auth.get("auto_sync") or not (auth.get("refresh_token") or auth.get("access_token")):
             return
@@ -223,13 +230,14 @@ class StudioState:
 
         def _bg() -> None:
             cur_reason = reason
+            cur_pid = pid
             while True:
                 try:
-                    res = sync_with_google_drive(ROOT_DIR, auth_p)
+                    res = sync_with_google_drive(ROOT_DIR, self.cloud_auth_path(cur_pid), profile_id=cur_pid)
                     tag = f" ({cur_reason})" if cur_reason else ""
                     self.log(
                         "ok",
-                        f"Google Drive Auto-Sync{tag} selesai: {res['total_jobs']} job · {res['size_kb']} KB "
+                        f"Google Drive Auto-Sync{tag} [{cur_pid}] selesai: {res['total_jobs']} job · {res['size_kb']} KB "
                         f"(+{res['pulled_new_jobs']} baru, {res['merged_jobs']} merge).",
                     )
                 except Exception as exc:
@@ -238,6 +246,7 @@ class StudioState:
                     if self._cloud_sync_pending:
                         self._cloud_sync_pending = False
                         cur_reason = "follow-up"
+                        cur_pid = self.active_profile_id()
                         continue
                     self._cloud_sync_running = False
                     break
@@ -513,6 +522,23 @@ class StudioState:
             return "default"
         return resolved.stem
 
+    def active_browser_spec(self, browser: str = "chrome") -> tuple[int, str, str]:
+        return profile_browser_spec(self.active_profile_id(), browser)
+
+    def resolve_active_cdp(self, browser: str = "chrome") -> str | None:
+        pid = self.active_profile_id()
+        _, _, spec_cdp = profile_browser_spec(pid, browser)
+        if pid != "default":
+            return spec_cdp if is_cdp_alive(spec_cdp, timeout=0.8) else None
+        cand = resolve_cdp_url(self.cdp_url)
+        return cand if (cand and is_cdp_alive(cand, timeout=0.8)) else None
+
+    def launch_active_browser(self, browser: str = "chrome", *, headless: bool = False) -> str:
+        port, prof_name, _ = self.active_browser_spec(browser)
+        url = launch_windows_browser(browser, port=port, profile_name=prof_name, headless=headless)
+        self.cdp_url = url
+        return url
+
     def switch_profile(self, profile_id: str) -> tuple[bool, str]:
         with self.lock:
             if self.busy:
@@ -520,11 +546,19 @@ class StudioState:
         target = next((p for p in self.list_profiles() if p["id"] == profile_id), None)
         if not target:
             return False, f"Profile '{profile_id}' tidak ditemukan."
+        _, prof_dir, target_cdp = profile_browser_spec(profile_id, "chrome")
         with self.lock:
             self.config_path = Path(target["config_path"])
             self.db_path = Path(target["db_path"])
+            self.cdp_url = target_cdp
             self.active_apply = None
-        self.log("ok", f"Pindah ke profil: {target['label']} ({profile_id})")
+            self.last_sync_summary = None
+            self.auto_watch_minutes = 0
+            self.next_watch_ts = 0.0
+            self.auto_sync_minutes = 0
+            self.next_sync_ts = 0.0
+        self._load_autowatch_from_config()
+        self.log("ok", f"Pindah ke profil: {target['label']} ({profile_id} · Chrome: {prof_dir})")
         return True, target["label"]
 
     def delete_profile(self, profile_id: str) -> tuple[bool, str]:
@@ -675,7 +709,25 @@ class StudioState:
             except Exception as exc:
                 profile_summary = {"error": str(exc)}
 
-        if self.cdp_url and is_cdp_alive(self.cdp_url, timeout=0.6):
+        active_pid = self.active_profile_id()
+        spec_port, spec_prof_dir, spec_cdp = profile_browser_spec(active_pid, "chrome")
+        if active_pid != "default":
+            # Strict isolation for additional profiles: only probe this profile's dedicated Chrome/Brave ports
+            if is_cdp_alive(spec_cdp, timeout=0.6):
+                cdp_alive = True
+                target_cdp = spec_cdp
+                active_browser = "chrome"
+            else:
+                _, _, brave_cdp = profile_browser_spec(active_pid, "brave")
+                if is_cdp_alive(brave_cdp, timeout=0.5):
+                    cdp_alive = True
+                    target_cdp = brave_cdp
+                    active_browser = "brave"
+                else:
+                    cdp_alive = False
+                    target_cdp = spec_cdp
+                    active_browser = None
+        elif self.cdp_url and is_cdp_alive(self.cdp_url, timeout=0.6):
             cdp_alive = True
             target_cdp = self.cdp_url
             active_browser = "brave" if ":9223" in target_cdp else "chrome"
@@ -708,7 +760,7 @@ class StudioState:
             }
             for j, days in tracker.list_followup_due(min_days=3, max_days=21, limit=5)
         ]
-        env_req = check_environment_requirements()
+        env_req = check_environment_requirements(active_pid)
         cv_uploaded = bool(any(r.get("exists") for r in resumes_status))
         profile_ready = bool(
             profile_summary.get("full_name")
@@ -726,8 +778,10 @@ class StudioState:
                 "cdp_url": target_cdp,
                 "cdp_alive": cdp_alive,
                 "active_browser": active_browser,
+                "browser_profile_dir": spec_prof_dir,
+                "browser_port": spec_port,
                 "config_exists": cfg_ok,
-                "active_profile_id": self.active_profile_id(),
+                "active_profile_id": active_pid,
                 "available_profiles": self.list_profiles(),
                 "profile": profile_summary,
                 "resumes": resumes_status,
@@ -830,7 +884,8 @@ class StudioState:
                 from playwright.sync_api import sync_playwright
 
                 tr_w = self.tracker()
-                cdp, started_headless = ensure_task_cdp(self.cdp_url, headed=self.headed_mode)
+                worker_pid = self.active_profile_id()
+                cdp, started_headless = ensure_task_cdp(self.cdp_url, headed=self.headed_mode, profile_id=worker_pid)
                 if not cdp:
                     raise RuntimeError("Browser CDP tidak tersedia. Klik 'Launch Chrome' terlebih dahulu.")
                 self.log("info", f"Memulai Batch Fetch Intel untuk {len(targets)} lowongan (background minimized, jeda aman)...")
@@ -888,7 +943,7 @@ class StudioState:
                 self.log("error", f"Batch Fetch Intel gagal: {exc}")
             finally:
                 if started_headless:
-                    stop_headless_cdp()
+                    stop_headless_cdp(profile_id=worker_pid)
                 with self.lock:
                     self.busy = False
                     self.current_task = ""
@@ -924,7 +979,8 @@ class StudioState:
 
                 cfg = load_config(self.config_path)
                 tracker = self.tracker()
-                active_cdp, spawned_headless = ensure_task_cdp(self.cdp_url, headed=use_headed)
+                search_pid = self.active_profile_id()
+                active_cdp, spawned_headless = ensure_task_cdp(self.cdp_url, headed=use_headed, profile_id=search_pid)
                 within = posted_within_minutes if posted_within_minutes is not None else cfg.search.posted_within_minutes
                 early = early_applicant_only or cfg.search.early_applicant_only
                 workers = max(1, min(4, int(parallel_workers or 1), len(platforms)))
@@ -1159,7 +1215,7 @@ class StudioState:
                 self.log("error", f"Search gagal: {exc}")
             finally:
                 if spawned_headless and not then_sync:
-                    stop_headless_cdp("chrome")
+                    stop_headless_cdp("chrome", profile_id=search_pid)
                 with self.lock:
                     self.busy = False
                     self.current_task = ""
@@ -1256,7 +1312,8 @@ class StudioState:
             try:
                 from playwright.sync_api import sync_playwright
 
-                active_cdp, just_spawned = ensure_task_cdp(self.cdp_url, headed=use_headed)
+                sync_pid = self.active_profile_id()
+                active_cdp, just_spawned = ensure_task_cdp(self.cdp_url, headed=use_headed, profile_id=sync_pid)
                 if just_spawned:
                     spawned_headless = True
                 if not active_cdp:
@@ -1569,7 +1626,7 @@ class StudioState:
                         self.sync_progress["message"] = f"Error: {str(exc).splitlines()[0]}"
             finally:
                 if spawned_headless:
-                    stop_headless_cdp("chrome")
+                    stop_headless_cdp("chrome", profile_id=sync_pid)
                 with self.lock:
                     if self.sync_progress and self.sync_progress.get("active"):
                         self.sync_progress["active"] = False
@@ -1612,12 +1669,11 @@ class StudioState:
 
                 cfg = load_config(self.config_path)
                 adapter = get_adapter(job.platform)
-                preferred = "brave" if ":9223" in (self.cdp_url or "") else "chrome"
-                active_cdp = resolve_cdp_url(self.cdp_url)
+                preferred = "brave" if ":9223" in (self.cdp_url or "") or ":93" in (self.cdp_url or "") else "chrome"
+                active_cdp = self.resolve_active_cdp(preferred)
                 if not active_cdp or not is_cdp_alive(active_cdp, timeout=1.0):
-                    self.log("info", f"Membuka {preferred.title()} otomatis untuk review lamaran...")
-                    active_cdp = launch_windows_browser(preferred, headless=False)
-                    self.cdp_url = active_cdp
+                    self.log("info", f"Membuka {preferred.title()} khusus profil '{self.active_profile_id()}'...")
+                    active_cdp = self.launch_active_browser(preferred, headless=False)
                 if not is_cdp_alive(active_cdp, timeout=2.0):
                     raise RuntimeError("Chrome CDP gagal dibuka. Klik 'Launch Chrome' di pojok kanan atas.")
 
@@ -1640,8 +1696,7 @@ class StudioState:
                     if any(k in err_low for k in ("has been closed", "target closed", "connection closed", "browser closed")):
                         if not is_cdp_alive(active_cdp, timeout=1.0):
                             self.log("warn", "Browser sempat tertutup — menyalakan ulang Chrome & mencoba lagi...")
-                            active_cdp = launch_windows_browser(preferred, headless=False)
-                            self.cdp_url = active_cdp
+                            active_cdp = self.launch_active_browser(preferred, headless=False)
                             if is_cdp_alive(active_cdp, timeout=2.0):
                                 report, highlights, page_intel, jd_snip = _run_prepare(active_cdp)
                             else:
@@ -1719,7 +1774,7 @@ class StudioState:
                 from playwright.sync_api import sync_playwright
 
                 cfg = load_config(self.config_path)
-                active_cdp = resolve_cdp_url(self.cdp_url)
+                active_cdp = self.resolve_active_cdp()
                 if not active_cdp:
                     raise RuntimeError("Browser CDP belum aktif.")
                 with sync_playwright() as p:
@@ -1757,7 +1812,7 @@ class StudioState:
             try:
                 from playwright.sync_api import sync_playwright
 
-                active_cdp = resolve_cdp_url(self.cdp_url)
+                active_cdp = self.resolve_active_cdp()
                 if not active_cdp:
                     return
                 with sync_playwright() as p:
@@ -2065,7 +2120,8 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                     _send_callback_html(False, "Sesi OAuth Tidak Valid", "State OAuth tidak cocok atau sudah kedaluwarsa. Coba klik 'Sign in with Google' lagi dari Job-Auto Studio.")
                     return
                 try:
-                    auth_p = state.cloud_auth_path()
+                    cb_pid = str(pending.get("profile_id") or state.active_profile_id())
+                    auth_p = state.cloud_auth_path(cb_pid)
                     auth = load_cloud_auth(auth_p)
                     cid, csec = resolve_oauth_credentials(auth)
                     tok = exchange_code_for_tokens(
@@ -2088,7 +2144,7 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                     state.log("ok", f"Google Drive Cloud Sync terhubung sebagai {auth['email'] or auth['name']}.")
                     # Kick off initial bidirectional pull+merge+push in background
                     threading.Thread(
-                        target=lambda: _run_initial_cloud_sync(state),
+                        target=lambda p=cb_pid: _run_initial_cloud_sync(state, profile_id=p),
                         daemon=True,
                     ).start()
                     _send_callback_html(
@@ -2190,6 +2246,7 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                     state.cloud_oauth_pending[st_tok] = {
                         "code_verifier": verifier,
                         "redirect_uri": redirect_uri,
+                        "profile_id": state.active_profile_id(),
                     }
                 auth_url = build_google_auth_url(
                     client_id=cid,
@@ -2202,7 +2259,8 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
 
             if path == "/api/cloud/sync":
                 try:
-                    res = sync_with_google_drive(ROOT_DIR, state.cloud_auth_path())
+                    cur_pid = state.active_profile_id()
+                    res = sync_with_google_drive(ROOT_DIR, state.cloud_auth_path(cur_pid), profile_id=cur_pid)
                     state.log(
                         "ok",
                         f"Google Drive Sync selesai: {res['total_jobs']} job · {res['size_kb']} KB "
@@ -2227,10 +2285,10 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
             if path in ("/api/brave", "/api/browser"):
                 browser_name = str(body.get("browser", "chrome")).lower().strip() or "chrome"
                 try:
-                    url = launch_windows_browser(browser_name)
-                    state.cdp_url = url
-                    state.log("ok", f"{browser_name.title()} CDP siap di {url}")
-                    self._send_json({"ok": True, "cdp_url": url, "browser": browser_name})
+                    url = state.launch_active_browser(browser_name, headless=False)
+                    _, prof_dir, _ = state.active_browser_spec(browser_name)
+                    state.log("ok", f"{browser_name.title()} CDP siap di {url} (profil: {prof_dir})")
+                    self._send_json({"ok": True, "cdp_url": url, "browser": browser_name, "browser_profile_dir": prof_dir})
                 except Exception as exc:
                     state.log("error", f"Gagal buka {browser_name.title()}: {exc}")
                     self._send_json({"ok": False, "error": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
@@ -2256,10 +2314,9 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                     from playwright.sync_api import sync_playwright
 
                     preferred = "brave" if ":9223" in (state.cdp_url or "") else "chrome"
-                    cdp = resolve_cdp_url(state.cdp_url)
+                    cdp = state.resolve_active_cdp(preferred)
                     if not cdp or not is_cdp_alive(cdp, timeout=1.0):
-                        cdp = launch_windows_browser(preferred, headless=False)
-                        state.cdp_url = cdp
+                        cdp = state.launch_active_browser(preferred, headless=False)
                     if not is_cdp_alive(cdp, timeout=2.5):
                         raise RuntimeError("Chrome CDP gagal dibuka. Klik 'Launch Chrome' di pojok kanan atas.")
                     with sync_playwright() as p:
@@ -2299,10 +2356,9 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                     from playwright.sync_api import sync_playwright
 
                     preferred = "brave" if ":9223" in (state.cdp_url or "") else "chrome"
-                    cdp = resolve_cdp_url(state.cdp_url)
+                    cdp = state.resolve_active_cdp(preferred)
                     if not cdp or not is_cdp_alive(cdp, timeout=1.0):
-                        cdp = launch_windows_browser(preferred, headless=False)
-                        state.cdp_url = cdp
+                        cdp = state.launch_active_browser(preferred, headless=False)
                     if not is_cdp_alive(cdp, timeout=2.5):
                         raise RuntimeError("Chrome Job-Auto gagal dibuka. Klik 'Launch Chrome' di pojok kanan atas.")
                     with sync_playwright() as p:
@@ -2358,9 +2414,11 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                     max_posts = max(5, min(25, int(body.get("max_posts") or 15)))
                     from playwright.sync_api import sync_playwright
 
+                    hp_pid = state.active_profile_id()
                     cdp, started_headless = ensure_task_cdp(
                         state.cdp_url,
                         headed=state.headed_mode,
+                        profile_id=hp_pid,
                     )
                     if not cdp:
                         raise RuntimeError("Browser CDP tidak tersedia. Klik 'Launch Chrome' terlebih dahulu.")
@@ -2385,7 +2443,7 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                             except Exception:
                                 pass
                     if started_headless:
-                        stop_headless_cdp()
+                        stop_headless_cdp(profile_id=hp_pid)
                     state.log("ok", f"Hiring Posts Feed: {msg}")
                     self._send_json({"ok": True, "posts": posts, "keyword": kw, "search_url": search_url, "message": msg})
                 except Exception as exc:
@@ -2427,9 +2485,11 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                 try:
                     from playwright.sync_api import sync_playwright
 
+                    hp_pid = state.active_profile_id()
                     cdp, started_headless = ensure_task_cdp(
                         state.cdp_url,
                         headed=state.headed_mode,
+                        profile_id=hp_pid,
                     )
                     if not cdp:
                         raise RuntimeError("Browser CDP tidak tersedia. Klik 'Launch Chrome' terlebih dahulu.")
@@ -2450,7 +2510,7 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                             except Exception:
                                 pass
                     if started_headless:
-                        stop_headless_cdp()
+                        stop_headless_cdp(profile_id=hp_pid)
                     blocked = str(intel_d.get("blocked_reason") or "")
                     old_desc_len = len(job.description or "")
                     jd_updated = bool(jd_snip and (old_desc_len == 0 or len(jd_snip) > old_desc_len + 30))
@@ -3093,14 +3153,56 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                 return
 
             if path == "/api/reset-db":
-                db_file = state.tracker().db_path
-                if db_file.is_file():
-                    db_file.unlink()
-                state.tracker()
-                with state.lock:
-                    state.active_apply = None
-                state.log("warn", "Database lowongan di-reset (kosong).")
-                self._send_json({"ok": True})
+                try:
+                    import shutil as _shutil
+
+                    scope = str(body.get("scope") or "all").strip().lower()
+                    if scope not in ("search", "sync", "all"):
+                        scope = "all"
+                    tr = state.tracker()
+                    db_file = Path(tr.db_path)
+                    # Always save an automatic timestamped safety backup before resetting
+                    if db_file.is_file():
+                        bdir = DATA_DIR / "backups"
+                        bdir.mkdir(parents=True, exist_ok=True)
+                        ts = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+                        _shutil.copy2(db_file, bdir / f"{db_file.stem}_pre_reset_{scope}_{ts}.db")
+                    deleted_n = 0
+                    if scope == "search":
+                        with tr._connect() as conn:
+                            cur = conn.execute(
+                                "DELETE FROM jobs WHERE status IN ('new', 'shortlisted', 'skipped', 'failed')"
+                            )
+                            deleted_n = int(cur.rowcount or 0)
+                        state.log("warn", f"Reset Search Queue selesai ({deleted_n} lowongan search dihapus; riwayat lamaran tetap aman).")
+                    elif scope == "sync":
+                        with tr._connect() as conn:
+                            cur = conn.execute(
+                                "DELETE FROM jobs WHERE status IN ('applied', 'interview', 'offer', 'rejected', 'archived')"
+                            )
+                            deleted_n = int(cur.rowcount or 0)
+                            conn.execute("DELETE FROM status_events")
+                        ro_p = state._reachouts_path()
+                        if ro_p.is_file():
+                            ro_p.unlink()
+                        with state.lock:
+                            state.last_sync_summary = None
+                        state.log("warn", f"Reset Sync Portal & Riwayat Lamaran selesai ({deleted_n} riwayat dihapus; hasil search tetap aman).")
+                    else:
+                        if db_file.is_file():
+                            db_file.unlink()
+                        state.tracker()
+                        ro_p = state._reachouts_path()
+                        if ro_p.is_file():
+                            ro_p.unlink()
+                        with state.lock:
+                            state.active_apply = None
+                            state.last_sync_summary = None
+                        state.log("warn", f"Database profil '{state.active_profile_id()}' di-reset penuh (kosong; backup tersimpan di data/backups/).")
+                    self._send_json({"ok": True, "scope": scope, "deleted": deleted_n})
+                except Exception as exc:
+                    state.log("error", f"Reset DB gagal: {exc}")
+                    self._send_json({"ok": False, "error": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
                 return
 
             self._send_json({"error": "Not found"}, HTTPStatus.NOT_FOUND)

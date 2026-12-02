@@ -4,6 +4,20 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.10.0] - 2026-12-02
+
+### Added
+- **Full Multi-User / Per-Profile Isolation (Manage 2+ People Safely on One PC)**:
+  - **Isolated Chrome Sessions & CDP Ports per Profile**: `default` keeps `chrome-job-auto:9222`, while every additional profile gets its own dedicated `chrome-job-auto-<profile>` user-data-dir and deterministic CDP port (`9230–9299`) with strict isolation (never falls back to port `9222`), so 2+ people stay logged into their own LinkedIn, JobStreet, Glints, Kalibrr, and Gmail accounts simultaneously without cross-contamination.
+  - **Isolated Google Drive Cloud Sync per Profile**: Each profile gets its own `cloud_auth` file (`data/<profile>_cloud_auth.json`), its own Drive snapshot filename (`jobauto-cloud-sync-<profile>.zip`), its own `Auto-Sync` toggle, and packs strictly its own config, DB, status events, reach-outs, and CVs.
+  - **Isolated Per-Profile Schedules & UI Preferences**: Switching profiles automatically reloads that profile's own `Auto-Watch` & `Background Auto-Sync Cron` schedules, checked Sync Sources, Tracker Focus pill, `Hide Ghost Risk`, and Daily Goal.
+- **Selective Database Reset (`Search Queue Only` | `Portal Sync & History Only` | `All Data in Active Profile`)**:
+  - Upgraded the Reset modal with 3 granular reset scopes so you can clear unapplied search results without touching application history — or reset portal sync/history without touching your search queue. Always creates a timestamped safety backup in `data/backups/` first and never touches other profiles.
+- **Native Desktop Right-Click Context Menu (`#ctxMenu`)**:
+  - Right-click any **Kanban card**, **Tracker table row**, **Queue job row**, **Recent Status Update**, or **Hiring Post card** for instant desktop actions (`Open & Auto-Fill`, `Open Detail`, `Open in Chrome`, `Fetch Intel / Full JD`, `Move to Applied/Interview/Offer/Rejected/Archive`, `Copy Link`, `Copy Role & Company`, `Block Company`).
+- **Customizable Saved Default Filters per Profile (`Save Default` / `Simpan Default`)**:
+  - Save your exact preferred filter & sort setup independently for **Queue** and **Tracker** per profile — automatically restored on launch and whenever switching profiles.
+
 ## [2.9.0] - 2026-12-02
 
 ### Added

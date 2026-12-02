@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+import io
 import json
 import shutil
 import tempfile
@@ -2099,6 +2100,117 @@ class TestTrackerAndStudioApi(unittest.TestCase):
             )
             self.assertEqual(tr_b.get_job(j_syn).url, "https://id.jobstreet.com/id/job/95123456")
             self.assertEqual(tr_b.get_job(j_syn).status, "interview")
+
+    def test_v2100_multi_profile_isolation_browser_cloud_and_selective_reset(self) -> None:
+        from http.server import ThreadingHTTPServer
+        import threading as _threading
+        import urllib.request
+        import zipfile as _zipfile
+
+        from jobauto.browser import profile_browser_spec
+        from jobauto.cloud_sync import build_cloud_snapshot, cloud_snapshot_filename
+        from jobauto.studio import StudioState, make_handler
+
+        # 1) Browser profile & CDP port strict isolation
+        p_def, dir_def, url_def = profile_browser_spec("default", "chrome")
+        p_w, dir_w, url_w = profile_browser_spec("cv-widha-allifa-subyantoro", "chrome")
+        self.assertEqual((p_def, dir_def, url_def), (9222, "chrome-job-auto", "http://localhost:9222"))
+        self.assertNotEqual(p_w, 9222)
+        self.assertNotEqual(p_w, 9223)
+        self.assertTrue(9230 <= p_w <= 9299)
+        self.assertTrue(dir_w.startswith("chrome-job-auto-"))
+        self.assertEqual(profile_browser_spec("cv-widha-allifa-subyantoro", "chrome")[0], p_w)  # deterministic
+
+        # 2) Cloud snapshot filename & strict per-profile packing isolation
+        self.assertEqual(cloud_snapshot_filename("default"), "jobauto-cloud-sync-v1.zip")
+        self.assertEqual(cloud_snapshot_filename("widha"), "jobauto-cloud-sync-widha.zip")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "profiles").mkdir(parents=True)
+            (root / "resumes").mkdir(parents=True)
+            (root / "data").mkdir(parents=True)
+            (root / "resumes" / "aditya.pdf").write_bytes(b"%PDF-1.4 aditya")
+            (root / "resumes" / "widha.pdf").write_bytes(b"%PDF-1.4 widha")
+            (root / "profile.json").write_text(
+                json.dumps({"candidate": {"full_name": "Aditya", "resume_path": str(root / "resumes" / "aditya.pdf")}}),
+                encoding="utf-8",
+            )
+            (root / "profiles" / "widha.json").write_text(
+                json.dumps({"candidate": {"full_name": "Widha", "resume_path": str(root / "resumes" / "widha.pdf")}}),
+                encoding="utf-8",
+            )
+            tr_a = JobTracker(root / "data" / "jobs.db")
+            tr_a.upsert_job(platform="linkedin", external_id="a1", title="Odoo Dev", company="Co A", location="Jkt", url="https://linkedin.com/jobs/view/1")
+            tr_w = JobTracker(root / "data" / "widha.db")
+            tr_w.upsert_job(platform="jobstreet", external_id="w1", title="English Teacher", company="School W", location="Ygy", url="https://id.jobstreet.com/id/job/2")
+
+            snap_a, man_a = build_cloud_snapshot(root, profile_id="default")
+            snap_w, man_w = build_cloud_snapshot(root, profile_id="widha")
+            self.assertEqual(man_a["total_jobs"], 1)
+            self.assertEqual(man_w["total_jobs"], 1)
+            with _zipfile.ZipFile(io.BytesIO(snap_a)) as zfa:
+                names_a = set(zfa.namelist())
+                self.assertIn("resumes/aditya.pdf", names_a)
+                self.assertNotIn("resumes/widha.pdf", names_a)
+                self.assertNotIn("profiles/widha.json", names_a)
+                self.assertNotIn("data/widha_jobs_snapshot.json", names_a)
+            with _zipfile.ZipFile(io.BytesIO(snap_w)) as zfw:
+                names_w = set(zfw.namelist())
+                self.assertIn("resumes/widha.pdf", names_w)
+                self.assertIn("profiles/widha.json", names_w)
+                self.assertIn("data/widha_jobs_snapshot.json", names_w)
+                self.assertNotIn("resumes/aditya.pdf", names_w)
+                self.assertNotIn("profile.json", names_w)
+                self.assertNotIn("data/jobs_jobs_snapshot.json", names_w)
+
+            # 3) Selective Reset API (scope='search' keeps applied; scope='sync' keeps new; never touches other DB)
+            cfg_p = root / "test_prof.json"
+            shutil.copy(EXAMPLE_CONFIG, cfg_p)
+            db_p = root / "test_reset.db"
+            st = StudioState(cfg_p, db_p, None)
+            tr_r = st.tracker()
+            _, j_new = tr_r.upsert_job(platform="glints", external_id="n1", title="New Job", company="NewCo", location="Jkt", url="https://glints.com/id/opportunities/jobs/n1")
+            _, j_app = tr_r.upsert_job(platform="glints", external_id="a1", title="Applied Job", company="AppCo", location="Jkt", url="https://glints.com/id/opportunities/jobs/a1")
+            tr_r.update_status(j_app, "applied")
+
+            srv = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(st))
+            port = srv.server_address[1]
+            t = _threading.Thread(target=srv.serve_forever, daemon=True)
+            t.start()
+            try:
+                def _reset(scope: str) -> dict:
+                    req = urllib.request.Request(
+                        f"http://127.0.0.1:{port}/api/reset-db",
+                        data=json.dumps({"scope": scope}).encode(),
+                        headers={"Content-Type": "application/json"},
+                        method="POST",
+                    )
+                    return json.loads(urllib.request.urlopen(req, timeout=5).read().decode())
+
+                # Reset ONLY search queue -> j_new deleted, j_app preserved!
+                r1 = _reset("search")
+                self.assertTrue(r1["ok"])
+                self.assertEqual(r1["deleted"], 1)
+                self.assertIsNone(tr_r.get_job(j_new))
+                self.assertIsNotNone(tr_r.get_job(j_app))
+
+                # Add another new job, then reset ONLY sync history -> j_app deleted, j_new2 preserved!
+                _, j_new2 = tr_r.upsert_job(platform="glints", external_id="n2", title="New Job 2", company="NewCo2", location="Jkt", url="https://glints.com/id/opportunities/jobs/n2")
+                r2 = _reset("sync")
+                self.assertTrue(r2["ok"])
+                self.assertEqual(r2["deleted"], 1)
+                self.assertIsNone(tr_r.get_job(j_app))
+                self.assertIsNotNone(tr_r.get_job(j_new2))
+
+                # Reset ALL -> empty active DB, while tr_w (other profile DB) still untouched!
+                r3 = _reset("all")
+                self.assertTrue(r3["ok"])
+                self.assertEqual(len(tr_r.list_jobs(limit=50)), 0)
+                self.assertEqual(len(tr_w.list_jobs(limit=50)), 1)
+            finally:
+                srv.shutdown()
+                srv.server_close()
 
 
 if __name__ == "__main__":

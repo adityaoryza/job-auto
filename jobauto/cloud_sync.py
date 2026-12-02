@@ -37,6 +37,15 @@ GOOGLE_SCOPES = "https://www.googleapis.com/auth/drive.appdata openid email prof
 CLOUD_SNAPSHOT_NAME = "jobauto-cloud-sync-v1.zip"
 MAX_RESUME_BYTES = 15 * 1024 * 1024
 
+
+def cloud_snapshot_filename(profile_id: str = "default") -> str:
+    """Return isolated remote Google Drive snapshot filename for a profile."""
+    pid = (profile_id or "default").strip().lower()
+    if not pid or pid == "default":
+        return CLOUD_SNAPSHOT_NAME
+    safe = "".join(ch if (ch.isalnum() or ch in ("-", "_")) else "-" for ch in pid).strip("-")[:48] or "profile"
+    return f"jobauto-cloud-sync-{safe}.zip"
+
 # Optional built-in Desktop OAuth Client ID injected at build time via GitHub Secrets (jobauto/_cloud_defaults.py)
 try:
     from ._cloud_defaults import EMBEDDED_GOOGLE_CLIENT_ID as _EMB_CID
@@ -691,29 +700,62 @@ def merge_status_events_into_db(db_path: Path, cloud_events: list[dict[str, Any]
     return added
 
 
-def build_cloud_snapshot(root_dir: Path) -> tuple[bytes, dict[str, Any]]:
-    """Build a portable ZIP snapshot of profiles, resumes, reachouts, and JSON job exports."""
+def _referenced_resume_names(prof_obj: dict[str, Any]) -> set[str]:
+    names: set[str] = set()
+    cand = prof_obj.get("candidate") if isinstance(prof_obj, dict) else None
+    if isinstance(cand, dict):
+        rp = str(cand.get("resume_path") or "").strip()
+        if rp:
+            names.add(Path(rp.replace("\\", "/")).name)
+        rbk = cand.get("resume_by_keyword")
+        if isinstance(rbk, dict):
+            for v in rbk.values():
+                if v:
+                    names.add(Path(str(v).replace("\\", "/")).name)
+    return {n for n in names if n}
+
+
+def build_cloud_snapshot(root_dir: Path, *, profile_id: str | None = None) -> tuple[bytes, dict[str, Any]]:
+    """Build a portable ZIP snapshot of profiles, resumes, reachouts, and JSON job exports.
+
+    When profile_id is specified, isolates packing strictly to that profile's config, DB,
+    status_events, reachouts, and referenced resumes so multi-user profiles stay 100% separate.
+    """
     buf = io.BytesIO()
     job_counts: dict[str, int] = {}
     resumes_packed = 0
     profiles_packed = 0
     reachouts_packed = 0
+    scoped_pid = (profile_id or "").strip().lower() if profile_id is not None else None
+    allowed_resumes: set[str] = set()
 
     with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-        # 1. Default profile.json + profiles/*.json (with portable resume paths)
-        prof_default = root_dir / "profile.json"
-        if prof_default.is_file():
-            try:
-                p_obj = _normalize_profile_for_cloud(json.loads(prof_default.read_text(encoding="utf-8")))
-                zf.writestr("profile.json", json.dumps(p_obj, indent=2, ensure_ascii=False))
-                profiles_packed += 1
-            except Exception:
-                pass
+        # 1. Profile JSON(s) (with portable resume paths)
+        if scoped_pid in (None, "", "default"):
+            prof_default = root_dir / "profile.json"
+            if prof_default.is_file():
+                try:
+                    raw_def = json.loads(prof_default.read_text(encoding="utf-8"))
+                    allowed_resumes.update(_referenced_resume_names(raw_def))
+                    p_obj = _normalize_profile_for_cloud(raw_def)
+                    zf.writestr("profile.json", json.dumps(p_obj, indent=2, ensure_ascii=False))
+                    profiles_packed += 1
+                except Exception:
+                    pass
         profs_dir = root_dir / "profiles"
         if profs_dir.is_dir():
-            for pf in sorted(profs_dir.glob("*.json")):
+            if scoped_pid is None:
+                prof_files = sorted(profs_dir.glob("*.json"))
+            elif scoped_pid != "default":
+                cand_pf = profs_dir / f"{scoped_pid}.json"
+                prof_files = [cand_pf] if cand_pf.is_file() else []
+            else:
+                prof_files = []
+            for pf in prof_files:
                 try:
-                    p_obj = _normalize_profile_for_cloud(json.loads(pf.read_text(encoding="utf-8")))
+                    raw_p = json.loads(pf.read_text(encoding="utf-8"))
+                    allowed_resumes.update(_referenced_resume_names(raw_p))
+                    p_obj = _normalize_profile_for_cloud(raw_p)
                     zf.writestr(f"profiles/{pf.name}", json.dumps(p_obj, indent=2, ensure_ascii=False))
                     profiles_packed += 1
                 except Exception:
@@ -723,18 +765,35 @@ def build_cloud_snapshot(root_dir: Path) -> tuple[bytes, dict[str, Any]]:
         res_dir = root_dir / "resumes"
         if res_dir.is_dir():
             for rf in sorted(res_dir.iterdir()):
-                if rf.is_file() and rf.stat().st_size <= MAX_RESUME_BYTES:
-                    zf.write(rf, arcname=f"resumes/{rf.name}")
-                    resumes_packed += 1
+                if not rf.is_file() or rf.stat().st_size > MAX_RESUME_BYTES:
+                    continue
+                if scoped_pid is not None and allowed_resumes and rf.name not in allowed_resumes:
+                    continue
+                zf.write(rf, arcname=f"resumes/{rf.name}")
+                resumes_packed += 1
 
-        # 3. Reach-outs JSON + portable JSON export of every SQLite DB in data/
+        # 3. Reach-outs JSON + portable JSON export of SQLite DB(s) in data/
         data_dir = root_dir / "data"
         if data_dir.is_dir():
-            for rof in sorted(data_dir.glob("*_reachouts.json")):
+            if scoped_pid is None:
+                ro_files = sorted(data_dir.glob("*_reachouts.json"))
+                db_files = sorted(data_dir.glob("*.db"))
+            elif scoped_pid in ("", "default"):
+                ro_f = data_dir / "default_reachouts.json"
+                db_f = data_dir / "jobs.db"
+                ro_files = [ro_f] if ro_f.is_file() else []
+                db_files = [db_f] if db_f.is_file() else []
+            else:
+                ro_f = data_dir / f"{scoped_pid}_reachouts.json"
+                db_f = data_dir / f"{scoped_pid}.db"
+                ro_files = [ro_f] if ro_f.is_file() else []
+                db_files = [db_f] if db_f.is_file() else []
+
+            for rof in ro_files:
                 if rof.is_file():
                     zf.write(rof, arcname=f"data/{rof.name}")
                     reachouts_packed += 1
-            for dbf in sorted(data_dir.glob("*.db")):
+            for dbf in db_files:
                 if dbf.is_file():
                     rows = _export_db_rows(dbf)
                     job_counts[dbf.name] = len(rows)
@@ -745,6 +804,7 @@ def build_cloud_snapshot(root_dir: Path) -> tuple[bytes, dict[str, Any]]:
 
         manifest = {
             "format_version": 1,
+            "profile_id": scoped_pid or "all",
             "device": _platform.node() or "JobAuto-Device",
             "synced_at": _utc_now(),
             "profiles_packed": profiles_packed,
@@ -925,11 +985,12 @@ def merge_cloud_snapshot(root_dir: Path, zip_bytes: bytes) -> dict[str, Any]:
     return summary
 
 
-def sync_with_google_drive(root_dir: Path, auth_path: Path) -> dict[str, Any]:
-    """Full bidirectional cloud sync: Pull -> Smart Merge -> Pack -> Push to Google Drive appDataFolder."""
+def sync_with_google_drive(root_dir: Path, auth_path: Path, *, profile_id: str = "default") -> dict[str, Any]:
+    """Full bidirectional cloud sync scoped to profile_id: Pull -> Smart Merge -> Pack -> Push."""
     access_token, auth = ensure_valid_access_token(auth_path)
+    remote_name = cloud_snapshot_filename(profile_id)
 
-    existing = find_cloud_snapshot(access_token)
+    existing = find_cloud_snapshot(access_token, filename=remote_name)
     merge_summary: dict[str, Any] = {
         "jobs_inserted": 0,
         "jobs_updated": 0,
@@ -941,10 +1002,11 @@ def sync_with_google_drive(root_dir: Path, auth_path: Path) -> dict[str, Any]:
         cloud_bytes = download_cloud_snapshot(access_token, str(existing["id"]))
         merge_summary = merge_cloud_snapshot(root_dir, cloud_bytes)
 
-    zip_bytes, manifest = build_cloud_snapshot(root_dir)
+    zip_bytes, manifest = build_cloud_snapshot(root_dir, profile_id=profile_id)
     uploaded = upload_cloud_snapshot(
         access_token,
         zip_bytes,
+        filename=remote_name,
         existing_file_id=str(existing["id"]) if existing and existing.get("id") else "",
     )
 
