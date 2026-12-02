@@ -596,13 +596,21 @@ class JobTracker:
                             or (src == "portal" and rec_date_iso and existing_date_only != rec_date_iso)
                         )
                     )
-                    if changed_stage or changed_label or needs_date_fix:
+                    # Upgrade synthetic '?jobauto_sync=' URL to real public job page URL when portal sync discovers it!
+                    needs_url_upgrade = bool(
+                        "?jobauto_sync=" in (existing.url or "")
+                        and url
+                        and "?jobauto_sync=" not in url
+                        and url not in by_url
+                    )
+                    if changed_stage or changed_label or needs_date_fix or needs_url_upgrade:
                         conn.execute(
                             """
                             UPDATE jobs
                             SET status = ?,
                                 portal_stage = CASE WHEN ? != '' THEN ? ELSE portal_stage END,
                                 applied_at = CASE WHEN ? THEN ? ELSE applied_at END,
+                                url = CASE WHEN ? THEN ? ELSE url END,
                                 last_synced_at = ?,
                                 updated_at = ?
                             WHERE id = ?
@@ -613,6 +621,8 @@ class JobTracker:
                                 effective_stage,
                                 1 if needs_date_fix else 0,
                                 sync_applied_at,
+                                1 if needs_url_upgrade else 0,
+                                url,
                                 now,
                                 now,
                                 existing.id,
@@ -623,6 +633,10 @@ class JobTracker:
                             existing.portal_stage = effective_stage
                         if needs_date_fix:
                             existing.applied_at = sync_applied_at
+                        if needs_url_upgrade:
+                            by_url.pop(normalize_url(existing.url), None)
+                            existing.url = url
+                            by_url[url] = existing
                         updated += 1
                         meaningful_label_change = bool(
                             changed_label

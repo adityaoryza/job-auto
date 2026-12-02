@@ -107,6 +107,32 @@ def _parse_intel_json(raw: str) -> dict[str, Any]:
         return {}
 
 
+_CLOUD_MUTATING_PATHS = frozenset(
+    {
+        "/api/profile",
+        "/api/profile/filters",
+        "/api/profile/qa",
+        "/api/profile/create",
+        "/api/profile/delete",
+        "/api/profile/quick",
+        "/api/jobs/intel",
+        "/api/jobs/mark",
+        "/api/jobs/bulk-mark",
+        "/api/jobs/detail",
+        "/api/company/block",
+        "/api/company/unblock",
+        "/api/reachouts/import",
+        "/api/autowatch",
+        "/api/sync/schedule",
+        "/api/tracker/events/seen",
+        "/api/resumes/upload",
+        "/api/resumes/parse",
+        "/api/resumes/delete-rule",
+        "/api/backup/import",
+    }
+)
+
+
 def _run_initial_cloud_sync(state: "StudioState") -> None:
     try:
         res = sync_with_google_drive(ROOT_DIR, state.cloud_auth_path())
@@ -150,27 +176,71 @@ class StudioState:
         self.last_client_ping: float = 0.0
         self._cv_text_cache: dict[tuple[str, float], str] = {}
         self.cloud_oauth_pending: dict[str, dict[str, str]] = {}
+        self._cloud_sync_lock = threading.Lock()
+        self._cloud_sync_timer: threading.Timer | None = None
+        self._cloud_sync_running: bool = False
+        self._cloud_sync_pending: bool = False
         self._load_autowatch_from_config()
 
     def cloud_auth_path(self) -> Path:
         return DATA_DIR / "cloud_auth.json"
 
-    def trigger_cloud_auto_sync_if_enabled(self) -> None:
+    def schedule_cloud_auto_sync(self, reason: str = "", delay_sec: float = 8.0) -> bool:
+        """Debounced Notion/Docs-style cloud auto-sync: collapses bursts of edits into 1 Drive sync."""
+        auth_p = self.cloud_auth_path()
+        auth = load_cloud_auth(auth_p)
+        if not auth.get("auto_sync") or not (auth.get("refresh_token") or auth.get("access_token")):
+            return False
+
+        def _fire() -> None:
+            with self._cloud_sync_lock:
+                self._cloud_sync_timer = None
+            self.trigger_cloud_auto_sync_if_enabled(reason=reason)
+
+        with self._cloud_sync_lock:
+            if self._cloud_sync_timer is not None:
+                try:
+                    self._cloud_sync_timer.cancel()
+                except Exception:
+                    pass
+            t = threading.Timer(max(0.5, float(delay_sec)), _fire)
+            t.daemon = True
+            self._cloud_sync_timer = t
+            t.start()
+        return True
+
+    def trigger_cloud_auto_sync_if_enabled(self, reason: str = "") -> None:
         auth_p = self.cloud_auth_path()
         auth = load_cloud_auth(auth_p)
         if not auth.get("auto_sync") or not (auth.get("refresh_token") or auth.get("access_token")):
             return
 
+        with self._cloud_sync_lock:
+            if self._cloud_sync_running:
+                self._cloud_sync_pending = True
+                return
+            self._cloud_sync_running = True
+
         def _bg() -> None:
-            try:
-                res = sync_with_google_drive(ROOT_DIR, auth_p)
-                self.log(
-                    "ok",
-                    f"Google Drive Auto-Sync selesai: {res['total_jobs']} job · {res['size_kb']} KB "
-                    f"(+{res['pulled_new_jobs']} baru, {res['merged_jobs']} merge).",
-                )
-            except Exception as exc:
-                self.log("warn", f"Google Drive Auto-Sync dilewati: {str(exc).splitlines()[0]}")
+            cur_reason = reason
+            while True:
+                try:
+                    res = sync_with_google_drive(ROOT_DIR, auth_p)
+                    tag = f" ({cur_reason})" if cur_reason else ""
+                    self.log(
+                        "ok",
+                        f"Google Drive Auto-Sync{tag} selesai: {res['total_jobs']} job · {res['size_kb']} KB "
+                        f"(+{res['pulled_new_jobs']} baru, {res['merged_jobs']} merge).",
+                    )
+                except Exception as exc:
+                    self.log("warn", f"Google Drive Auto-Sync dilewati: {str(exc).splitlines()[0]}")
+                with self._cloud_sync_lock:
+                    if self._cloud_sync_pending:
+                        self._cloud_sync_pending = False
+                        cur_reason = "follow-up"
+                        continue
+                    self._cloud_sync_running = False
+                    break
 
         threading.Thread(target=_bg, daemon=True).start()
 
@@ -337,6 +407,9 @@ class StudioState:
             self.log("info", "Background Auto-Sync Status dimatikan.")
 
     def start_autowatch_daemon(self) -> None:
+        # Startup bidirectional pull+merge from Google Drive (3s after launch) so multi-device changes appear immediately
+        self.schedule_cloud_auto_sync("startup", delay_sec=3.0)
+
         def _loop() -> None:
             while True:
                 time.sleep(5)
@@ -809,6 +882,8 @@ class StudioState:
                         except Exception:
                             pass
                 self.log("ok", f"Batch Fetch Intel selesai: {ok_n} berhasil, {blocked_n} terblokir, {err_n} error.")
+                if ok_n > 0:
+                    self.schedule_cloud_auto_sync("batch-intel", delay_sec=3.0)
             except Exception as exc:
                 self.log("error", f"Batch Fetch Intel gagal: {exc}")
             finally:
@@ -1078,6 +1153,8 @@ class StudioState:
 
                 prefix = "Search dihentikan" if stopped_early else "Search selesai"
                 self.log("ok", f"{prefix}: {total_found} ditemukan, {total_new} baru disimpan, {errors} error ({done_queries}/{total_queries} query).")
+                if total_new > 0:
+                    self.schedule_cloud_auto_sync("search", delay_sec=5.0)
             except Exception as exc:
                 self.log("error", f"Search gagal: {exc}")
             finally:
@@ -1711,6 +1788,13 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
             self.send_header("Content-Length", str(len(raw)))
             self.end_headers()
             self.wfile.write(raw)
+            try:
+                if self.command == "POST" and 200 <= int(code) < 300:
+                    req_path = urlparse(self.path).path
+                    if req_path in _CLOUD_MUTATING_PATHS:
+                        state.schedule_cloud_auto_sync(req_path.replace("/api/", ""), delay_sec=8.0)
+            except Exception:
+                pass
 
         def _read_json(self) -> dict[str, Any]:
             length = int(self.headers.get("Content-Length", "0") or "0")

@@ -49,9 +49,9 @@ DEFAULT_GOOGLE_CLIENT_ID = (os.environ.get("JOBAUTO_GOOGLE_CLIENT_ID", "").strip
 DEFAULT_GOOGLE_CLIENT_SECRET = (os.environ.get("JOBAUTO_GOOGLE_CLIENT_SECRET", "").strip() or str(_EMB_CSEC or "").strip())
 
 _STAGE_RANK: dict[str, int] = {
-    "skipped": 0,
-    "failed": 0,
-    "new": 1,
+    "new": 0,
+    "skipped": 1,
+    "failed": 1,
     "shortlisted": 2,
     "applied": 3,
     "interview": 4,
@@ -59,6 +59,22 @@ _STAGE_RANK: dict[str, int] = {
     "rejected": 5,
     "archived": 6,
 }
+
+_GENERIC_COMPANY_BADGES = {
+    "", "unknown", "penuh waktu", "full time", "full-time", "part time",
+    "part-time", "kontrak", "contract", "magang", "internship", "remote", "hybrid", "onsite",
+}
+
+
+def _cloud_stage_priority(lbl: str) -> int:
+    low = (lbl or "").strip().lower()
+    if not low or low in ("applied", "lamaran terkirim", "synced", "archived", "submitted"):
+        return 0
+    if any(k in low for k in ("gmail:", "linkedin dm", "interview", "wawancara", "assessment", "psikotes", "undangan", "offer", "not selected", "belum sesuai", "rejected", "ditolak")):
+        return 3
+    if any(k in low for k in ("chat", "shortlist", "seleksi", "test", "tes")):
+        return 2
+    return 1
 
 _JOB_COLUMNS: tuple[str, ...] = (
     "platform",
@@ -512,12 +528,28 @@ def merge_jobs_into_db(db_path: Path, cloud_rows: list[dict[str, Any]]) -> dict[
             win_iv_link = str(c.get("interview_link") or "") if (c_upd > l_upd and c.get("interview_link")) else (str(loc.get("interview_link") or "") or str(c.get("interview_link") or ""))
             win_hr = str(loc.get("hr_name") or "") or str(c.get("hr_name") or "")
             win_cv = str(loc.get("cv_used") or "") or str(c.get("cv_used") or "")
-            win_stage = str(c.get("portal_stage") or "") if (c_upd > l_upd and c.get("portal_stage")) else (str(loc.get("portal_stage") or "") or str(c.get("portal_stage") or ""))
+            l_stg = str(loc.get("portal_stage") or "")
+            c_stg = str(c.get("portal_stage") or "")
+            lp_stg, cp_stg = _cloud_stage_priority(l_stg), _cloud_stage_priority(c_stg)
+            if cp_stg > lp_stg:
+                win_stage = c_stg
+            elif lp_stg > cp_stg:
+                win_stage = l_stg
+            else:
+                win_stage = c_stg if (c_upd > l_upd and c_stg) else (l_stg or c_stg)
+            l_comp = str(loc.get("company") or "")
+            if l_comp.strip().lower() in _GENERIC_COMPANY_BADGES and company.strip().lower() not in _GENERIC_COMPANY_BADGES:
+                win_comp = company
+            elif c_upd > l_upd and company and company.strip().lower() not in _GENERIC_COMPANY_BADGES and l_comp != company:
+                win_comp = company
+            else:
+                win_comp = l_comp or company
             win_intel = str(c.get("intel_json") or "") if len(str(c.get("intel_json") or "")) > len(str(loc.get("intel_json") or "")) else str(loc.get("intel_json") or "")
             win_upd = max(l_upd, c_upd) or now
 
             changed = (
                 win_st != l_st
+                or win_comp != l_comp
                 or win_applied != str(loc.get("applied_at") or "")
                 or win_notes != str(loc.get("notes") or "")
                 or win_desc != str(loc.get("description") or "")
@@ -527,20 +559,21 @@ def merge_jobs_into_db(db_path: Path, cloud_rows: list[dict[str, Any]]) -> dict[
                 or win_iv_link != str(loc.get("interview_link") or "")
                 or win_hr != str(loc.get("hr_name") or "")
                 or win_cv != str(loc.get("cv_used") or "")
-                or win_stage != str(loc.get("portal_stage") or "")
+                or win_stage != l_stg
                 or win_intel != str(loc.get("intel_json") or "")
             )
             if changed:
                 conn.execute(
                     """
                     UPDATE jobs
-                    SET status=?, applied_at=?, notes=?, description=?, salary=?, work_mode=?,
+                    SET status=?, company=?, applied_at=?, notes=?, description=?, salary=?, work_mode=?,
                         interview_at=?, interview_link=?, hr_name=?, cv_used=?, portal_stage=?,
                         intel_json=?, updated_at=?
                     WHERE id=?
                     """,
                     (
                         win_st,
+                        win_comp,
                         win_applied,
                         win_notes,
                         win_desc[:4000],
@@ -563,6 +596,99 @@ def merge_jobs_into_db(db_path: Path, cloud_rows: list[dict[str, Any]]) -> dict[
     finally:
         conn.close()
     return stats
+
+
+def _export_status_events(db_path: Path, limit: int = 200) -> list[dict[str, Any]]:
+    if not db_path.is_file():
+        return []
+    tr = JobTracker(db_path)
+    _ = tr
+    conn = sqlite3.connect(db_path)
+    conn.row_factory = sqlite3.Row
+    try:
+        rows = conn.execute(
+            "SELECT job_id, title, company, platform, old_status, new_status, old_stage, new_stage, source, seen, created_at "
+            "FROM status_events ORDER BY id DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+        return [dict(r) for r in rows]
+    except Exception:
+        return []
+    finally:
+        conn.close()
+
+
+def merge_status_events_into_db(db_path: Path, cloud_events: list[dict[str, Any]]) -> int:
+    if not cloud_events:
+        return 0
+    tr = JobTracker(db_path)
+    _ = tr
+    added = 0
+    conn = sqlite3.connect(db_path)
+    conn.row_factory = sqlite3.Row
+    try:
+        existing_sigs = {
+            (
+                str(r["platform"] or "").lower(),
+                str(r["company"] or "").lower(),
+                str(r["title"] or "").lower(),
+                str(r["old_status"] or ""),
+                str(r["new_status"] or ""),
+                str(r["new_stage"] or ""),
+                str(r["created_at"] or "")[:16],
+            )
+            for r in conn.execute(
+                "SELECT platform, company, title, old_status, new_status, new_stage, created_at FROM status_events"
+            ).fetchall()
+        }
+        job_id_by_fp = {
+            (str(r["platform"] or "").lower(), role_company_fingerprint(str(r["title"] or ""), str(r["company"] or ""))): int(r["id"])
+            for r in conn.execute("SELECT id, platform, title, company FROM jobs").fetchall()
+        }
+        for ev in reversed(cloud_events):
+            plat = str(ev.get("platform") or "").lower()
+            comp = str(ev.get("company") or "")
+            title = str(ev.get("title") or "")
+            sig = (
+                plat,
+                comp.lower(),
+                title.lower(),
+                str(ev.get("old_status") or ""),
+                str(ev.get("new_status") or ""),
+                str(ev.get("new_stage") or ""),
+                str(ev.get("created_at") or "")[:16],
+            )
+            if sig in existing_sigs:
+                continue
+            local_jid = job_id_by_fp.get((plat, role_company_fingerprint(title, comp)), int(ev.get("job_id") or 0))
+            conn.execute(
+                """
+                INSERT INTO status_events (
+                    job_id, title, company, platform,
+                    old_status, new_status, old_stage, new_stage,
+                    source, seen, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    local_jid,
+                    title,
+                    comp,
+                    plat,
+                    str(ev.get("old_status") or ""),
+                    str(ev.get("new_status") or ""),
+                    str(ev.get("old_stage") or ""),
+                    str(ev.get("new_stage") or ""),
+                    str(ev.get("source") or "portal"),
+                    1 if ev.get("seen") else 0,
+                    str(ev.get("created_at") or _utc_now()),
+                ),
+            )
+            existing_sigs.add(sig)
+            added += 1
+        conn.commit()
+    finally:
+        conn.close()
+    return added
 
 
 def build_cloud_snapshot(root_dir: Path) -> tuple[bytes, dict[str, Any]]:
@@ -613,6 +739,9 @@ def build_cloud_snapshot(root_dir: Path) -> tuple[bytes, dict[str, Any]]:
                     rows = _export_db_rows(dbf)
                     job_counts[dbf.name] = len(rows)
                     zf.writestr(f"data/{dbf.stem}_jobs_snapshot.json", json.dumps(rows, ensure_ascii=False))
+                    ev_rows = _export_status_events(dbf)
+                    if ev_rows:
+                        zf.writestr(f"data/{dbf.stem}_events_snapshot.json", json.dumps(ev_rows, ensure_ascii=False))
 
         manifest = {
             "format_version": 1,
@@ -776,6 +905,22 @@ def merge_cloud_snapshot(root_dir: Path, zip_bytes: bytes) -> dict[str, Any]:
                 st = merge_jobs_into_db(db_path, c_rows)
                 summary["jobs_inserted"] += st["inserted"]
                 summary["jobs_updated"] += st["updated"]
+                continue
+
+            # 5. Portable status_events snapshots -> dedupe-merge into matching SQLite DB
+            if len(parts) == 2 and parts[0] == "data" and parts[1].endswith("_events_snapshot.json"):
+                db_stem = parts[1][: -len("_events_snapshot.json")]
+                if not db_stem:
+                    continue
+                db_path = (root_dir / "data" / f"{db_stem}.db").resolve()
+                if not str(db_path).startswith(str(root_resolved)):
+                    continue
+                try:
+                    c_evs = json.loads(zf.read(info).decode("utf-8"))
+                    if isinstance(c_evs, list):
+                        merge_status_events_into_db(db_path, c_evs)
+                except Exception:
+                    continue
 
     return summary
 

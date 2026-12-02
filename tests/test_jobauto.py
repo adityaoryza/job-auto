@@ -1986,6 +1986,120 @@ class TestTrackerAndStudioApi(unittest.TestCase):
             ]
             self.assertTrue(_page_all_known_unchanged(rec_portal, known))
 
+    def test_v290_complete_cloud_sync_skipped_events_and_debounce(self) -> None:
+        from jobauto.cloud_sync import build_cloud_snapshot, merge_cloud_snapshot
+        from jobauto.sync_status import SyncedApplication
+
+        with tempfile.TemporaryDirectory() as dev_a_s, tempfile.TemporaryDirectory() as dev_b_s:
+            dev_a, dev_b = Path(dev_a_s), Path(dev_b_s)
+            (dev_a / "data").mkdir(parents=True)
+            (dev_b / "data").mkdir(parents=True)
+
+            tr_a = JobTracker(dev_a / "data" / "jobs.db")
+            _, j_skip_a = tr_a.upsert_job(
+                platform="dealls",
+                external_id="d-skip-1",
+                title="Software Engineer",
+                company="PT Ultra Sakti",
+                location="Jakarta",
+                url="https://dealls.com/loker/software-engineer~pt-ultra-sakti",
+                score=7,
+            )
+            tr_a.update_status(j_skip_a, "skipped")
+
+            _, j_iv_a = tr_a.upsert_job(
+                platform="jobstreet",
+                external_id="js-iv-1",
+                title="Odoo Developer",
+                company="Sari Tirta Group",
+                location="Jakarta",
+                url="https://id.jobstreet.com/id/job/999111",
+                score=9,
+            )
+            tr_a.update_status(j_iv_a, "applied")
+            tr_a.apply_portal_sync(
+                [
+                    SyncedApplication(
+                        platform="jobstreet",
+                        title="Odoo Developer",
+                        company="Sari Tirta Group",
+                        url="https://id.jobstreet.com/id/job/999111",
+                        raw_status="Undangan Tes Online",
+                        mapped_status="interview",
+                        stage_label="Gmail: Undangan Tes Online",
+                        external_id="js-iv-1",
+                        source="gmail",
+                    )
+                ]
+            )
+            self.assertEqual(tr_a.count_unread_events(), 1)
+
+            # Device B still has d-skip-1 as 'new' with old badge company 'Penuh waktu' and js-iv-1 with generic 'Applied'
+            tr_b = JobTracker(dev_b / "data" / "jobs.db")
+            tr_b.upsert_job(
+                platform="dealls",
+                external_id="d-skip-1",
+                title="Software Engineer",
+                company="Penuh waktu",
+                location="Jakarta",
+                url="https://dealls.com/loker/software-engineer~pt-ultra-sakti",
+                score=7,
+            )
+            _, j_iv_b = tr_b.upsert_job(
+                platform="jobstreet",
+                external_id="js-iv-1",
+                title="Odoo Developer",
+                company="Sari Tirta Group",
+                location="Jakarta",
+                url="https://id.jobstreet.com/id/job/999111",
+                score=9,
+            )
+            tr_b.update_status(j_iv_b, "applied")
+
+            snap_bytes, _ = build_cloud_snapshot(dev_a)
+            merge_cloud_snapshot(dev_b, snap_bytes)
+
+            all_b = {j.external_id: j for j in tr_b.list_jobs(limit=20)}
+            # 1) skipped beats new, and cleaned company replaces 'Penuh waktu'
+            self.assertEqual(all_b["d-skip-1"].status, "skipped")
+            self.assertEqual(all_b["d-skip-1"].company, "PT Ultra Sakti")
+            # 2) interview + rich Gmail stage preserved
+            self.assertEqual(all_b["js-iv-1"].status, "interview")
+            self.assertEqual(all_b["js-iv-1"].portal_stage, "Gmail: Undangan Tes Online")
+            # 3) status_events synced cleanly (and re-merging produces zero duplicates!)
+            self.assertEqual(len(tr_b.list_status_events(days=7)), 1)
+            merge_cloud_snapshot(dev_b, snap_bytes)
+            self.assertEqual(len(tr_b.list_status_events(days=7)), 1)
+
+            # 4) Synthetic '?jobauto_sync=' JobStreet URL auto-upgrades to real public /id/job/{id} URL on portal sync
+            _, j_syn = tr_b.upsert_job(
+                platform="jobstreet",
+                external_id="saritirtagroup::odoodeveloper",
+                title="Odoo Developer / ERP Developer",
+                company="Sari Tirta Group",
+                location="Jakarta",
+                url="https://id.jobstreet.com/id/my-activity/applied-jobs?jobauto_sync=saritirtagroup::odoodeveloper",
+                score=8,
+            )
+            tr_b.update_status(j_syn, "interview")
+            tr_b.apply_portal_sync(
+                [
+                    SyncedApplication(
+                        platform="jobstreet",
+                        title="Odoo Developer / ERP Developer",
+                        company="Sari Tirta Group",
+                        url="https://id.jobstreet.com/id/job/95123456",
+                        raw_status="Applied",
+                        mapped_status="applied",
+                        stage_label="Applied",
+                        external_id="95123456",
+                        source="portal",
+                    )
+                ]
+            )
+            self.assertEqual(tr_b.get_job(j_syn).url, "https://id.jobstreet.com/id/job/95123456")
+            self.assertEqual(tr_b.get_job(j_syn).status, "interview")
+
 
 if __name__ == "__main__":
     unittest.main()

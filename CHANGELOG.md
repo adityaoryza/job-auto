@@ -4,6 +4,21 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.9.0] - 2026-12-02
+
+### Added
+- **Seamless Notion-Style Google Drive Auto-Sync (Startup Pull + Debounced Change Sync)**:
+  - Automatically pulls & merges changes from Google Drive 3 seconds after launching Studio (so switching laptops/PCs always starts up-to-date).
+  - Automatically syncs changes in the background (with an 8-second debounce that collapses bursts of rapid edits into 1 clean upload) after **every** mutation: manual status updates (`✓ Submitted`, Kanban drag, Skip, Archive), job notes/interview schedule edits, `Run Search`, `Fetch Intel` / `Enrich Top 10`, Profile/Q&A/Filter edits, CV upload/delete, reach-out import, and schedule changes.
+  - Serialized background sync queue guarantees zero overlapping Drive uploads and zero dropped edits.
+
+### Fixed
+- **Real Public URLs for Synced JobStreet Applications (Enables `Fetch Intel`, `Open Job` & Full JD Preview)**: `_scrape_jobstreet()` now reads exact numeric JobStreet job IDs directly from SEEK's Apollo cache (`https://id.jobstreet.com/id/job/{id}`), and `apply_portal_sync()` automatically upgrades any existing synthetic `?jobauto_sync=` JobStreet URLs to their real public job URLs on the next sync!
+- **100% Complete Cross-Device Cloud Merge**:
+  - `skipped` status now beats `new` during cross-device merge (skipping a job on Device A no longer resurrects it as `new` from Device B).
+  - Cleaned company names (e.g. Dealls fixes) and `status_events` (Recent Status Updates history) now pack & dedupe-merge cleanly across devices.
+  - Applied Stage Priority Guard inside `merge_jobs_into_db()` so richer stage labels (`Gmail: ...`, `Interview`, `HR Chat Started`) never downgrade to `Applied` across devices.
+
 ## [2.8.3] - 2026-12-02
 
 ### Added & Optimized

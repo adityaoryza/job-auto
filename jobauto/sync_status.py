@@ -877,13 +877,44 @@ def _scrape_jobstreet(
         return (
             page.evaluate(
                 """() => {
+                    // Build lookup from JobStreet Apollo cache (contains exact public numeric Job IDs!)
+                    const apolloMap = new Map();
+                    try {
+                        const c = window.__APOLLO_CLIENT__ && window.__APOLLO_CLIENT__.cache && window.__APOLLO_CLIENT__.cache.extract();
+                        if (c && typeof c === 'object') {
+                            for (const [k, v] of Object.entries(c)) {
+                                if (!k.startsWith('Job:') || !v || !v.id || !v.title) continue;
+                                const advRef = v.advertiser && v.advertiser.__ref;
+                                const adv = advRef ? c[advRef] : v.advertiser;
+                                let comp = '';
+                                if (adv && typeof adv === 'object') {
+                                    const nk = Object.keys(adv).find(x => x === 'name' || x.startsWith('name(') || x === 'description');
+                                    if (nk) comp = String(adv[nk] || '').trim();
+                                }
+                                const tLow = String(v.title || '').trim().toLowerCase();
+                                const cLow = comp.toLowerCase();
+                                if (tLow && cLow) apolloMap.set(tLow + '||' + cLow, String(v.id));
+                                if (tLow && !apolloMap.has(tLow)) apolloMap.set(tLow, String(v.id));
+                            }
+                        }
+                    } catch (_e) {}
                     const els = Array.from(document.querySelectorAll('[data-automation^="job-item-"]'));
                     return els.map(el => {
                         const a = el.querySelector('a[href*="/job/"]');
-                        return {
-                            href: a ? (a.getAttribute('href') || '') : '',
-                            lines: (el.innerText || '').split('\\n').map(s => s.trim()).filter(Boolean),
-                        };
+                        const lines = (el.innerText || '').split('\\n').map(s => s.trim()).filter(Boolean);
+                        let href = a ? (a.getAttribute('href') || '') : '';
+                        let jobId = '';
+                        if (!href && apolloMap.size > 0) {
+                            let t = '', comp = '';
+                            for (let i = 0; i < lines.length; i++) {
+                                const low = lines[i].toLowerCase();
+                                if ((low === 'posisi pekerjaan' || low === 'job title') && i + 1 < lines.length) t = lines[i + 1].trim().toLowerCase();
+                                else if ((low === 'perusahaan' || low === 'company') && i + 1 < lines.length) comp = lines[i + 1].trim().toLowerCase();
+                            }
+                            jobId = (t && comp && apolloMap.get(t + '||' + comp)) || (t && apolloMap.get(t)) || '';
+                            if (jobId) href = '/id/job/' + jobId;
+                        }
+                        return { href, jobId, lines };
                     });
                 }"""
             )
