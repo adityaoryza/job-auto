@@ -573,6 +573,11 @@
                   <option value="updated" data-i18n="sort_updated">Recently updated</option>
                   <option value="hr" data-i18n="sort_hr">HR Progress</option>
                   <option value="applied" data-i18n="sort_applied">Newest applied</option>
+                  <option value="applied_asc" data-i18n="sort_applied_asc">Oldest applied</option>
+                  <option value="stage" data-i18n="sort_stage">Furthest stage</option>
+                  <option value="score" data-i18n="sort_score">Best score</option>
+                  <option value="company" data-i18n="sort_company">Company A–Z</option>
+                  <option value="title" data-i18n="sort_title">Title A–Z</option>
                 </select>
               </div>
               <div class="flex items-center justify-between gap-2 sm:justify-end">
@@ -609,6 +614,15 @@
               <select id="queuePlatform" aria-label="Platform filter" data-i18n-aria="aria_platform"
                 class="ui-select h-8 w-full rounded-md border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200 sm:w-auto">
                 <option value="all">All platforms</option>
+              </select>
+              <select id="queueSort" aria-label="Sort order" data-i18n-aria="aria_sort"
+                class="ui-select h-8 w-full rounded-md border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200 sm:w-auto">
+                <option value="match" data-i18n="sort_match">Best match</option>
+                <option value="newest" data-i18n="sort_newest">Newest found</option>
+                <option value="posted" data-i18n="sort_posted">Recently posted</option>
+                <option value="applicants" data-i18n="sort_applicants">Fewest applicants</option>
+                <option value="company" data-i18n="sort_company">Company A–Z</option>
+                <option value="title" data-i18n="sort_title">Title A–Z</option>
               </select>
               <label class="inline-flex h-8 w-full cursor-pointer items-center justify-center gap-1.5 rounded-md border border-zinc-200 bg-zinc-50 px-2.5 text-xs font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 sm:w-auto">
                 <input id="queueHideGhost" type="checkbox" />

@@ -1126,6 +1126,14 @@
                   <option value="score:desc" data-i18n="sort_match">Sort: Best match</option>
                   <option value="salary:desc" data-i18n="sort_sal_desc">Sort: Highest salary</option>
                   <option value="id:desc" data-i18n="sort_newest">Sort: Newest</option>
+                  <option value="score:asc" data-i18n="sort_match_asc">Sort: Lowest match</option>
+                  <option value="salary:asc" data-i18n="sort_sal_asc">Sort: Lowest salary</option>
+                  <option value="id:asc" data-i18n="sort_oldest">Sort: Oldest found</option>
+                  <option value="posted:asc" data-i18n="sort_posted">Sort: Recently posted</option>
+                  <option value="applicants:asc" data-i18n="sort_applicants">Sort: Fewest applicants</option>
+                  <option value="rating:desc" data-i18n="sort_rating">Sort: Best company rating</option>
+                  <option value="title:asc" data-i18n="sort_title">Sort: Title A–Z</option>
+                  <option value="company:asc" data-i18n="sort_comp">Sort: Company A–Z</option>
                 </select>
                 <button aria-label="Refresh" onclick="refreshAll(this)" data-tip="Refresh"
                   class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
@@ -1137,7 +1145,7 @@
               </div>
               <details>
                 <summary class="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200">
-                  <span data-i18n="lbl_more_filters">More filters (Work mode, Location, Has salary)</span>
+                  <span data-i18n="lbl_more_filters">More filters (Work mode, Location, Salary, Posted, Applicants, Score)</span>
                   <svg class="ico ico-sm acc-chev transition-transform" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
                 </summary>
                 <div class="mt-2 flex flex-wrap items-center gap-2">
@@ -1155,6 +1163,38 @@
                   <label class="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
                     <input type="checkbox" id="filterHasSalary" onchange="loadJobs()" />
                     <span data-i18n="lbl_has_salary">Wajib ada info gaji</span>
+                  </label>
+                  <select id="filterSalTarget" aria-label="Filter by salary vs target" onchange="loadJobs()"
+                    class="ui-select h-7 rounded border border-zinc-300 bg-white pl-2 text-xs dark:border-zinc-700 dark:bg-zinc-900">
+                    <option value="" data-i18n="opt_sal_any">Any salary vs target</option>
+                    <option value="meets" data-i18n="opt_sal_meets">Meets target (in range or above)</option>
+                    <option value="above" data-i18n="opt_sal_above">Above target</option>
+                    <option value="in_range" data-i18n="opt_sal_in_range">In target range</option>
+                    <option value="below" data-i18n="opt_sal_below">Below target</option>
+                    <option value="unknown" data-i18n="opt_sal_unknown">No salary info</option>
+                  </select>
+                  <select id="filterPosted" aria-label="Filter by posted date" onchange="loadJobs()"
+                    class="ui-select h-7 rounded border border-zinc-300 bg-white pl-2 text-xs dark:border-zinc-700 dark:bg-zinc-900">
+                    <option value="" data-i18n="opt_posted_any">Posted any time</option>
+                    <option value="1" data-i18n="opt_posted_1">Posted ≤ 24h</option>
+                    <option value="3" data-i18n="opt_posted_3">Posted ≤ 3 days</option>
+                    <option value="7" data-i18n="opt_posted_7">Posted ≤ 7 days</option>
+                    <option value="14" data-i18n="opt_posted_14">Posted ≤ 14 days</option>
+                    <option value="30" data-i18n="opt_posted_30">Posted ≤ 30 days</option>
+                  </select>
+                  <select id="filterApplicants" aria-label="Filter by applicant count" onchange="loadJobs()"
+                    class="ui-select h-7 rounded border border-zinc-300 bg-white pl-2 text-xs dark:border-zinc-700 dark:bg-zinc-900">
+                    <option value="" data-i18n="opt_appl_any">Any applicants</option>
+                    <option value="10" data-i18n="opt_appl_10">&lt; 10 applicants</option>
+                    <option value="50" data-i18n="opt_appl_50">&lt; 50 applicants</option>
+                    <option value="100" data-i18n="opt_appl_100">&lt; 100 applicants</option>
+                  </select>
+                  <input id="filterMinScore" type="number" min="0" step="1" inputmode="numeric" aria-label="Minimum match score" placeholder="Min score" data-i18n-ph="ph_min_score"
+                    oninput="loadJobs()"
+                    class="h-7 w-[4.5rem] rounded border border-zinc-300 bg-white px-2 text-xs outline-none dark:border-zinc-700 dark:bg-zinc-900" />
+                  <label class="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
+                    <input type="checkbox" id="filterEasyApply" onchange="loadJobs()" />
+                    <span data-i18n="lbl_easy_apply_only">Easy Apply only</span>
                   </label>
                   <button onclick="resetQueueFilters()"
                     class="h-7 rounded px-2 text-xs font-medium text-zinc-500 hover:bg-zinc-200/70 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800" data-i18n="btn_clear">Reset filter</button>
@@ -1340,6 +1380,25 @@
               <option value="followup" data-i18n="opt_followup">Follow-up (7–29d)</option>
               <option value="ghosted" data-i18n="opt_ghosted">Ghosted / Stale (30d+)</option>
             </select>
+            <select id="trackerStage" aria-label="Filter applications by stage" onchange="trackerTablePage=1;renderTrackerFromCache()"
+              class="ui-select h-8 rounded-md border border-zinc-300 bg-white pl-2.5 text-xs hover:border-zinc-400 dark:border-zinc-700 dark:bg-zinc-950 dark:hover:border-zinc-600">
+              <option value="" data-i18n="opt_all_stages">All stages</option>
+              <option value="applied" data-i18n="st_applied">Applied</option>
+              <option value="interview" data-i18n="st_interview">Interview</option>
+              <option value="offer" data-i18n="st_offer">Offer</option>
+              <option value="rejected" data-i18n="st_rejected">Rejected</option>
+            </select>
+            <select id="trackerWorkMode" aria-label="Filter applications by work mode" onchange="trackerTablePage=1;renderTrackerFromCache()"
+              class="ui-select h-8 rounded-md border border-zinc-300 bg-white pl-2.5 text-xs hover:border-zinc-400 dark:border-zinc-700 dark:bg-zinc-950 dark:hover:border-zinc-600">
+              <option value="" data-i18n="opt_all_modes">All work modes</option>
+              <option value="remote">Remote / WFH</option>
+              <option value="hybrid">Hybrid</option>
+              <option value="onsite">Onsite / WFO</option>
+            </select>
+            <select id="trackerCv" aria-label="Filter applications by CV used" onchange="trackerTablePage=1;renderTrackerFromCache()"
+              class="ui-select h-8 max-w-xs rounded-md border border-zinc-300 bg-white pl-2.5 text-xs hover:border-zinc-400 dark:border-zinc-700 dark:bg-zinc-950 dark:hover:border-zinc-600">
+              <option value="" data-i18n="opt_all_cvs">All CVs</option>
+            </select>
             <select id="trackerSort" aria-label="Sort applications" onchange="trackerTablePage=1;renderTrackerFromCache()"
               class="ui-select h-8 rounded-md border border-zinc-300 bg-white pl-2.5 text-xs hover:border-zinc-400 dark:border-zinc-700 dark:bg-zinc-950 dark:hover:border-zinc-600">
               <option value="date_desc" data-i18n="sort_app_desc">Sort: Newest applied</option>
@@ -1348,6 +1407,15 @@
               <option value="date_asc" data-i18n="sort_app_asc">Sort: Oldest (Stale first)</option>
               <option value="company_asc" data-i18n="sort_comp">Sort: Company A–Z</option>
               <option value="score_desc" data-i18n="sort_score">Sort: Best score</option>
+              <option value="score_asc" data-i18n="sort_score_asc">Sort: Lowest score</option>
+              <option value="company_desc" data-i18n="sort_comp_desc">Sort: Company Z–A</option>
+              <option value="title_asc" data-i18n="sort_title">Sort: Title A–Z</option>
+              <option value="title_desc" data-i18n="sort_title_desc">Sort: Title Z–A</option>
+              <option value="stage_desc" data-i18n="sort_stage">Sort: Furthest stage</option>
+              <option value="stage_asc" data-i18n="sort_stage_asc">Sort: Earliest stage</option>
+              <option value="interview_asc" data-i18n="sort_interview">Sort: Upcoming interview</option>
+              <option value="platform_asc" data-i18n="sort_platform">Sort: Platform A–Z</option>
+              <option value="platform_desc" data-i18n="sort_platform_desc">Sort: Platform Z–A</option>
             </select>
             <button id="btnResetTrackerFilters" type="button" onclick="resetTrackerFilters()" class="hidden h-8 items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-2.5 text-xs font-medium text-amber-800 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300 dark:hover:bg-amber-950">
               Reset
@@ -1376,10 +1444,10 @@
               <table class="w-full text-left text-xs">
                 <thead class="border-b border-zinc-200 bg-zinc-50 text-xs font-medium text-zinc-500 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-400">
                   <tr>
-                    <th class="px-4 py-2.5" data-i18n="th_role_comp">Role &amp; Company</th>
-                    <th class="px-3 py-2.5">Platform</th>
-                    <th class="px-3 py-2.5" data-i18n="th_stage">Stage &amp; Portal Status</th>
-                    <th class="px-3 py-2.5" data-i18n="th_applied_date">Applied Date</th>
+                    <th class="px-4 py-2.5" data-sort-pair="title_asc,title_desc"><button type="button" onclick="toggleTrackerSort('title_asc','title_desc')" class="inline-flex items-center gap-1 hover:text-zinc-900 dark:hover:text-zinc-200"><span data-i18n="th_role_comp">Role &amp; Company</span><span class="sort-ind font-mono"></span></button></th>
+                    <th class="px-3 py-2.5" data-sort-pair="platform_asc,platform_desc"><button type="button" onclick="toggleTrackerSort('platform_asc','platform_desc')" class="inline-flex items-center gap-1 hover:text-zinc-900 dark:hover:text-zinc-200"><span>Platform</span><span class="sort-ind font-mono"></span></button></th>
+                    <th class="px-3 py-2.5" data-sort-pair="stage_desc,stage_asc"><button type="button" onclick="toggleTrackerSort('stage_desc','stage_asc')" class="inline-flex items-center gap-1 hover:text-zinc-900 dark:hover:text-zinc-200"><span data-i18n="th_stage">Stage &amp; Portal Status</span><span class="sort-ind font-mono"></span></button></th>
+                    <th class="px-3 py-2.5" data-sort-pair="date_desc,date_asc"><button type="button" onclick="toggleTrackerSort('date_desc','date_asc')" class="inline-flex items-center gap-1 hover:text-zinc-900 dark:hover:text-zinc-200"><span data-i18n="th_applied_date">Applied Date</span><span class="sort-ind font-mono"></span></button></th>
                     <th class="px-3 py-2.5 text-right" data-i18n="th_actions">Actions</th>
                   </tr>
                 </thead>
@@ -1948,7 +2016,7 @@
         btn_open_scan: 'Open Scan Panel',
         lbl_select_portals: 'Select portals to scan:',
         lbl_scan_adv: 'Advanced options (Auto-watch, Speed, Reset)',
-        lbl_more_filters: 'More filters (Work mode, Location, Has salary)',
+        lbl_more_filters: 'More filters (Work mode, Location, Salary, Posted, Applicants, Score)',
         btn_set_schedule: 'Set Schedule',
         btn_reply_hr: 'Reply HR Chat',
         btn_followup_hr: 'Follow-Up HR',
@@ -2074,6 +2142,44 @@
         opt_all_modes: 'All work modes',
         opt_all_locs: 'All locations',
         sort_match: 'Sort: Best match',
+        sort_match_asc: 'Sort: Lowest match',
+        sort_oldest: 'Sort: Oldest found',
+        sort_posted: 'Sort: Recently posted',
+        sort_applicants: 'Sort: Fewest applicants',
+        sort_rating: 'Sort: Best company rating',
+        sort_score_asc: 'Sort: Lowest score',
+        sort_comp_desc: 'Sort: Company Z–A',
+        sort_title_desc: 'Sort: Title Z–A',
+        sort_stage: 'Sort: Furthest stage',
+        sort_stage_asc: 'Sort: Earliest stage',
+        sort_interview: 'Sort: Upcoming interview',
+        sort_platform: 'Sort: Platform A–Z',
+        sort_platform_desc: 'Sort: Platform Z–A',
+        opt_sal_any: 'Any salary vs target',
+        opt_sal_meets: 'Meets target (in range or above)',
+        opt_sal_above: 'Above target',
+        opt_sal_in_range: 'In target range',
+        opt_sal_below: 'Below target',
+        opt_sal_unknown: 'No salary info',
+        opt_posted_any: 'Posted any time',
+        opt_posted_1: 'Posted ≤ 24h',
+        opt_posted_3: 'Posted ≤ 3 days',
+        opt_posted_7: 'Posted ≤ 7 days',
+        opt_posted_14: 'Posted ≤ 14 days',
+        opt_posted_30: 'Posted ≤ 30 days',
+        opt_appl_any: 'Any applicants',
+        opt_appl_10: '< 10 applicants',
+        opt_appl_50: '< 50 applicants',
+        opt_appl_100: '< 100 applicants',
+        ph_min_score: 'Min score',
+        lbl_easy_apply_only: 'Easy Apply only',
+        opt_all_stages: 'All stages',
+        opt_all_cvs: 'All CVs',
+        preset_early: 'Early applicant',
+        preset_fresh: 'Fresh 24h',
+        preset_easy: 'Easy Apply',
+        preset_paid: 'Meets salary',
+        preset_lowcomp: 'Low competition',
         sort_sal_desc: 'Sort: Highest salary',
         sort_sal_asc: 'Sort: Lowest salary',
         sort_newest: 'Sort: Newest',
@@ -2081,14 +2187,14 @@
         sort_comp: 'Sort: Company A–Z',
         sort_score: 'Sort: Best score',
         lbl_has_salary: 'Has salary',
-        ph_filter_queue: 'Filter by title, company, or location...',
+        ph_filter_queue: 'Search title, company, location… (-word to exclude)',
         btn_clear: 'Clear',
         sync_title: 'Auto-Sync Application Status (Portals + Gmail)',
         sync_desc: 'Automatically checks <em>My Applications</em> across portals &amp; HR replies in Gmail via Chrome/Brave, then updates stages &amp; imports external applications. Also runs with Auto-Watch.',
         btn_sync_all: 'Sync All Portals + Gmail',
         lbl_gmail_inbox: 'Gmail HR Inbox',
         lbl_import_missing: 'Auto-import external applications',
-        ph_filter_tracker: 'Filter by role, company, stage, or note...',
+        ph_filter_tracker: 'Search role, company, stage, note, HR… (-word to exclude)',
         opt_all_dates: 'All dates',
         opt_fresh: 'Fresh (< 7d)',
         opt_followup: 'Follow-up (7–29d)',
@@ -2365,7 +2471,7 @@
         btn_open_scan: 'Buka Panel Scan',
         lbl_select_portals: 'Pilih portal yang ingin di-scan:',
         lbl_scan_adv: 'Opsi lanjutan (Auto-watch, Speed, Reset)',
-        lbl_more_filters: 'Filter tambahan (Sistem kerja, Lokasi, Info gaji)',
+        lbl_more_filters: 'Filter tambahan (Sistem kerja, Lokasi, Gaji, Tanggal posting, Pelamar, Skor)',
         btn_set_schedule: 'Atur Jadwal',
         btn_reply_hr: 'Balas Chat HR',
         btn_followup_hr: 'Follow-Up HR',
@@ -2491,6 +2597,44 @@
         opt_all_modes: 'Semua sistem kerja',
         opt_all_locs: 'Semua lokasi',
         sort_match: 'Urutkan: Paling cocok',
+        sort_match_asc: 'Urutkan: Paling tidak cocok',
+        sort_oldest: 'Urutkan: Terlama ditemukan',
+        sort_posted: 'Urutkan: Baru diposting',
+        sort_applicants: 'Urutkan: Pelamar paling sedikit',
+        sort_rating: 'Urutkan: Rating perusahaan terbaik',
+        sort_score_asc: 'Urutkan: Skor terendah',
+        sort_comp_desc: 'Urutkan: Perusahaan Z–A',
+        sort_title_desc: 'Urutkan: Judul Z–A',
+        sort_stage: 'Urutkan: Tahap terjauh',
+        sort_stage_asc: 'Urutkan: Tahap awal dulu',
+        sort_interview: 'Urutkan: Interview terdekat',
+        sort_platform: 'Urutkan: Platform A–Z',
+        sort_platform_desc: 'Urutkan: Platform Z–A',
+        opt_sal_any: 'Semua gaji vs target',
+        opt_sal_meets: 'Sesuai target (dalam rentang/di atas)',
+        opt_sal_above: 'Di atas target',
+        opt_sal_in_range: 'Dalam rentang target',
+        opt_sal_below: 'Di bawah target',
+        opt_sal_unknown: 'Tanpa info gaji',
+        opt_posted_any: 'Diposting kapan saja',
+        opt_posted_1: 'Diposting ≤ 24 jam',
+        opt_posted_3: 'Diposting ≤ 3 hari',
+        opt_posted_7: 'Diposting ≤ 7 hari',
+        opt_posted_14: 'Diposting ≤ 14 hari',
+        opt_posted_30: 'Diposting ≤ 30 hari',
+        opt_appl_any: 'Semua jumlah pelamar',
+        opt_appl_10: '< 10 pelamar',
+        opt_appl_50: '< 50 pelamar',
+        opt_appl_100: '< 100 pelamar',
+        ph_min_score: 'Skor min',
+        lbl_easy_apply_only: 'Hanya Easy Apply',
+        opt_all_stages: 'Semua tahap',
+        opt_all_cvs: 'Semua CV',
+        preset_early: 'Pelamar awal',
+        preset_fresh: 'Baru 24 jam',
+        preset_easy: 'Easy Apply',
+        preset_paid: 'Gaji sesuai',
+        preset_lowcomp: 'Persaingan rendah',
         sort_sal_desc: 'Urutkan: Gaji tertinggi',
         sort_sal_asc: 'Urutkan: Gaji terendah',
         sort_newest: 'Urutkan: Terbaru',
@@ -2498,14 +2642,14 @@
         sort_comp: 'Urutkan: Perusahaan A–Z',
         sort_score: 'Urutkan: Skor tertinggi',
         lbl_has_salary: 'Ada info gaji',
-        ph_filter_queue: 'Cari berdasarkan posisi, perusahaan, atau lokasi...',
+        ph_filter_queue: 'Cari posisi, perusahaan, lokasi… (-kata untuk kecualikan)',
         btn_clear: 'Hapus Filter',
         sync_title: 'Sinkronisasi Status Lamaran (Portal + Gmail)',
         sync_desc: 'Memeriksa halaman <em>Lamaran Saya</em> di tiap portal &amp; balasan HR di Gmail via Chrome/Brave, lalu memperbarui tahap &amp; mengimpor lamaran eksternal secara otomatis.',
         btn_sync_all: 'Sinkronkan Semua Portal + Gmail',
         lbl_gmail_inbox: 'Kotak Masuk HR Gmail',
         lbl_import_missing: 'Impor otomatis lamaran dari luar aplikasi',
-        ph_filter_tracker: 'Cari berdasarkan posisi, perusahaan, tahap, atau catatan...',
+        ph_filter_tracker: 'Cari posisi, perusahaan, tahap, catatan, HR… (-kata untuk kecualikan)',
         opt_all_dates: 'Semua tanggal',
         opt_fresh: 'Baru (< 7 hari)',
         opt_followup: 'Tindak Lanjut (7–29 hari)',
@@ -3065,6 +3209,11 @@
         workMode: document.getElementById('filterWorkMode')?.value || '',
         location: document.getElementById('filterLocation')?.value || '',
         hasSalary: !!(document.getElementById('filterHasSalary')?.checked),
+        salTarget: document.getElementById('filterSalTarget')?.value || '',
+        posted: document.getElementById('filterPosted')?.value || '',
+        applicants: document.getElementById('filterApplicants')?.value || '',
+        minScore: document.getElementById('filterMinScore')?.value || '',
+        easyApply: !!(document.getElementById('filterEasyApply')?.checked),
         sort: document.getElementById('sortJobs')?.value || 'score:desc',
         dedup: !!(document.getElementById('filterDedup')?.checked),
         hideLowSal: !!(document.getElementById('filterHideLowSal')?.checked),
@@ -3088,6 +3237,11 @@
         setVal('filterPlatform', cfg.platform);
         setVal('filterWorkMode', cfg.workMode);
         setVal('filterLocation', cfg.location);
+        setVal('filterSalTarget', cfg.salTarget);
+        setVal('filterPosted', cfg.posted);
+        setVal('filterApplicants', cfg.applicants);
+        setVal('filterMinScore', cfg.minScore);
+        setChk('filterEasyApply', cfg.easyApply);
         if (cfg.sort) {
           setVal('sortJobs', cfg.sort);
           const sp = String(cfg.sort).split(':');
@@ -3107,6 +3261,9 @@
         focus: trackerFocus || 'all',
         platform: document.getElementById('trackerPlatform')?.value || '',
         age: document.getElementById('trackerAge')?.value || '',
+        stage: document.getElementById('trackerStage')?.value || '',
+        workMode: document.getElementById('trackerWorkMode')?.value || '',
+        cv: document.getElementById('trackerCv')?.value || '',
         sort: document.getElementById('trackerSort')?.value || 'date_desc',
         mode: trackerMode || 'board',
       };
@@ -3125,6 +3282,10 @@
         const setVal = (id, v) => { const el = document.getElementById(id); if (el && v !== undefined) el.value = v; };
         setVal('trackerPlatform', cfg.platform);
         setVal('trackerAge', cfg.age);
+        setVal('trackerStage', cfg.stage);
+        setVal('trackerWorkMode', cfg.workMode);
+        if (cfg.cv) { const cs = document.getElementById('trackerCv'); if (cs && ![...cs.options].some(o => o.value === cfg.cv)) cs.add(new Option(cfg.cv, cfg.cv)); }
+        setVal('trackerCv', cfg.cv);
         setVal('trackerSort', cfg.sort);
         if (cfg.mode === 'table' || cfg.mode === 'board') trackerMode = cfg.mode;
         if (!silent) toast(currentLang === 'id' ? 'Filter default Tracker diterapkan.' : 'Applied saved Tracker filter.', 'ok');
@@ -4782,6 +4943,7 @@
       const items = [['all', 'All']];
       for (const kw of (keywords || []).slice(0, 4)) items.push(['kw:' + kw.toLowerCase(), kw]);
       items.push(['remote', 'Remote']);
+      for (const k of ['early', 'fresh', 'easy', 'paid', 'lowcomp']) items.push([k, t('preset_' + k)]);
       grp.innerHTML =
         items.map(([val, lbl]) => {
           const act = currentPreset === val;
@@ -4800,9 +4962,38 @@
       loadJobs();
     }
 
+    // Days since posted (intel), falling back to days since we discovered it; -1 = unknown.
+    function jobPostedDays(j) {
+      const pd = Number(j.intel && j.intel.posted_days);
+      if (Number.isFinite(pd) && pd >= 0) return pd;
+      const ms = new Date(j.discovered_at || '').getTime();
+      return Number.isFinite(ms) ? Math.max(0, Math.floor((Date.now() - ms) / 864e5)) : -1;
+    }
+    function jobApplicants(j) {
+      const n = Number(j.intel && j.intel.applicants_num);
+      return Number.isFinite(n) && n >= 0 && j.intel.applicants_num !== null && j.intel.applicants_num !== '' ? n : null;
+    }
+    function isGhostJob(j) {
+      return !!(j.intel && (j.intel.signal === 'ghost' || Number(j.intel.posted_days) >= 45));
+    }
+    // "react -senior": every plain word must appear; "-word" excludes.
+    function matchesQuery(hay, q) {
+      const low = String(hay || '').toLowerCase();
+      return String(q || '').toLowerCase().split(/\s+/).filter(w => w && w !== '-')
+        .every(w => (w.length > 1 && w[0] === '-') ? !low.includes(w.slice(1)) : low.includes(w));
+    }
+
     function matchesPreset(j) {
       const hay = `${j.title} ${j.company} ${j.location} ${j.match_reason}`.toLowerCase();
       if (currentPreset === 'remote') return /remote|wfh|work from home/.test(hay);
+      if (currentPreset === 'early') {
+        const n = jobApplicants(j), d = jobPostedDays(j);
+        return n !== null ? n < 25 : (d >= 0 && d <= 2);
+      }
+      if (currentPreset === 'fresh') { const d = jobPostedDays(j); return d >= 0 && d <= 1; }
+      if (currentPreset === 'easy') return !!j.easy_apply;
+      if (currentPreset === 'paid') return ['above', 'in_range'].includes(j.salary_target && j.salary_target.status);
+      if (currentPreset === 'lowcomp') { const n = jobApplicants(j); return n !== null && n < 50 && !isGhostJob(j); }
       if (currentPreset.startsWith('kw:')) {
         const phrase = currentPreset.slice(3).trim();
         const firstWord = phrase.split(/\s+/)[0];
@@ -4843,6 +5034,9 @@
       document.getElementById('sortJobs').value = 'score:desc';
       sortKey = 'score'; sortDir = 'desc';
       document.getElementById('filterHasSalary').checked = false;
+      ['filterSalTarget', 'filterPosted', 'filterApplicants', 'filterMinScore'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+      const easyEl = document.getElementById('filterEasyApply');
+      if (easyEl) easyEl.checked = false;
       const dedupEl = document.getElementById('filterDedup');
       if (dedupEl) dedupEl.checked = true;
       const lowSalEl = document.getElementById('filterHideLowSal');
@@ -4983,7 +5177,6 @@
       params.set('limit', '2000');
       if (status && status !== 'actionable') params.set('status', status);
       if (platform) params.set('platform', platform);
-      if (q) params.set('q', q);
 
       const data = await api('/api/jobs?' + params.toString());
       const rawJobs = data.jobs || [];
@@ -5000,6 +5193,12 @@
         hideGhostEl.checked = localStorage.getItem(profKey('jobauto-hide-ghost')) === '1';
       }
       const hideGhost = !!(hideGhostEl && hideGhostEl.checked);
+      const salTargetF = document.getElementById('filterSalTarget')?.value || '';
+      const postedF = Number(document.getElementById('filterPosted')?.value || 0);
+      const applF = Number(document.getElementById('filterApplicants')?.value || 0);
+      const minScoreRaw = document.getElementById('filterMinScore')?.value;
+      const minScore = minScoreRaw === '' || minScoreRaw == null ? null : Number(minScoreRaw);
+      const easyOnly = !!document.getElementById('filterEasyApply')?.checked;
 
       let hiddenLowCount = 0;
       let hiddenGhostCount = 0;
@@ -5013,6 +5212,15 @@
           return false;
         }
         if (!matchesPreset(j)) return false;
+        if (q && !matchesQuery(`${j.title} ${j.company} ${j.location} ${j.platform} ${j.work_mode} ${j.salary} ${j.match_reason}`, q)) return false;
+        if (salTargetF) {
+          const st = (j.salary_target && j.salary_target.status) || '';
+          if (salTargetF === 'meets' ? !['above', 'in_range'].includes(st) : salTargetF === 'unknown' ? !!(j.salary && j.salary.trim()) : st !== salTargetF) return false;
+        }
+        if (postedF) { const d = jobPostedDays(j); if (d < 0 || d > postedF) return false; }
+        if (applF) { const n = jobApplicants(j); if (n === null || n >= applF) return false; }
+        if (minScore !== null && Number.isFinite(minScore) && (j.score || 0) < minScore) return false;
+        if (easyOnly && !j.easy_apply) return false;
         if (modeFilter) {
           const mode = (j.work_mode || '').toLowerCase();
           const locLow = `${j.location} ${j.title}`.toLowerCase();
@@ -5025,7 +5233,7 @@
           hiddenLowCount++;
           return false;
         }
-        if (hideGhost && j.intel && (j.intel.signal === 'ghost' || Number(j.intel.posted_days) >= 45)) {
+        if (hideGhost && isGhostJob(j)) {
           hiddenGhostCount++;
           return false;
         }
@@ -5043,6 +5251,16 @@
         }
         if (sortKey === 'score') return ((a.score || 0) - (b.score || 0)) * dir || (b.id || 0) - (a.id || 0);
         if (sortKey === 'id') return ((a.id || 0) - (b.id || 0)) * dir;
+        if (sortKey === 'posted' || sortKey === 'applicants' || sortKey === 'rating') {
+          const val = j => sortKey === 'posted' ? (jobPostedDays(j) >= 0 ? jobPostedDays(j) : null)
+            : sortKey === 'applicants' ? jobApplicants(j)
+            : (Number.isFinite(Number(j.intel && j.intel.company_rating)) && j.intel.company_rating !== null ? Number(j.intel.company_rating) : null);
+          const va = val(a), vb = val(b);
+          if (va === null && vb === null) return (b.score || 0) - (a.score || 0);
+          if (va === null) return 1;
+          if (vb === null) return -1;
+          return (va - vb) * dir || (b.score || 0) - (a.score || 0);
+        }
         if (sortKey === 'title' || sortKey === 'company') return String(a[sortKey] || '').localeCompare(String(b[sortKey] || '')) * dir;
         return (b.score || 0) - (a.score || 0);
       });
@@ -7007,6 +7225,14 @@
       renderTrackerFromCache();
     }
 
+    function toggleTrackerSort(first, second) {
+      const sel = document.getElementById('trackerSort');
+      if (!sel) return;
+      sel.value = sel.value === first ? second : first;
+      trackerTablePage = 1;
+      renderTrackerFromCache();
+    }
+
     function resetTrackerFilters() {
       const qEl = document.getElementById('trackerQuery');
       const pEl = document.getElementById('trackerPlatform');
@@ -7015,6 +7241,7 @@
       if (qEl) qEl.value = '';
       if (pEl) pEl.value = '';
       if (aEl) aEl.value = '';
+      ['trackerStage', 'trackerWorkMode', 'trackerCv'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
       if (sEl) sEl.value = 'date_desc';
       trackerFocus = 'all';
       localStorage.setItem(profKey('jobauto-tracker-focus'), 'all');
@@ -7101,10 +7328,22 @@
       const platF = document.getElementById('trackerPlatform') ? document.getElementById('trackerPlatform').value : '';
       const ageF = document.getElementById('trackerAge') ? document.getElementById('trackerAge').value : '';
       const sortF = document.getElementById('trackerSort') ? document.getElementById('trackerSort').value : 'date_desc';
+      const stageF = document.getElementById('trackerStage')?.value || '';
+      const modeF = document.getElementById('trackerWorkMode')?.value || '';
+      const cvF = document.getElementById('trackerCv')?.value || '';
 
       const trackedStatuses = new Set(['applied', 'interview', 'offer', 'rejected']);
       const trackedAll = trackerAllJobs.filter(j => trackedStatuses.has(j.status));
       const trackedTotal = trackedAll.length;
+      const cvSel = document.getElementById('trackerCv');
+      if (cvSel) {
+        const cvCounts = new Map();
+        trackedAll.forEach(j => { const c = String(j.cv_used || '').trim(); if (c) cvCounts.set(c, (cvCounts.get(c) || 0) + 1); });
+        if (cvF && !cvCounts.has(cvF)) cvCounts.set(cvF, 0);
+        cvSel.innerHTML = `<option value="">${esc(t('opt_all_cvs'))}</option>` + [...cvCounts.entries()].sort((a, b) => b[1] - a[1])
+          .map(([c, n]) => `<option value="${esc(c)}">${esc(c.split(/[\\/]/).pop())} (${n})</option>`).join('');
+        cvSel.value = cvF;
+      }
       const nowMs = Date.now();
       const recentEventJobIds48h = new Set(
         (trackerEventsCache || [])
@@ -7151,7 +7390,13 @@
       const all = trackedAll.filter(j => {
         if (!matchesFocus(j, trackerFocus)) return false;
         if (platF && j.platform !== platF) return false;
-        if (q && !`${j.title} ${j.company} ${j.location} ${j.portal_stage || ''} ${j.notes || ''} ${j.hr_name || ''}`.toLowerCase().includes(q)) return false;
+        if (q && !matchesQuery(`${j.title} ${j.company} ${j.location} ${j.platform} ${j.status} ${j.work_mode || ''} ${j.cv_used || ''} ${j.portal_stage || ''} ${j.notes || ''} ${j.hr_name || ''}`, q)) return false;
+        if (stageF && j.status !== stageF) return false;
+        if (cvF && String(j.cv_used || '').trim() !== cvF) return false;
+        if (modeF) {
+          const mode = (j.work_mode || '').toLowerCase();
+          if (modeF === 'remote' ? (mode !== 'remote' && !/remote|wfh/.test(`${j.location} ${j.title}`.toLowerCase())) : mode !== modeF) return false;
+        }
         if (ageF) {
           const meta = formatAppliedMeta(j);
           if (meta.bucket !== ageF) return false;
@@ -7159,7 +7404,14 @@
         return true;
       });
 
-      const hasActiveFilter = Boolean(q || platF || ageF || trackerFocus !== 'all');
+      const hasActiveFilter = Boolean(q || platF || ageF || stageF || modeF || cvF || trackerFocus !== 'all');
+      document.querySelectorAll('#trackerTableWrap th[data-sort-pair]').forEach(th => {
+        const [first, second] = th.dataset.sortPair.split(',');
+        const ind = th.querySelector('.sort-ind');
+        const on = sortF === first || sortF === second;
+        th.setAttribute('aria-sort', on ? (/_asc$/.test(sortF) ? 'ascending' : 'descending') : 'none');
+        if (ind) ind.textContent = on ? (/_asc$/.test(sortF) ? '▲' : '▼') : '';
+      });
       const clrBtn = document.getElementById('btnClearTrackerQuery');
       if (clrBtn) clrBtn.classList.toggle('hidden', !q);
       const rstBtn = document.getElementById('btnResetTrackerFilters');
@@ -7194,8 +7446,23 @@
           const tb = formatAppliedMeta(b).ts || 9e15;
           return ta - tb;
         }
-        if (sortF === 'company_asc') return (a.company || '').localeCompare(b.company || '');
+        const m = /^(company|title|platform)_(asc|desc)$/.exec(sortF);
+        if (m) return String(a[m[1]] || '').localeCompare(String(b[m[1]] || '')) * (m[2] === 'asc' ? 1 : -1) || (b.id || 0) - (a.id || 0);
         if (sortF === 'score_desc') return (b.score || 0) - (a.score || 0);
+        if (sortF === 'score_asc') return (a.score || 0) - (b.score || 0);
+        if (sortF === 'stage_desc' || sortF === 'stage_asc') {
+          const rank = { rejected: 0, applied: 1, interview: 2, offer: 3 };
+          const d = ((rank[b.status] ?? 0) - (rank[a.status] ?? 0)) * (sortF === 'stage_desc' ? 1 : -1);
+          return d || (_hasHrProgress(b) ? 1 : 0) - (_hasHrProgress(a) ? 1 : 0) || _updatedTs(b) - _updatedTs(a);
+        }
+        if (sortF === 'interview_asc') {
+          // Upcoming interviews soonest first, then past ones most recent first, then none.
+          const ts = j => { const v = new Date(j.interview_at || '').getTime(); return Number.isFinite(v) ? v : null; };
+          const ia = ts(a), ib = ts(b), now = Date.now();
+          const key = v => v === null ? [2, 0] : v >= now ? [0, v] : [1, -v];
+          const ka = key(ia), kb = key(ib);
+          return ka[0] - kb[0] || ka[1] - kb[1] || (b.id || 0) - (a.id || 0);
+        }
         // Default: date_desc (newest applied first, fallback id desc)
         const ta = formatAppliedMeta(a).ts;
         const tb = formatAppliedMeta(b).ts;

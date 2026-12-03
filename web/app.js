@@ -117,6 +117,15 @@
       sort_updated: "Terakhir diperbarui",
       sort_hr: "Progres HR",
       sort_applied: "Terbaru dilamar",
+      sort_applied_asc: "Terlama dilamar",
+      sort_stage: "Tahap terjauh",
+      sort_score: "Skor tertinggi",
+      sort_company: "Perusahaan A–Z",
+      sort_title: "Judul A–Z",
+      sort_match: "Paling cocok",
+      sort_newest: "Terbaru ditemukan",
+      sort_posted: "Baru diposting",
+      sort_applicants: "Pelamar paling sedikit",
       mode_board: "Papan",
       mode_list: "Daftar",
       all_platforms: "Semua platform",
@@ -410,6 +419,15 @@
       sort_updated: "Recently updated",
       sort_hr: "HR Progress",
       sort_applied: "Newest applied",
+      sort_applied_asc: "Oldest applied",
+      sort_stage: "Furthest stage",
+      sort_score: "Best score",
+      sort_company: "Company A–Z",
+      sort_title: "Title A–Z",
+      sort_match: "Best match",
+      sort_newest: "Newest found",
+      sort_posted: "Recently posted",
+      sort_applicants: "Fewest applicants",
       mode_board: "Board",
       mode_list: "List",
       all_platforms: "All platforms",
@@ -708,6 +726,7 @@
       queueSearch: "",
       queuePlatform: "all",
       queueHideGhost: false,
+      queueSort: "match",
     },
   };
 
@@ -1383,12 +1402,14 @@
       if (q && typeof q === "object") {
         state.filters.queuePlatform = q.queuePlatform || "all";
         state.filters.queueHideGhost = Boolean(q.queueHideGhost);
+        state.filters.queueSort = q.queueSort || "match";
       }
     } catch (_) {}
     if ($("trackerPlatform")) $("trackerPlatform").value = state.filters.trackerPlatform;
     if ($("trackerSort")) $("trackerSort").value = state.filters.trackerSort;
     if ($("queuePlatform")) $("queuePlatform").value = state.filters.queuePlatform;
     if ($("queueHideGhost")) $("queueHideGhost").checked = state.filters.queueHideGhost;
+    if ($("queueSort")) $("queueSort").value = state.filters.queueSort;
   }
 
   // ---------------- Synced Preferences (shared with Desktop via data/prefs.json, per-key LWW) ----------------
@@ -1455,6 +1476,7 @@
         JSON.stringify({
           queuePlatform: state.filters.queuePlatform,
           queueHideGhost: state.filters.queueHideGhost,
+          queueSort: state.filters.queueSort,
         })
       );
       setPref("web.queue_default_filter", localStorage.getItem(filterStorageKey("queue")));
@@ -2645,10 +2667,7 @@
       if (state.filters.trackerFocus === "active30" && daysSince(j.applied_at || j.updated_at) > 30) return false;
       if (state.filters.trackerFocus === "hr" && j.status !== "interview" && j.status !== "offer" && Sync.cloudStagePriority(j.portal_stage) < 1) return false;
       if (state.filters.trackerFocus === "upd7" && daysSince(j.updated_at) > 7) return false;
-      if (q) {
-        const hay = `${j.title} ${j.company} ${j.portal_stage} ${j.notes} ${j.location}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
+      if (q && !matchesQuery(`${j.title} ${j.company} ${j.portal_stage} ${j.notes} ${j.location} ${j.platform} ${j.hr_name || ""} ${j.cv_used || ""}`, q)) return false;
       return true;
     });
 
@@ -2656,6 +2675,16 @@
       list.sort((a, b) => Sync.cloudStagePriority(b.portal_stage) - Sync.cloudStagePriority(a.portal_stage) || String(b.updated_at || "").localeCompare(String(a.updated_at || "")));
     } else if (state.filters.trackerSort === "applied") {
       list.sort((a, b) => String(b.applied_at || b.updated_at || "").localeCompare(String(a.applied_at || a.updated_at || "")));
+    } else if (state.filters.trackerSort === "applied_asc") {
+      list.sort((a, b) => String(a.applied_at || a.updated_at || "\uffff").localeCompare(String(b.applied_at || b.updated_at || "\uffff")));
+    } else if (state.filters.trackerSort === "stage") {
+      const rank = { offer: 4, interview: 3, applied: 2, shortlisted: 1, rejected: 0, archived: 0 };
+      list.sort((a, b) => (rank[b.status] ?? 0) - (rank[a.status] ?? 0) || Sync.cloudStagePriority(b.portal_stage) - Sync.cloudStagePriority(a.portal_stage) || String(b.updated_at || "").localeCompare(String(a.updated_at || "")));
+    } else if (state.filters.trackerSort === "score") {
+      list.sort((a, b) => Number(b.score || 0) - Number(a.score || 0));
+    } else if (state.filters.trackerSort === "company" || state.filters.trackerSort === "title") {
+      const k = state.filters.trackerSort;
+      list.sort((a, b) => String(a[k] || "").localeCompare(String(b[k] || "")));
     } else {
       list.sort((a, b) => String(b.updated_at || "").localeCompare(String(a.updated_at || "")));
     }
@@ -2737,6 +2766,33 @@
     }
   }
 
+  // "react -senior": every plain word must appear; "-word" excludes.
+  function matchesQuery(hay, q) {
+    const low = String(hay || "").toLowerCase();
+    return String(q || "").toLowerCase().split(/\s+/).filter((w) => w && w !== "-")
+      .every((w) => (w.length > 1 && w[0] === "-" ? !low.includes(w.slice(1)) : low.includes(w)));
+  }
+
+  function queueComparator(mode) {
+    const byMatch = (a, b) => (b.status === "shortlisted" ? 1 : 0) - (a.status === "shortlisted" ? 1 : 0) || Number(b.score || 0) - Number(a.score || 0);
+    const intelNum = (j, key) => {
+      const it = Sync.parseIntel(j.intel_json);
+      const v = it && it[key] !== null && it[key] !== undefined && it[key] !== "" ? Number(it[key]) : NaN;
+      return Number.isFinite(v) && v >= 0 && v < 9999 ? v : null;
+    };
+    if (mode === "posted" || mode === "applicants") {
+      const key = mode === "posted" ? "posted_days" : "applicants_num";
+      return (a, b) => {
+        const va = intelNum(a, key), vb = intelNum(b, key);
+        if (va === null || vb === null) return (va === null) - (vb === null) || byMatch(a, b);
+        return va - vb || byMatch(a, b);
+      };
+    }
+    if (mode === "newest") return (a, b) => String(b.discovered_at || "").localeCompare(String(a.discovered_at || "")) || byMatch(a, b);
+    if (mode === "company" || mode === "title") return (a, b) => String(a[mode] || "").localeCompare(String(b[mode] || "")) || byMatch(a, b);
+    return byMatch;
+  }
+
   function renderQueue() {
     const baseQueue = state.jobs.filter((j) => j.status === "new" || j.status === "shortlisted");
     const q = state.filters.queueSearch.trim().toLowerCase();
@@ -2747,13 +2803,10 @@
           const intel = Sync.parseIntel(j.intel_json);
           if (intel && intel.ghostRisk) return false;
         }
-        if (q) {
-          const hay = `${j.title} ${j.company} ${j.location} ${j.match_reason}`.toLowerCase();
-          if (!hay.includes(q)) return false;
-        }
+        if (q && !matchesQuery(`${j.title} ${j.company} ${j.location} ${j.match_reason} ${j.platform} ${j.salary || ""} ${j.work_mode || ""}`, q)) return false;
         return true;
       })
-      .sort((a, b) => (b.status === "shortlisted" ? 1 : 0) - (a.status === "shortlisted" ? 1 : 0) || Number(b.score || 0) - Number(a.score || 0));
+      .sort(queueComparator(state.filters.queueSort));
 
     $("queueCountText").textContent = tf("queue_count", { n: list.length, total: baseQueue.length });
     const wrap = $("queueJobList");
@@ -3381,6 +3434,10 @@
 
     $("queueSearch").addEventListener("input", (e) => {
       state.filters.queueSearch = e.target.value;
+      renderQueue();
+    });
+    $("queueSort").addEventListener("change", (e) => {
+      state.filters.queueSort = e.target.value;
       renderQueue();
     });
     $("queuePlatform").addEventListener("change", (e) => {

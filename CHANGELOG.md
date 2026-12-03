@@ -4,6 +4,11 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.12.2] - 2026-12-03
+
+### Added
+- **Expanded Sort Controls (Desktop Studio & Web Companion):** Added full sorting options for Applications (`Oldest applied`, `Furthest stage`, `Best score`, `Company A–Z`, `Title A–Z`) and Job Queue (`Best match`, `Newest found`, `Recently posted`, `Fewest applicants`, `Company A–Z`, `Title A–Z`) with EN/ID i18n parity across `jobauto/studio_ui.html`, `web/index.html`, and `web/app.js`, plus updated Service Worker cache (`jobauto-companion-v11`).
+
 ## [2.12.1] - 2026-12-03
 
 ### Fixed
