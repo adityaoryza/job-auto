@@ -4,6 +4,11 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.12.3] - 2026-12-03
+
+### Improved
+- **Desktop Studio UX, Accessibility & i18n Polish (`jobauto/studio_ui.html`):** Refined navigation rail contrast, inline scan panel disclosure, segmented control active states, checkbox focus rings, collapsed-by-default Dev OAuth disclosure, localized Kanban "Load more" and saving states, and custom `<select>` handling for hidden legacy options.
+
 ## [2.12.2] - 2026-12-03
 
 ### Added
