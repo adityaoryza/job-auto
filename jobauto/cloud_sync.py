@@ -195,14 +195,36 @@ def _read_json(p: Path, default: Any) -> Any:
         return default
 
 
+_JSON_WRITE_LOCKS: dict[str, threading.Lock] = {}
+_JSON_WRITE_LOCKS_GUARD = threading.Lock()
+
+
+def _json_write_lock(p: Path) -> threading.Lock:
+    key = str(p.resolve())
+    with _JSON_WRITE_LOCKS_GUARD:
+        lock = _JSON_WRITE_LOCKS.get(key)
+        if lock is None:
+            lock = threading.Lock()
+            _JSON_WRITE_LOCKS[key] = lock
+        return lock
+
+
 def _write_json(p: Path, data: Any) -> None:
     p.parent.mkdir(parents=True, exist_ok=True)
-    # Unique temp name per writer: concurrent writers must never rename each other's half-written file
+    # Unique temp name per writer + per-path lock & brief PermissionError retry for Windows NTFS
     fd, tmp = tempfile.mkstemp(prefix=f".{p.name}.", suffix=".tmp", dir=p.parent)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
             fh.write(json.dumps(data, indent=2, ensure_ascii=False))
-        os.replace(tmp, p)
+        with _json_write_lock(p):
+            for attempt in range(10):
+                try:
+                    os.replace(tmp, p)
+                    break
+                except PermissionError:
+                    if attempt == 9:
+                        raise
+                    time.sleep(0.01 * (attempt + 1))
     except BaseException:
         Path(tmp).unlink(missing_ok=True)
         raise

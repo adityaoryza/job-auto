@@ -14,6 +14,8 @@ if not os.environ.get("JOBAUTO_TEST_DATA_DIR"):
 
 import datetime as dt
 import json
+import sys
+import types
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -231,7 +233,13 @@ class SpawnRefCountTests(unittest.TestCase):
             pw.__enter__.return_value.chromium.connect_over_cdp.side_effect = RuntimeError("cdp down")
         else:
             pw.__enter__.return_value.chromium.connect_over_cdp.return_value.new_browser_cdp_session.return_value = sess
-        with mock.patch("playwright.sync_api.sync_playwright", return_value=pw), mock.patch.object(
+        fake_sync_api = types.ModuleType("playwright.sync_api")
+        fake_sync_api.sync_playwright = mock.Mock(return_value=pw)
+        fake_pw_pkg = types.ModuleType("playwright")
+        fake_pw_pkg.sync_api = fake_sync_api
+        with mock.patch.dict(
+            sys.modules, {"playwright": fake_pw_pkg, "playwright.sync_api": fake_sync_api}
+        ), mock.patch.object(
             B, "is_cdp_alive", return_value=True
         ), mock.patch.object(B, "_stop_debug_profile") as kill:
             out = B._close_spawned_browser("http://localhost:9222", "chrome-job-auto", timeout_sec=0.3)

@@ -4,6 +4,12 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.12.1] - 2026-12-03
+
+### Fixed
+- **Windows Concurrent JSON Write Safety (`jobauto/cloud_sync.py`):** Added per-path write lock and bounded `PermissionError` retry around `os.replace()` in `_write_json()` so concurrent writers never hit Windows NTFS `Access is denied` errors.
+- **CI Test Portability (`tests/test_background_intel.py`):** Mocked `playwright.sync_api` via `sys.modules` in `_close_with_windows()` so unit tests pass cleanly in CI environments without `playwright` installed.
+
 ## [2.12.0] - 2026-12-03
 
 ### Added
