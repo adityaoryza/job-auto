@@ -2340,5 +2340,17 @@ class TestTrackerAndStudioApi(unittest.TestCase):
             self.assertEqual(restored["rating"], 4.3)
 
 
+class UnwrapLinkedinRedirectTests(unittest.TestCase):
+    def test_only_http_targets_are_unwrapped(self) -> None:
+        from jobauto.sync_status import _unwrap_linkedin_redirect
+
+        ok = "https://www.linkedin.com/safety/go/?url=https%3A%2F%2Facme.com%2Fjobs&trk=x"
+        self.assertEqual(_unwrap_linkedin_redirect(ok), "https://acme.com/jobs")
+        bad = "https://www.linkedin.com/safety/go/?url=javascript%3Aalert(1)"
+        self.assertEqual(_unwrap_linkedin_redirect(bad), bad)
+        data = "https://www.linkedin.com/safety/go/?url=data%3Atext%2Fhtml%2C%3Cscript%3E"
+        self.assertEqual(_unwrap_linkedin_redirect(data), data)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -2144,8 +2144,10 @@ def _unwrap_linkedin_redirect(url: str) -> str:
 
         q = parse_qs(urlparse(u).query)
         target = (q.get("url") or [""])[0]
-        if target:
-            return unquote(target).strip()
+        target = unquote(target).strip() if target else ""
+        # Only accept http(s) targets; a javascript:/data: payload keeps the original LinkedIn URL.
+        if urlparse(target).scheme.lower() in ("http", "https"):
+            return target
     return u
 
 

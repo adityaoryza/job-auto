@@ -19,4 +19,24 @@
     cursor: wait;
     pointer-events: none;
   }
+  /* Placeholders must stay >=4.5:1: zinc-500 on white, zinc-400 on the graphite dark inputs. */
+  input::placeholder,
+  textarea::placeholder {
+    color: #71717a;
+    opacity: 1;
+  }
+  .dark input::placeholder,
+  .dark textarea::placeholder {
+    color: #a1a1aa;
+  }
+}
+
+/* The PWA (web/) shares this stylesheet but is not in Tailwind's content scan; keep the
+   small sizes it still uses now that the desktop Studio no longer does. Outside @layer so
+   Tailwind never purges them. */
+.text-\[10px\] {
+  font-size: 10px;
+}
+.text-\[10\.5px\] {
+  font-size: 10.5px;
 }

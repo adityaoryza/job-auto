@@ -1,4 +1,4 @@
-const CACHE_NAME = "jobauto-companion-v8";
+const CACHE_NAME = "jobauto-companion-v9";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -10,6 +10,9 @@ const APP_SHELL = [
   "./icon.svg",
   "./icon-192.png",
   "./icon-512.png",
+  "./icon-maskable-192.png",
+  "./icon-maskable-512.png",
+  "./vendor/jszip.min.js",
 ];
 
 self.addEventListener("install", (event) => {
@@ -40,6 +43,7 @@ self.addEventListener("fetch", (event) => {
         }
         return resp;
       })
-      .catch(() => caches.match(req).then((cached) => cached || caches.match("./index.html")))
+      // App-shell fallback only for page navigations; a missing script/image must not receive HTML.
+      .catch(() => caches.match(req).then((cached) => cached || (req.mode === "navigate" ? caches.match("./index.html") : Response.error())))
   );
 });

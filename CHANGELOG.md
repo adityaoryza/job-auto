@@ -4,6 +4,15 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.11.1] - 2026-12-03
+
+### Improved
+- **Desktop Studio & Web Companion UI/UX & Accessibility Polish**: Updated `studio.css`, `studio.input.css`, `studio_ui.html`, and `web/` with WCAG-compliant placeholder contrast (`>=4.5:1`), refined typography/spacing, and enhanced Web Companion components.
+- **Offline-First PWA Assets**: Vendored `web/vendor/jszip.min.js` locally (zero external CDN dependency for ZIP parsing/sync) and added dedicated maskable PWA icons (`icon-maskable-192.png`, `icon-maskable-512.png`) with updated Service Worker & manifest.
+
+### Fixed
+- **Security Hardening (`_unwrap_linkedin_redirect`)**: Restricted LinkedIn redirect unwrapping strictly to `http://` and `https://` targets (ignoring `javascript:` / `data:` payloads), backed by unit test coverage.
+
 ## [2.11.0] - 2026-12-02
 
 ### Added
