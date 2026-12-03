@@ -1,0 +1,16 @@
+name = "jobauto-token-relay"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+# Exact origin(s) of the Web Companion, comma-separated (e.g. the GitHub Pages URL).
+ALLOWED_ORIGIN = "https://YOUR-USER.github.io"
+# The same "Web application" OAuth client ID the Web Companion uses.
+GOOGLE_CLIENT_ID = "YOUR_CLIENT_ID.apps.googleusercontent.com"
+
+# Create with: npx wrangler kv namespace create SESSIONS   (then paste the id below)
+[[kv_namespaces]]
+binding = "SESSIONS"
+id = "PASTE_KV_NAMESPACE_ID"
+
+# Secret (never in this file): npx wrangler secret put GOOGLE_CLIENT_SECRET

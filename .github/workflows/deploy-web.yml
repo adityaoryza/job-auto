@@ -34,11 +34,13 @@ jobs:
         env:
           WEB_CLIENT_ID: ${{ secrets.JOBAUTO_GOOGLE_WEB_CLIENT_ID }}
           FALLBACK_CLIENT_ID: ${{ secrets.JOBAUTO_GOOGLE_CLIENT_ID }}
+          TOKEN_RELAY_URL: ${{ secrets.JOBAUTO_TOKEN_RELAY_URL }}
         run: |
           CID="${WEB_CLIENT_ID:-$FALLBACK_CLIENT_ID}"
           cat > web/config.js <<EOF
           window.JOBAUTO_WEB_CONFIG = {
             googleClientId: "${CID}",
+            tokenRelayUrl: "${TOKEN_RELAY_URL}",
             appVersion: "1.0.0",
           };
           EOF

@@ -55,58 +55,66 @@
 
   const I18N = {
     id: {
+      push_title: "Notifikasi HP",
+      push_desc: "Kabar dari HR, pengingat wawancara, dan lowongan baru langsung ke HP ini. Dikirim oleh Desktop.",
+      push_on: "Aktifkan notifikasi",
+      push_off: "Matikan notifikasi",
+      push_on_hint: "Aktif di HP ini. Desktop harus menyala agar notifikasi terkirim.",
+      push_unsupported: "Browser ini tidak mendukung notifikasi.",
+      push_ios_hint: "Di iPhone: tekan Bagikan lalu Tambah ke Layar Utama, buka dari ikon itu, lalu aktifkan di sini.",
+      toast_push_on: "Notifikasi aktif. Berlaku setelah sync berikutnya.",
+      toast_push_off: "Notifikasi dimatikan untuk HP ini.",
+      toast_push_denied: "Izin notifikasi ditolak. Ubah di pengaturan browser.",
+      toast_push_need_desktop: "Buka Job-Auto Desktop dan sync sekali dulu, lalu coba lagi.",
+      toast_push_failed: "Gagal mengaktifkan notifikasi: {e}",
+      toast_relay_short_session: "Masuk berhasil, tapi sesi hanya 1 jam. Keluar lalu masuk lagi agar tetap masuk.",
       sec_workflow: "Menu Utama",
-      nav_tracker: "Lamaran Saya",
-      nav_queue: "Hari Ini · Lamar",
-      nav_setup: "Profil & Sync",
-      welcome_title: "Hubungkan Google Drive untuk sync dengan Desktop",
-      welcome_desc: "Membaca & menggabungkan snapshot appDataFolder privat langsung dari browser. Otomasi berjalan di Desktop saat online.",
+      nav_tracker: "Lamaran",
+      nav_queue: "Antrean",
+      nav_setup: "Pengaturan",
+      welcome_title: "Hubungkan Google Drive",
+      welcome_desc: "Masuk dengan akun Google yang sama seperti di Desktop. Lamaran dan kabar dari HR akan muncul di sini, tersimpan privat di Google Drive-mu.",
       sign_in_google: "Masuk dengan Google",
-      try_demo: "Data Demo",
-      import_zip: "Buka ZIP Lokal",
+      try_demo: "Muat data demo",
+      import_zip: "Buka file ZIP",
       export_zip: "Unduh ZIP",
-      clear_cache: "Hapus Cache",
-      stat_active: "Aktif ≤30h",
+      clear_cache: "Hapus data di perangkat ini",
+      stat_active: "Aktif (30 hari)",
       stat_interview: "Wawancara",
-      stat_response: "Respons 30h",
-      stat_queue: "Antrean Siap",
-      remote_title: "Kontrol Jarak Jauh Desktop",
-      remote_sync: "Sync Jarak Jauh",
-      remote_search: "Cari Lowongan di Desktop",
-      recent_updates: "Pembaruan Terbaru",
-      mark_read: "Tandai Dibaca",
-      save_default: "Jadikan Default",
-      hide_ghost: "Sembunyikan Risiko Ghost",
-      sync_now: "Sync Sekarang",
-      sign_out: "Keluar",
-      active_profile: "Snapshot Profil Aktif",
-      oauth_hint: "Otomatis dari konfigurasi deploy. Kosongkan untuk pakai Web Client ID bawaan, atau isi kustom di bawah.",
-      oauth_guide_btn: "Panduan Setup OAuth",
-      local_tools: "Cache Offline & ZIP Lokal",
-      open_job: "Buka Lowongan",
-      queue_intel: "Ambil Intel (Desktop)",
+      stat_response: "Respons (30 hari)",
+      stat_queue: "Siap dilamar",
+      remote_title: "Desktop",
+      remote_sync: "Cek portal sekarang",
+      remote_search: "Minta Desktop cari lowongan",
+      mark_read: "Tandai semua dibaca",
+      save_default: "Jadikan default",
+      hide_ghost: "Sembunyikan lowongan basi",
+      sync_now: "Sync sekarang",
+      sign_out: "Keluar dari akun",
+      active_profile: "Profil",
+      oauth_hint: "Kosongkan untuk memakai ID bawaan. Isi hanya jika kamu memakai project Google Cloud sendiri.",
+      oauth_guide_btn: "Panduan setup OAuth",
+      local_tools: "File data",
+      open_job: "Buka lowongan",
       check_company: "Cek Perusahaan",
-      interview_date: "Jadwal Wawancara",
-      hr_name: "Nama HR / Rekruter",
-      interview_link: "Link Meeting / Lokasi",
+      interview_date: "Jadwal wawancara",
+      hr_name: "Nama HR / rekruter",
+      interview_link: "Link meeting / lokasi",
       notes: "Catatan",
-      save_changes: "Simpan Perubahan",
-      job_desc: "Deskripsi Lowongan",
-      view_tracker: "Lamaran Saya",
+      save_changes: "Simpan",
+      job_desc: "Deskripsi lowongan",
+      view_tracker: "Lamaran",
       view_queue: "Antrean",
-      view_setup: "Profil & Sync",
-      mob_tracker: "Lamaran",
-      mob_queue: "Antrean",
-      mob_setup: "Sync",
-      desktop_remote: "Remote Desktop",
-      btn_sync: "Sync",
-      btn_search: "Cari",
-      install_pwa: "Pasang Aplikasi",
-      aria_lang: "Ganti bahasa (EN / ID)",
+      view_setup: "Pengaturan",
+      desktop_remote: "Desktop",
+      btn_sync: "Cek portal",
+      btn_search: "Cari lowongan",
+      install_pwa: "Pasang aplikasi",
+      aria_lang: "Ganti bahasa (Indonesia / English)",
+      rail_today: "{n} kabar baru dari HR",
+      f_all: "Semua fokus",
       aria_theme: "Ganti tema terang / gelap",
-      aria_menu: "Buka menu",
       aria_close: "Tutup",
-      sign_in_short: "Masuk",
       ph_tracker_search: "Cari peran, perusahaan, catatan",
       aria_tracker_search: "Filter lamaran",
       ph_queue_search: "Cari peran, perusahaan, lokasi",
@@ -115,33 +123,82 @@
       aria_sort: "Urutkan",
       aria_status: "Status lamaran",
       sort_updated: "Terakhir diperbarui",
-      sort_hr: "Progres HR",
       sort_applied: "Terbaru dilamar",
-      sort_applied_asc: "Terlama dilamar",
       sort_stage: "Tahap terjauh",
       sort_score: "Skor tertinggi",
-      sort_company: "Perusahaan A–Z",
-      sort_title: "Judul A–Z",
       sort_match: "Paling cocok",
       sort_newest: "Terbaru ditemukan",
       sort_posted: "Baru diposting",
       sort_applicants: "Pelamar paling sedikit",
+      opt_actionable: "Siap dilamar (baru + disimpan)",
+      opt_new_only: "Hanya baru",
+      sort_sal_desc: "Gaji tertinggi",
+      more_filters: "Filter lainnya",
+      aria_work_mode: "Filter sistem kerja",
+      opt_all_modes: "Semua sistem kerja",
+      aria_location: "Filter lokasi",
+      opt_all_locs: "Semua lokasi",
+      aria_sal_target: "Filter gaji vs target",
+      opt_sal_any: "Semua gaji vs target",
+      opt_sal_meets: "Sesuai target (dalam rentang/di atas)",
+      opt_sal_above: "Di atas target",
+      opt_sal_in_range: "Dalam rentang target",
+      opt_sal_below: "Di bawah target",
+      opt_sal_unknown: "Tanpa info gaji",
+      aria_posted: "Filter tanggal posting",
+      opt_posted_any: "Diposting kapan saja",
+      opt_posted_1: "Diposting ≤ 24 jam",
+      opt_posted_3: "Diposting ≤ 3 hari",
+      opt_posted_7: "Diposting ≤ 7 hari",
+      opt_posted_14: "Diposting ≤ 14 hari",
+      opt_posted_30: "Diposting ≤ 30 hari",
+      aria_applicants: "Filter jumlah pelamar",
+      opt_appl_any: "Semua jumlah pelamar",
+      opt_appl_10: "< 10 pelamar",
+      opt_appl_50: "< 50 pelamar",
+      opt_appl_100: "< 100 pelamar",
+      ph_min_score: "Skor min",
+      aria_min_score: "Skor kecocokan minimum",
+      has_salary: "Ada info gaji",
+      easy_apply_only: "Hanya Easy Apply",
+      hide_dupes: "Sembunyikan duplikat",
+      hide_low_sal: "Sembunyikan gaji di bawah target",
+      reset_filter: "Reset",
+      reset: "Reset",
+      aria_round: "Filter tahap wawancara",
+      opt_all_rounds: "Semua tahap wawancara",
+      preset_all: "Semua",
+      preset_early: "Pelamar awal",
+      preset_fresh: "Baru 24 jam",
+      preset_lowcomp: "Persaingan rendah",
+      preset_easy: "Easy Apply",
+      preset_paid: "Gaji sesuai",
+      preset_remote: "Remote",
+      aria_cv: "Filter CV",
+      opt_all_cvs: "Semua CV",
+      sort_interview: "Interview terdekat",
+      noise_dup: "{n} duplikat",
+      noise_elsewhere: "{n} sudah dilamar",
+      noise_low: "{n} gaji < target",
+      noise_ghost: "{n} basi",
+      noise_hidden: "disembunyikan",
+      no_match_queue: "Tidak ada lowongan yang cocok dengan filter ini.",
       mode_board: "Papan",
       mode_list: "Daftar",
       all_platforms: "Semua platform",
       st_all: "Semua",
       st_new: "Baru",
-      st_shortlisted: "Shortlist",
+      st_shortlisted: "Disimpan",
       st_applied: "Dilamar",
       st_interview: "Wawancara",
       st_offer: "Tawaran",
       st_rejected: "Ditolak",
       st_archived: "Diarsipkan",
       st_skipped: "Dilewati",
-      f_active30: "Aktif ≤30h",
-      f_hr: "Progres HR",
-      f_upd7: "Diperbarui 7h",
-      setup_desktop_hint: "Perintah berjalan otomatis saat Desktop online (≤20 detik).",
+      f_active30: "Aktif 30 hari",
+      f_hr: "Ada balasan HR",
+      f_upd7: "Diperbarui 7 hari",
+      setup_desktop_hint: "Permintaan dijalankan saat Desktop online (dalam 20 detik).",
       oauth_title: "Google OAuth Web Client ID",
       ph_oauth: "Otomatis (bawaan) atau tempel Client ID kustom...",
       save: "Simpan",
@@ -155,9 +212,9 @@
       drive_sync: "Google Drive Sync",
       connected: "Terhubung",
       offline: "Offline",
-      drive_cloud_sync: "Google Drive Cloud Sync",
-      private_free: "Privat & Gratis · appDataFolder",
-      private_appdata: "appDataFolder privat",
+      drive_cloud_sync: "Google Drive",
+      private_free: "Privat, di Google Drive-mu sendiri",
+      private_appdata: "Google Drive",
       default_profile: "Default",
       rail_ready: "{n} siap dilamar",
       rail_tracked: "{n} lamaran dipantau",
@@ -172,31 +229,33 @@
       rail_desk_online: "Desktop online",
       rail_desk_idle: "Desktop idle",
       rail_desk_standby: "Desktop siaga",
-      queued: "Antrean: {list}",
-      q_sync: "Sync",
-      q_search: "Cari",
-      q_intel: "{n} Intel",
-      no_updates: "Belum ada pembaruan status.",
+      queued: "Menunggu Desktop: {list}",
+      q_sync: "cek portal",
+      q_search: "cari lowongan",
+      q_intel: "{n} info",
+      no_updates: "Belum ada kabar baru dari HR.",
       no_jobs: "Kosong",
       no_match: "Tidak ada lamaran yang cocok dengan filter ini.",
       queue_count: "{n} / {total} lowongan di antrean",
-      queue_empty: "Antrean kosong. Pakai Cari Lowongan di Desktop untuk mencari dari Desktop.",
-      act_shortlist: "Shortlist",
-      act_intel: "Intel",
+      queue_empty: "Antrean kosong. Minta Desktop mencari lowongan baru.",
+      act_shortlist: "Simpan",
+      enrich: "Lengkapi info",
+      enrich_visible: "Lengkapi info yang tampil",
+      toast_enrich_none: "Semua yang tampil sudah punya info lengkap.",
       act_skip: "Lewati",
       act_open: "Buka",
       unknown_company: "Tidak diketahui",
-      badge_ghosted: "Ghosting ({n}h)",
-      badge_ghost_risk: "Risiko Ghost",
-      badge_intel_queued: "Intel Diantrekan",
+      badge_ghosted: "Tanpa kabar {n} hari",
+      badge_ghost_risk: "Mungkin basi",
+      badge_intel_queued: "Menunggu Desktop",
       move_interview: "Wawancara",
       move_archive: "Arsipkan",
       move_offer: "Tawaran",
       toast_moved: "Dipindah ke {s}",
       toast_updated_from: "Diperbarui dari {d}",
-      toast_shortlisted: "Ditambahkan ke Shortlist",
+      toast_shortlisted: "Disimpan untuk nanti",
       toast_skipped: "Lowongan dilewati",
-      intel_title: "Laporan Intel Lowongan",
+      intel_title: "Info lowongan",
       intel_insights: "Wawasan",
       ins_reposted_gap: "Diposting ulang: pertama tayang {n} hari sebelum lowongan saat ini ({date})",
       ins_reposted: "Lowongan diposting ulang",
@@ -276,40 +335,40 @@
       intel_applicants: "Pelamar",
       intel_posted: "Diposting",
       intel_available: "Data intel tersedia.",
-      intel_queued: "Masuk antrean Ambil Intel di Desktop.",
-      intel_none: "Belum ada intel. Klik Ambil Intel (Desktop) di atas.",
-      co_title: "Cek Reputasi Perusahaan",
+      intel_queued: "Ditambahkan ke antrean Desktop.",
+      intel_none: "Belum ada info detail. Tekan Lengkapi info di atas.",
+      co_title: "Reputasi perusahaan",
       co_salary: "Estimasi Gaji",
       co_score: "Skor {n}/100",
-      co_queued: "Masuk antrean Cek Perusahaan di Desktop.",
-      co_none: "Belum dicek. Klik Cek Perusahaan di atas untuk memindai ulasan publik & kisaran gaji.",
+      co_queued: "Ditambahkan ke antrean Desktop.",
+      co_none: "Belum dicek. Tekan Lengkapi info di atas untuk mencari ulasan publik dan kisaran gaji.",
       v_green: "Aman",
       v_mixed: "Campuran · Cek",
       v_red: "Waspada",
       v_unknown: "Belum Dinilai",
       no_desc: "Belum ada deskripsi lowongan.",
-      toast_saved_syncing: "Tersimpan & sedang sync...",
+      toast_saved_syncing: "Tersimpan",
       cancel: "Batal",
       pill_syncing: "Sinkronisasi...",
       pill_saving: "Menyimpan...",
       pill_synced: "Tersinkron",
-      pill_empty: "Terhubung (Kosong)",
+      pill_empty: "Terhubung (kosong)",
       pill_sync_error: "Gagal Sync",
       pill_push_error: "Gagal Simpan",
       pill_saved_offline: "Tersimpan Offline",
       pill_saving_soon: "Segera disimpan...",
-      pill_cached: "Cache",
+      pill_cached: "Data di perangkat",
       pill_offline: "Offline",
-      pill_demo: "Mode Demo",
-      pill_zip: "ZIP Lokal",
-      pill_reconnect: "Hubungkan Ulang",
-      toast_no_backup: "Belum ada backup di Google Drive. Klik Sync di Desktop dulu.",
+      pill_demo: "Mode demo",
+      pill_zip: "File ZIP",
+      pill_reconnect: "Masuk ulang",
+      toast_no_backup: "Belum ada data di Google Drive. Jalankan Sync di Desktop dulu.",
       toast_sync_failed: "Sync gagal: {e}",
       toast_push_failed: "Gagal simpan ke Drive: {e}",
       toast_gis_loading: "Google Identity Services masih dimuat, coba lagi dalam 2 detik.",
       toast_signin_failed: "Masuk Google gagal: {e}",
       toast_oauth_error: "Error OAuth: {e}",
-      toast_no_public_url: "Lowongan ini belum punya URL publik (jalankan Sync Portal dulu).",
+      toast_no_public_url: "Lowongan ini belum punya link publik. Jalankan cek portal di Desktop dulu.",
       toast_copied: "Disalin: {s}",
       toast_client_saved: "Web Client ID kustom tersimpan",
       toast_client_builtin: "Memakai Web Client ID bawaan",
@@ -318,8 +377,8 @@
       toast_export_failed: "Ekspor gagal: {e}",
       toast_demo_loaded: "Data demo dimuat",
       toast_signed_out: "Berhasil keluar",
-      toast_cache_cleared: "Cache lokal dihapus",
-      toast_marked_read: "Semua ditandai dibaca",
+      toast_cache_cleared: "Data di perangkat ini dihapus",
+      toast_marked_read: "Semua kabar ditandai dibaca",
       toast_reconnect: "Sesi Google berakhir. Hubungkan ulang untuk lanjut sync. Perubahanmu tetap tersimpan.",
       btn_reconnect: "Hubungkan Ulang",
       toast_update: "Versi baru tersedia",
@@ -331,84 +390,148 @@
       dp_time: "Jam",
       dp_prev: "Bulan sebelumnya",
       dp_next: "Bulan berikutnya",
-      toast_local_paused: "Sync Drive dijeda di mode ini. Pakai Kembali ke Google Drive untuk melanjutkan.",
+      toast_local_paused: "Sync Drive berhenti di mode ini. Keluar dari mode demo/ZIP untuk sync lagi.",
       err_drive_busy: "File Drive terus berubah, coba lagi sebentar lagi.",
       err_auth: "Sesi Google berakhir",
-      banner_demo: "Mode demo: data contoh, tidak ada yang disinkronkan ke Google Drive.",
-      banner_zip: "Mode ZIP lokal: perubahan hanya di perangkat ini sampai kamu Unduh ZIP.",
-      banner_back: "Kembali ke Google Drive",
+      banner_demo: "Mode demo · data contoh",
+      banner_zip: "File ZIP · hanya di perangkat ini",
       cf_demo_title: "Muat data demo?",
       cf_zip_title: "Buka ZIP lokal?",
-      cf_local_body: "Sync Google Drive dijeda selama data ini tampil, jadi tidak akan pernah diunggah. Pakai Kembali ke Google Drive untuk kembali.",
+      cf_local_body: "Sync Google Drive berhenti selama data ini tampil, jadi data ini tidak pernah diunggah.",
       cf_unsynced: "Perubahan yang belum tersinkron akan hilang.",
       cf_continue: "Lanjutkan",
       cf_profile_title: "Ganti profil?",
       cf_profile_body: "Perubahanmu belum bisa disimpan ke Drive. Mengganti profil akan membuangnya.",
       cf_profile_ok: "Buang & Ganti",
-      cf_clear_title: "Hapus cache lokal?",
+      cf_clear_title: "Hapus data di perangkat ini?",
       cf_clear_body: "Menghapus lowongan profil ini yang tersimpan di perangkat ini. Data di Google Drive tidak terpengaruh.",
       cf_signout_title: "Keluar dari Google?",
       cf_signout_body: "Sync berhenti sampai kamu masuk lagi.",
-      cf_signout_clear: "Hapus juga cache lowongan di perangkat ini",
+      cf_signout_clear: "Hapus juga data lowongan di perangkat ini",
       oauth_step1: "Buka <b>Google Cloud Console{chev}Credentials</b> di <b>Project yang sama dengan Desktop</b>.",
       oauth_step2: "Buat <b>OAuth client ID{chev}Web application</b>.",
       oauth_step3: "Tambahkan Authorized JavaScript origin:",
       copy_origin: "Salin Origin",
       save_sign_in: "Simpan & Masuk",
+      nav_today: "Hari ini",
+      view_today: "Hari ini",
+      welcome_empty_title: "Belum ada data di Google Drive",
+      welcome_empty_desc: "Buka Job-Auto di Desktop lalu jalankan Sync sekali. Setelah itu tekan Sync sekarang.",
+      try_demo_link: "Coba data demo",
+      import_zip_link: "Buka file ZIP",
+      hr_news: "Kabar dari HR",
+      apply_now: "Lamar sekarang",
+      see_queue: "Lihat semua ({n})",
+      aria_status_filter: "Filter status",
+      aria_presets: "Filter cepat",
+      opt_remote: "Remote / WFH",
+      opt_onsite: "Di kantor / WFO",
+      filter_title: "Filter",
+      filter_btn: "Filter",
+      lbl_show: "Tampilkan",
+      lbl_filter_by: "Saring menurut",
+      lbl_more: "Lainnya",
+      apply: "Terapkan",
+      round_psikotes: "Psikotes",
+      round_assessment: "Asesmen",
+      round_tech_test: "Tes teknis",
+      round_hr: "Wawancara HR",
+      round_tech: "Wawancara teknis",
+      round_user: "Wawancara user",
+      round_final: "Wawancara akhir",
+      round_medical: "Cek kesehatan (MCU)",
+      round_interview: "Wawancara",
+      act_applied: "Dilamar",
+      act_applied_long: "Sudah dilamar",
+      toast_applied: "Ditandai sudah dilamar",
+      undo: "Urungkan",
+      ask_applied: "Sudah melamar ke {company}?",
+      btn_mark_applied: "Tandai dilamar",
+      sheet_saved: "Tersimpan",
+      pill_signed_out: "Belum masuk",
+      exit_demo: "Keluar demo",
+      exit_zip: "Tutup ZIP",
+      appearance: "Tampilan",
+      advanced: "Lanjutan",
+      danger_zone: "Zona berbahaya",
+      lang_label: "Bahasa: Indonesia",
+      theme_light: "Tema: terang",
+      theme_dark: "Tema: gelap",
+      summary_line: "{a} aktif · {i} wawancara · respons {r}% (30 hari)",
+      empty_tracker: "Belum ada lamaran. Lamaran yang kamu kirim muncul di sini.",
+      go_queue: "Buka antrean",
+      reset_filters: "Reset filter",
+      today_no_jobs: "Belum ada lowongan siap dilamar.",
+      remote_search_title: "Minta Desktop cari lowongan",
+      remote_search_desc: "Desktop mencari lowongan di latar belakang dengan kata kunci profilmu, atau kata kunci di bawah:",
+      send_to_desktop: "Kirim ke Desktop",
+      remote_sent: "Permintaan terkirim. Desktop menjalankannya dalam 20 detik saat online.",
+      enrich_sent: "Permintaan info {n} lowongan terkirim ke Desktop.",
+      remote_sending: "Mengirim ke Google Drive...",
+      remote_need_signin: "Masuk dengan Google dulu agar permintaan bisa dikirim ke Desktop.",
+      filters_saved: "Filter default tersimpan untuk profil ini.",
     },
     en: {
+      push_title: "Phone notifications",
+      push_desc: "HR replies, interview reminders and new jobs straight to this phone. Sent by Desktop.",
+      push_on: "Turn on notifications",
+      push_off: "Turn off notifications",
+      push_on_hint: "On for this phone. Desktop must be running to send them.",
+      push_unsupported: "This browser does not support notifications.",
+      push_ios_hint: "On iPhone: tap Share, then Add to Home Screen, open it from that icon, then turn this on.",
+      toast_push_on: "Notifications on. They start after the next sync.",
+      toast_push_off: "Notifications off for this phone.",
+      toast_push_denied: "Notification permission denied. Change it in browser settings.",
+      toast_push_need_desktop: "Open Job-Auto Desktop and sync once, then try again.",
+      toast_push_failed: "Could not turn on notifications: {e}",
+      toast_relay_short_session: "Signed in, but only for 1 hour. Sign out and in again to stay signed in.",
       sec_workflow: "Main Menu",
-      nav_tracker: "My Applications",
-      nav_queue: "Today · Apply",
-      nav_setup: "Profile & Sync",
-      welcome_title: "Connect Google Drive to sync with Desktop",
-      welcome_desc: "Reads & merges your private appDataFolder snapshot directly in browser. Automation runs on Desktop when online.",
+      nav_tracker: "Applications",
+      nav_queue: "Queue",
+      nav_setup: "Settings",
+      welcome_title: "Connect Google Drive",
+      welcome_desc: "Sign in with the same Google account you use on Desktop. Your applications and HR replies show up here, stored privately in your Google Drive.",
       sign_in_google: "Sign in with Google",
-      try_demo: "Demo Data",
-      import_zip: "Open Local ZIP",
+      try_demo: "Load demo data",
+      import_zip: "Open ZIP file",
       export_zip: "Download ZIP",
-      clear_cache: "Clear Cache",
-      stat_active: "Active ≤30d",
+      clear_cache: "Clear data on this device",
+      stat_active: "Active (30 days)",
       stat_interview: "Interview",
-      stat_response: "30d Response",
-      stat_queue: "Queue Ready",
-      remote_title: "Desktop Remote Control",
-      remote_sync: "Remote Sync",
-      remote_search: "Trigger Search Jobs",
-      recent_updates: "Recent Updates",
-      mark_read: "Mark Read",
-      save_default: "Save Default",
-      hide_ghost: "Hide Ghost Risk",
-      sync_now: "Sync Now",
-      sign_out: "Sign Out",
-      active_profile: "Active Profile Snapshot",
-      oauth_hint: "Auto-configured from deployment. Leave empty to use built-in Web Client ID, or override below.",
-      oauth_guide_btn: "OAuth Setup Guide",
-      local_tools: "Offline Cache & Local ZIP",
-      open_job: "Open Job",
-      queue_intel: "Fetch Intel (Desktop)",
+      stat_response: "Response (30 days)",
+      stat_queue: "Ready to apply",
+      remote_title: "Desktop",
+      remote_sync: "Check portals now",
+      remote_search: "Ask Desktop to find jobs",
+      mark_read: "Mark all read",
+      save_default: "Save as default",
+      hide_ghost: "Hide stale listings",
+      sync_now: "Sync now",
+      sign_out: "Sign out",
+      active_profile: "Profile",
+      oauth_hint: "Leave empty to use the built-in ID. Only fill this in if you use your own Google Cloud project.",
+      oauth_guide_btn: "OAuth setup guide",
+      local_tools: "Data files",
+      open_job: "Open job",
       check_company: "Check Company",
-      interview_date: "Interview Schedule",
-      hr_name: "HR / Recruiter",
-      interview_link: "Meeting Link / Location",
+      interview_date: "Interview schedule",
+      hr_name: "HR / recruiter",
+      interview_link: "Meeting link / location",
       notes: "Notes",
-      save_changes: "Save Changes",
-      job_desc: "Job Description",
-      view_tracker: "My Applications",
+      save_changes: "Save",
+      job_desc: "Job description",
+      view_tracker: "Applications",
       view_queue: "Queue",
-      view_setup: "Profile & Sync",
-      mob_tracker: "Applications",
-      mob_queue: "Queue",
-      mob_setup: "Sync",
-      desktop_remote: "Desktop Remote",
-      btn_sync: "Sync",
-      btn_search: "Search",
-      install_pwa: "Install App",
-      aria_lang: "Switch language (EN / ID)",
+      view_setup: "Settings",
+      desktop_remote: "Desktop",
+      btn_sync: "Check portals",
+      btn_search: "Find jobs",
+      install_pwa: "Install app",
+      aria_lang: "Switch language (Indonesia / English)",
+      rail_today: "{n} new from HR",
+      f_all: "Any focus",
       aria_theme: "Toggle light / dark theme",
-      aria_menu: "Open menu",
       aria_close: "Close",
-      sign_in_short: "Sign in",
       ph_tracker_search: "Search role, company, notes",
       aria_tracker_search: "Filter applications",
       ph_queue_search: "Search role, company, location",
@@ -417,33 +540,82 @@
       aria_sort: "Sort order",
       aria_status: "Application status",
       sort_updated: "Recently updated",
-      sort_hr: "HR Progress",
       sort_applied: "Newest applied",
-      sort_applied_asc: "Oldest applied",
       sort_stage: "Furthest stage",
       sort_score: "Best score",
-      sort_company: "Company A–Z",
-      sort_title: "Title A–Z",
       sort_match: "Best match",
       sort_newest: "Newest found",
       sort_posted: "Recently posted",
       sort_applicants: "Fewest applicants",
+      opt_actionable: "Ready to apply (new + saved)",
+      opt_new_only: "New only",
+      sort_sal_desc: "Highest salary",
+      more_filters: "More filters",
+      aria_work_mode: "Work mode filter",
+      opt_all_modes: "All work modes",
+      aria_location: "Location filter",
+      opt_all_locs: "All locations",
+      aria_sal_target: "Salary vs target filter",
+      opt_sal_any: "Any salary vs target",
+      opt_sal_meets: "Meets target (in range or above)",
+      opt_sal_above: "Above target",
+      opt_sal_in_range: "In target range",
+      opt_sal_below: "Below target",
+      opt_sal_unknown: "No salary info",
+      aria_posted: "Posted date filter",
+      opt_posted_any: "Posted any time",
+      opt_posted_1: "Posted ≤ 24h",
+      opt_posted_3: "Posted ≤ 3 days",
+      opt_posted_7: "Posted ≤ 7 days",
+      opt_posted_14: "Posted ≤ 14 days",
+      opt_posted_30: "Posted ≤ 30 days",
+      aria_applicants: "Applicant count filter",
+      opt_appl_any: "Any applicants",
+      opt_appl_10: "< 10 applicants",
+      opt_appl_50: "< 50 applicants",
+      opt_appl_100: "< 100 applicants",
+      ph_min_score: "Min score",
+      aria_min_score: "Minimum match score",
+      has_salary: "Has salary info",
+      easy_apply_only: "Easy Apply only",
+      hide_dupes: "Hide duplicates",
+      hide_low_sal: "Hide salary below target",
+      reset_filter: "Reset",
+      reset: "Reset",
+      aria_round: "Interview round filter",
+      opt_all_rounds: "All interview rounds",
+      preset_all: "All",
+      preset_early: "Early applicant",
+      preset_fresh: "Fresh 24h",
+      preset_lowcomp: "Low competition",
+      preset_easy: "Easy Apply",
+      preset_paid: "Meets salary",
+      preset_remote: "Remote",
+      aria_cv: "CV filter",
+      opt_all_cvs: "All CVs",
+      sort_interview: "Upcoming interview",
+      noise_dup: "{n} duplicates",
+      noise_elsewhere: "{n} already applied",
+      noise_low: "{n} below target salary",
+      noise_ghost: "{n} stale",
+      noise_hidden: "hidden",
+      no_match_queue: "No jobs match these filters.",
       mode_board: "Board",
       mode_list: "List",
       all_platforms: "All platforms",
       st_all: "All",
       st_new: "New",
-      st_shortlisted: "Shortlisted",
+      st_shortlisted: "Saved",
       st_applied: "Applied",
       st_interview: "Interview",
       st_offer: "Offer",
       st_rejected: "Rejected",
       st_archived: "Archived",
       st_skipped: "Skipped",
-      f_active30: "Active ≤30d",
-      f_hr: "HR Progress",
-      f_upd7: "Updated 7d",
-      setup_desktop_hint: "Triggers run automatically when Desktop is online (≤20s).",
+      f_active30: "Active 30 days",
+      f_hr: "HR replied",
+      f_upd7: "Updated 7 days",
+      setup_desktop_hint: "Requests run when Desktop is online (within 20 seconds).",
       oauth_title: "Google OAuth Web Client ID",
       ph_oauth: "Auto (built-in) or paste custom Client ID...",
       save: "Save",
@@ -457,9 +629,9 @@
       drive_sync: "Google Drive Sync",
       connected: "Connected",
       offline: "Offline",
-      drive_cloud_sync: "Google Drive Cloud Sync",
-      private_free: "Private & Free · appDataFolder",
-      private_appdata: "Private appDataFolder",
+      drive_cloud_sync: "Google Drive",
+      private_free: "Private, in your own Google Drive",
+      private_appdata: "Google Drive",
       default_profile: "Default",
       rail_ready: "{n} ready to apply",
       rail_tracked: "{n} tracked jobs",
@@ -474,31 +646,33 @@
       rail_desk_online: "Desktop online",
       rail_desk_idle: "Desktop idle",
       rail_desk_standby: "Desktop standby",
-      queued: "Queued: {list}",
-      q_sync: "Sync",
-      q_search: "Search",
-      q_intel: "{n} Intel",
-      no_updates: "No recent status updates.",
+      queued: "Waiting for Desktop: {list}",
+      q_sync: "check portals",
+      q_search: "find jobs",
+      q_intel: "{n} details",
+      no_updates: "No new news from HR.",
       no_jobs: "No jobs",
-      no_match: "No applications match this filter.",
+      no_match: "No applications match these filters.",
       queue_count: "{n} / {total} jobs in queue",
-      queue_empty: "Queue empty. Use Trigger Search Jobs to search from Desktop.",
-      act_shortlist: "Shortlist",
-      act_intel: "Intel",
+      queue_empty: "Queue is empty. Ask Desktop to find new jobs.",
+      act_shortlist: "Save",
+      enrich: "Get details",
+      enrich_visible: "Get details for shown",
+      toast_enrich_none: "Everything shown already has full details.",
       act_skip: "Skip",
       act_open: "Open",
       unknown_company: "Unknown",
-      badge_ghosted: "Ghosted ({n}d)",
-      badge_ghost_risk: "Ghost Risk",
-      badge_intel_queued: "Intel Queued",
+      badge_ghosted: "No reply {n}d",
+      badge_ghost_risk: "Possibly stale",
+      badge_intel_queued: "Waiting for Desktop",
       move_interview: "Interview",
       move_archive: "Archive",
       move_offer: "Offer",
       toast_moved: "Moved to {s}",
       toast_updated_from: "Updated from {d}",
-      toast_shortlisted: "Added to Shortlisted",
-      toast_skipped: "Skipped job",
-      intel_title: "Job Intel Report",
+      toast_shortlisted: "Saved for later",
+      toast_skipped: "Job skipped",
+      intel_title: "Job details",
       intel_insights: "Insights",
       ins_reposted_gap: "Reposted: first listed {n} days before the current listing ({date})",
       ins_reposted: "Reposted listing",
@@ -578,40 +752,40 @@
       intel_applicants: "Applicants",
       intel_posted: "Posted",
       intel_available: "Intel data available.",
-      intel_queued: "Queued for Desktop Fetch Intel.",
-      intel_none: "No Intel yet. Click Fetch Intel (Desktop) above.",
-      co_title: "Company Due Diligence",
+      intel_queued: "Added to the Desktop queue.",
+      intel_none: "No details yet. Press Get details above.",
+      co_title: "Company reputation",
       co_salary: "Est. Salary",
       co_score: "Score {n}/100",
-      co_queued: "Queued for Desktop Company Check.",
-      co_none: "Not checked yet. Click Check Company above to scan public reviews & salary range.",
+      co_queued: "Added to the Desktop queue.",
+      co_none: "Not checked yet. Press Get details above to look up public reviews and salary range.",
       v_green: "Green Flag",
       v_mixed: "Mixed · Verify",
       v_red: "Red Flag",
       v_unknown: "Unrated",
       no_desc: "No job description saved yet.",
-      toast_saved_syncing: "Saved & syncing...",
+      toast_saved_syncing: "Saved",
       cancel: "Cancel",
       pill_syncing: "Syncing...",
       pill_saving: "Saving...",
       pill_synced: "Synced",
-      pill_empty: "Connected (Empty)",
+      pill_empty: "Connected (empty)",
       pill_sync_error: "Sync Error",
       pill_push_error: "Push Error",
       pill_saved_offline: "Saved Offline",
       pill_saving_soon: "Saving soon...",
-      pill_cached: "Cached",
+      pill_cached: "On this device",
       pill_offline: "Offline",
-      pill_demo: "Demo Mode",
-      pill_zip: "Local ZIP",
-      pill_reconnect: "Reconnect Google",
-      toast_no_backup: "No backup on Google Drive yet. Run Sync on Desktop first.",
+      pill_demo: "Demo mode",
+      pill_zip: "ZIP file",
+      pill_reconnect: "Sign in again",
+      toast_no_backup: "No data in Google Drive yet. Run Sync on Desktop first.",
       toast_sync_failed: "Sync failed: {e}",
       toast_push_failed: "Couldn't save to Drive: {e}",
       toast_gis_loading: "Google Identity Services loading, try again in 2s.",
       toast_signin_failed: "Google Sign-In failed: {e}",
       toast_oauth_error: "OAuth error: {e}",
-      toast_no_public_url: "This job has no public URL yet (run Portal Sync first).",
+      toast_no_public_url: "This job has no public link yet. Run a portal check on Desktop first.",
       toast_copied: "Copied {s}",
       toast_client_saved: "Custom Web Client ID saved",
       toast_client_builtin: "Using built-in Web Client ID",
@@ -620,8 +794,8 @@
       toast_export_failed: "Export failed: {e}",
       toast_demo_loaded: "Demo data loaded",
       toast_signed_out: "Signed out",
-      toast_cache_cleared: "Local cache cleared",
-      toast_marked_read: "Marked all read",
+      toast_cache_cleared: "Data on this device cleared",
+      toast_marked_read: "All news marked read",
       toast_reconnect: "Google session expired. Reconnect to keep syncing. Your edits are kept.",
       btn_reconnect: "Reconnect",
       toast_update: "New version available",
@@ -633,30 +807,86 @@
       dp_time: "Time",
       dp_prev: "Previous month",
       dp_next: "Next month",
-      toast_local_paused: "Drive sync is paused in this mode. Use Back to Google Drive to resume.",
+      toast_local_paused: "Drive sync is paused in this mode. Leave demo/ZIP mode to sync again.",
       err_drive_busy: "Drive file kept changing, try again shortly.",
       err_auth: "Google session expired",
-      banner_demo: "Demo mode: sample data, nothing syncs to Google Drive.",
-      banner_zip: "Local ZIP mode: edits stay on this device until you Download ZIP.",
-      banner_back: "Back to Google Drive",
+      banner_demo: "Demo mode · sample data",
+      banner_zip: "ZIP file · this device only",
       cf_demo_title: "Load demo data?",
       cf_zip_title: "Open local ZIP?",
-      cf_local_body: "Google Drive sync pauses while this data is shown, so it is never uploaded. Use Back to Google Drive to return.",
+      cf_local_body: "Google Drive sync pauses while this data is shown, so it is never uploaded.",
       cf_unsynced: "Unsynced edits will be lost.",
       cf_continue: "Continue",
       cf_profile_title: "Switch profile?",
       cf_profile_body: "Your edits couldn't be saved to Drive. Switching profiles discards them.",
       cf_profile_ok: "Discard & Switch",
-      cf_clear_title: "Clear local cache?",
-      cf_clear_body: "Removes this profile's cached jobs from this device. Data on Google Drive is not affected.",
+      cf_clear_title: "Clear data on this device?",
+      cf_clear_body: "Removes this profile's saved jobs from this device. Data in Google Drive is not affected.",
       cf_signout_title: "Sign out of Google?",
       cf_signout_body: "Syncing stops until you sign in again.",
-      cf_signout_clear: "Also clear cached jobs on this device",
+      cf_signout_clear: "Also clear saved jobs on this device",
       oauth_step1: "Open <b>Google Cloud Console{chev}Credentials</b> in the <b>same Project as Desktop</b>.",
       oauth_step2: "Create <b>OAuth client ID{chev}Web application</b>.",
       oauth_step3: "Add Authorized JavaScript origin:",
       copy_origin: "Copy Origin",
       save_sign_in: "Save & Sign In",
+      nav_today: "Today",
+      view_today: "Today",
+      welcome_empty_title: "No data in Google Drive yet",
+      welcome_empty_desc: "Open Job-Auto on Desktop and run Sync once. Then press Sync now.",
+      try_demo_link: "Try demo data",
+      import_zip_link: "Open a ZIP file",
+      hr_news: "News from HR",
+      apply_now: "Apply now",
+      see_queue: "See all ({n})",
+      aria_status_filter: "Status filter",
+      aria_presets: "Quick filters",
+      opt_remote: "Remote / WFH",
+      opt_onsite: "Onsite / WFO",
+      filter_title: "Filter",
+      filter_btn: "Filter",
+      lbl_show: "Show",
+      lbl_filter_by: "Filter by",
+      lbl_more: "More",
+      apply: "Apply",
+      round_psikotes: "Psychological test",
+      round_assessment: "Assessment",
+      round_tech_test: "Technical test",
+      round_hr: "HR interview",
+      round_tech: "Technical interview",
+      round_user: "User interview",
+      round_final: "Final interview",
+      round_medical: "Medical check",
+      round_interview: "Interview",
+      act_applied: "Applied",
+      act_applied_long: "Already applied",
+      toast_applied: "Marked as applied",
+      undo: "Undo",
+      ask_applied: "Did you apply to {company}?",
+      btn_mark_applied: "Mark applied",
+      sheet_saved: "Saved",
+      pill_signed_out: "Not signed in",
+      exit_demo: "Exit demo",
+      exit_zip: "Close ZIP",
+      appearance: "Appearance",
+      advanced: "Advanced",
+      danger_zone: "Danger zone",
+      lang_label: "Language: English",
+      theme_light: "Theme: light",
+      theme_dark: "Theme: dark",
+      summary_line: "{a} active · {i} interviews · {r}% response (30 days)",
+      empty_tracker: "No applications yet. Jobs you apply to show up here.",
+      go_queue: "Open queue",
+      reset_filters: "Reset filters",
+      today_no_jobs: "No jobs ready to apply yet.",
+      remote_search_title: "Ask Desktop to find jobs",
+      remote_search_desc: "Desktop searches in the background with your profile keywords, or the keywords below:",
+      send_to_desktop: "Send to Desktop",
+      remote_sent: "Request sent. Desktop runs it within 20 seconds when online.",
+      enrich_sent: "Details request for {n} job(s) sent to Desktop.",
+      remote_sending: "Sending to Google Drive...",
+      remote_need_signin: "Sign in with Google first so the request can reach Desktop.",
+      filters_saved: "Default filters saved for this profile.",
     },
   };
 
@@ -673,7 +903,7 @@
   const state = {
     lang: localStorage.getItem("ja_web_lang") || "id",
     theme: localStorage.getItem("ja_web_theme") || "light",
-    activeTab: "tracker",
+    activeTab: "today",
     trackerMode: localStorage.getItem("ja_web_tracker_mode") || (window.innerWidth < 768 ? "list" : "board"),
     accessToken: "",
     tokenExpiresAt: 0,
@@ -717,18 +947,23 @@
     pollTimer: null,
     selectedJobKey: null,
     deferredInstallPrompt: null,
+    visible: { tracker: [], queue: [] },
     filters: {
-      trackerStage: "all",
-      trackerFocus: "all",
       trackerSearch: "",
-      trackerPlatform: "all",
-      trackerSort: "updated",
       queueSearch: "",
-      queuePlatform: "all",
-      queueHideGhost: false,
-      queueSort: "match",
     },
   };
+
+  // Saved-default filter fields per view; each key is also its control's element id (when it has one).
+  const FILTER_DEFAULTS = {
+    tracker: { trackerStage: "all", trackerFocus: "all", trackerPlatform: "all", trackerSort: "updated", trackerWorkMode: "", trackerCv: "", trackerRound: "" },
+    queue: {
+      queueStatus: "actionable", queuePreset: "all", queuePlatform: "all", queueSort: "match", queueHideGhost: false,
+      queueWorkMode: "", queueLocation: "", queueSalTarget: "", queuePosted: "", queueApplicants: "", queueMinScore: "",
+      queueHasSalary: false, queueEasyApply: false, queueDedup: true, queueHideLowSal: true,
+    },
+  };
+  Object.assign(state.filters, FILTER_DEFAULTS.tracker, FILTER_DEFAULTS.queue);
 
   const $ = (id) => document.getElementById(id);
 
@@ -802,10 +1037,17 @@
     return `<span class="inline-flex items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-2 py-0.5 text-[11px] font-medium text-zinc-700 shadow-2xs dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">${platformIconHtml(key)}<span>${esc(meta.label)}</span></span>`;
   }
 
+  // Canonical interview round (sync-engine INTERVIEW_ROUNDS, English names) -> UI language.
+  const ROUND_KEY = { Psikotes: "round_psikotes", Assessment: "round_assessment", "Technical test": "round_tech_test", "HR interview": "round_hr", "Technical interview": "round_tech", "User interview": "round_user", "Final interview": "round_final", "Medical check": "round_medical", Interview: "round_interview" };
+  const roundLabel = (r) => (ROUND_KEY[r] ? t(ROUND_KEY[r]) : r);
+
+  // Interview-stage labels show their canonical round (Psikotes, HR interview...); the raw text stays in the tooltip.
   function statusBadgeHtml(label, status) {
     const cls = STATUS_BADGE_CLS[status] || STATUS_BADGE_CLS.applied;
-    const text = !label || label === status ? statusLabel(status) : label;
-    return `<span class="inline-flex items-center rounded border px-1.5 py-0.5 text-[11px] font-medium ${cls}">${esc(text)}</span>`;
+    const round = status === "interview" ? Sync.interviewRound(label) : "";
+    const text = round ? roundLabel(round) : !label || label === status ? statusLabel(status) : label;
+    const tip = round && round !== label ? ` title="${esc(label)}"` : "";
+    return `<span${tip} class="inline-flex items-center rounded border px-1.5 py-0.5 text-[11px] font-medium ${cls}">${esc(text)}</span>`;
   }
 
   function applyI18n() {
@@ -824,13 +1066,16 @@
     });
     const dt = $("sheetInterviewAt");
     if (dt && dt.syncTrigger) dt.syncTrigger();
-    if ($("toggleLangBtn")) $("toggleLangBtn").textContent = state.lang.toUpperCase();
+    if ($("langLabel")) $("langLabel").textContent = t("lang_label");
+    if ($("themeLabel")) $("themeLabel").textContent = t(state.theme === "dark" ? "theme_dark" : "theme_light");
     if ($("viewTitle")) $("viewTitle").textContent = t(`view_${state.activeTab}`);
     if (lastPill) setSyncPill(lastPill[0], lastPill[1]);
+    renderPushButton();
   }
 
   function applyTheme() {
     document.documentElement.classList.toggle("dark", state.theme === "dark");
+    if ($("themeLabel")) $("themeLabel").textContent = t(state.theme === "dark" ? "theme_dark" : "theme_light");
   }
 
   let toastTimer = null;
@@ -866,9 +1111,11 @@
     return Array.from(el.querySelectorAll(FOCUSABLE)).filter((x) => x.getClientRects().length > 0);
   }
 
-  function pushLayer(el, close) {
+  // opts.hist: also push a history entry so the browser/Android back gesture closes this layer.
+  function pushLayer(el, close, opts = {}) {
     if (layers.some((l) => l.el === el)) return;
-    layers.push({ el, close, restore: document.activeElement });
+    layers.push({ el, close, restore: document.activeElement, hist: Boolean(opts.hist) });
+    if (opts.hist) history.pushState({ jaLayer: true }, "");
     const first = focusablesIn(el)[0];
     if (first) first.focus();
   }
@@ -877,7 +1124,26 @@
     const i = layers.findIndex((l) => l.el === el);
     if (i < 0) return;
     const [l] = layers.splice(i, 1);
+    // Closed from the UI: drop the history entry it pushed (the resulting popstate is skipped).
+    if (l.hist && !l.histPopped && history.state && history.state.jaLayer) {
+      histSkip++;
+      history.back();
+    }
     if (l.restore && typeof l.restore.focus === "function" && document.contains(l.restore)) l.restore.focus();
+  }
+
+  let histSkip = 0;
+  function onPopState() {
+    if (histSkip) {
+      histSkip--;
+      return;
+    }
+    const top = layers[layers.length - 1];
+    if (!top) return;
+    if (top.hist) top.histPopped = true;
+    top.close();
+    // Back closed a popover above a sheet: restore the sheet's own history entry.
+    if (!top.hist && layers.some((l) => l.hist)) history.pushState({ jaLayer: true }, "");
   }
 
   function trapTab(e) {
@@ -1300,31 +1566,6 @@
     return saved || cfg;
   }
 
-  // ---------------- Sidebar Drawer (Mobile / Half-Screen) ----------------
-
-  const desktopMq = window.matchMedia("(min-width: 1280px)");
-
-  // Off-canvas drawer on <xl: keep it out of the tab order / AT tree while closed.
-  function syncSidebarA11y() {
-    const open = !$("sidebar").classList.contains("-translate-x-full");
-    $("sidebar").inert = !desktopMq.matches && !open;
-    $("openSidebarBtn").setAttribute("aria-expanded", String(open && !desktopMq.matches));
-  }
-
-  function openSidebar() {
-    $("sidebar").classList.remove("-translate-x-full");
-    $("sidebarBackdrop").classList.remove("hidden");
-    syncSidebarA11y();
-    pushLayer($("sidebar"), closeSidebar);
-  }
-
-  function closeSidebar() {
-    $("sidebar").classList.add("-translate-x-full");
-    $("sidebarBackdrop").classList.add("hidden");
-    syncSidebarA11y();
-    popLayer($("sidebar"));
-  }
-
   // ---------------- Offline Cache ----------------
 
   function cacheKey(pid) {
@@ -1390,26 +1631,34 @@
   }
 
   function loadSavedDefaultFilters() {
-    try {
-      const tr = JSON.parse(localStorage.getItem(filterStorageKey("tracker")) || "null");
-      if (tr && typeof tr === "object") {
-        state.filters.trackerStage = tr.trackerStage || "all";
-        state.filters.trackerFocus = tr.trackerFocus || "all";
-        state.filters.trackerPlatform = tr.trackerPlatform || "all";
-        state.filters.trackerSort = tr.trackerSort || "updated";
+    for (const kind of ["tracker", "queue"]) {
+      let saved = null;
+      try {
+        saved = JSON.parse(localStorage.getItem(filterStorageKey(kind)) || "null");
+      } catch (_) {}
+      if (!saved || typeof saved !== "object") continue;
+      // Missing or wrong-typed keys (older saves) fall back to the default.
+      for (const [k, def] of Object.entries(FILTER_DEFAULTS[kind])) {
+        state.filters[k] = typeof saved[k] === typeof def ? saved[k] : def;
       }
-      const q = JSON.parse(localStorage.getItem(filterStorageKey("queue")) || "null");
-      if (q && typeof q === "object") {
-        state.filters.queuePlatform = q.queuePlatform || "all";
-        state.filters.queueHideGhost = Boolean(q.queueHideGhost);
-        state.filters.queueSort = q.queueSort || "match";
+    }
+    syncFilterControls();
+  }
+
+  function syncFilterControls() {
+    for (const k of [...Object.keys(FILTER_DEFAULTS.tracker), ...Object.keys(FILTER_DEFAULTS.queue), "trackerSearch", "queueSearch"]) {
+      const el = $(k);
+      if (!el) continue;
+      if (el.type === "checkbox") el.checked = Boolean(state.filters[k]);
+      else {
+        // Dynamic selects (location, CV) may not hold the saved value yet: add it so it sticks.
+        const known = el.tagName === "SELECT" && [...el.options].some((o) => o.value === state.filters[k]);
+        // Fixed lists (sort): a saved value that no longer exists falls back to the default.
+        if (el.tagName === "SELECT" && !known && /Sort$/.test(k)) state.filters[k] = FILTER_DEFAULTS[k.startsWith("tracker") ? "tracker" : "queue"][k];
+        else if (el.tagName === "SELECT" && state.filters[k] && !known) el.add(new Option(state.filters[k], state.filters[k]));
+        el.value = state.filters[k];
       }
-    } catch (_) {}
-    if ($("trackerPlatform")) $("trackerPlatform").value = state.filters.trackerPlatform;
-    if ($("trackerSort")) $("trackerSort").value = state.filters.trackerSort;
-    if ($("queuePlatform")) $("queuePlatform").value = state.filters.queuePlatform;
-    if ($("queueHideGhost")) $("queueHideGhost").checked = state.filters.queueHideGhost;
-    if ($("queueSort")) $("queueSort").value = state.filters.queueSort;
+    }
   }
 
   // ---------------- Synced Preferences (shared with Desktop via data/prefs.json, per-key LWW) ----------------
@@ -1458,31 +1707,20 @@
     if (rerender || filtersChanged) renderAll();
   }
 
+  function pickFilters(kind) {
+    return Object.fromEntries(Object.keys(FILTER_DEFAULTS[kind]).map((k) => [k, state.filters[k]]));
+  }
+
   function saveDefaultFilters(kind) {
     if (kind === "tracker") {
-      localStorage.setItem(
-        filterStorageKey("tracker"),
-        JSON.stringify({
-          trackerStage: state.filters.trackerStage,
-          trackerFocus: state.filters.trackerFocus,
-          trackerPlatform: state.filters.trackerPlatform,
-          trackerSort: state.filters.trackerSort,
-        })
-      );
+      localStorage.setItem(filterStorageKey("tracker"), JSON.stringify(pickFilters("tracker")));
       setPref("web.tracker_default_filter", localStorage.getItem(filterStorageKey("tracker")));
     } else {
-      localStorage.setItem(
-        filterStorageKey("queue"),
-        JSON.stringify({
-          queuePlatform: state.filters.queuePlatform,
-          queueHideGhost: state.filters.queueHideGhost,
-          queueSort: state.filters.queueSort,
-        })
-      );
+      localStorage.setItem(filterStorageKey("queue"), JSON.stringify(pickFilters("queue")));
       setPref("web.queue_default_filter", localStorage.getItem(filterStorageKey("queue")));
       setPref("hide_ghost", state.filters.queueHideGhost ? "1" : "0");
     }
-    showToast(state.lang === "id" ? "Filter default tersimpan untuk profil ini." : "Default filters saved for this profile.");
+    showToast(t("filters_saved"));
   }
 
   // ---------------- Sync Status Pill ----------------
@@ -1514,6 +1752,78 @@
 
   let tokenClient = null;
 
+  // Optional token relay (relay/worker.js): keeps a refresh token server-side so the phone stays signed in
+  // for months instead of 1 hour. Without it, the browser-only token flow below is used.
+  const relayUrl = () => String((window.JOBAUTO_WEB_CONFIG && window.JOBAUTO_WEB_CONFIG.tokenRelayUrl) || "").replace(/\/+$/, "");
+  const RELAY_SID_KEY = "ja_web_relay_sid";
+
+  async function relayCall(path, body) {
+    const r = await fetch(relayUrl() + path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: timeoutSignal(),
+    });
+    const data = await r.json().catch(() => ({}));
+    return { ok: r.ok, data };
+  }
+
+  function applyAccessToken(token, expiresIn) {
+    state.accessToken = token;
+    state.tokenExpiresAt = Date.now() + Number(expiresIn || 3500) * 1000;
+    state.needsReconnect = false;
+    saveSessionToken();
+  }
+
+  async function onSignedIn() {
+    // Signing in is an explicit "use Drive" choice: leave demo/ZIP mode without merging its data.
+    if (state.source !== "drive") leaveLocalMode();
+    await fetchUserInfo();
+    await refreshDriveSnapshots();
+    startBackgroundPolling();
+  }
+
+  // Mints a fresh access token from the relay session. false when there is no usable session.
+  async function relayRefresh() {
+    const sid = localStorage.getItem(RELAY_SID_KEY);
+    if (!relayUrl() || !sid) return false;
+    try {
+      const { ok, data } = await relayCall("/refresh", { sid });
+      if (ok && data.access_token) {
+        applyAccessToken(data.access_token, data.expires_in);
+        return true;
+      }
+      if (data.error === "session_expired" || data.error === "invalid_grant" || data.error === "bad_session") localStorage.removeItem(RELAY_SID_KEY);
+    } catch (_) {} // offline: keep the session for next time
+    return false;
+  }
+
+  function startRelaySignIn(clientId) {
+    window.google.accounts.oauth2
+      .initCodeClient({
+        client_id: clientId,
+        scope: DRIVE_SCOPES,
+        ux_mode: "popup",
+        callback: async (resp) => {
+          if (resp.error || !resp.code) {
+            showToast(tf("toast_signin_failed", { e: resp.error || "no_code" }), { error: true });
+            return;
+          }
+          try {
+            const { ok, data } = await relayCall("/exchange", { code: resp.code });
+            if (!data.access_token) throw new Error(data.error || "exchange_failed");
+            applyAccessToken(data.access_token, data.expires_in);
+            if (ok && data.sid) localStorage.setItem(RELAY_SID_KEY, data.sid);
+            else showToast(t("toast_relay_short_session"));
+            await onSignedIn();
+          } catch (err) {
+            showToast(tf("toast_signin_failed", { e: err.message || err }), { error: true });
+          }
+        },
+      })
+      .requestCode();
+  }
+
   function startGoogleSignIn() {
     const clientId = getClientId();
     if (!clientId) {
@@ -1522,6 +1832,14 @@
     }
     if (!window.google || !window.google.accounts || !window.google.accounts.oauth2) {
       showToast(t("toast_gis_loading"));
+      return;
+    }
+    if (relayUrl()) {
+      try {
+        startRelaySignIn(clientId);
+      } catch (err) {
+        showToast(tf("toast_oauth_error", { e: err.message || err }), { error: true });
+      }
       return;
     }
     try {
@@ -1537,15 +1855,8 @@
             }
             return;
           }
-          state.accessToken = resp.access_token;
-          state.tokenExpiresAt = Date.now() + Number(resp.expires_in || 3500) * 1000;
-          state.needsReconnect = false;
-          // Signing in is an explicit "use Drive" choice: leave demo/ZIP mode without merging its data.
-          if (state.source !== "drive") leaveLocalMode();
-          saveSessionToken();
-          await fetchUserInfo();
-          await refreshDriveSnapshots();
-          startBackgroundPolling();
+          applyAccessToken(resp.access_token, resp.expires_in);
+          await onSignedIn();
         },
       });
       tokenClient.requestAccessToken({ prompt: state.user ? "" : "consent" });
@@ -1558,7 +1869,8 @@
   let silentAuthPromise = null;
   function silentReauth() {
     if (silentAuthPromise) return silentAuthPromise;
-    silentAuthPromise = new Promise((resolve) => {
+    silentAuthPromise = new Promise(async (resolve) => {
+      if (await relayRefresh()) return resolve(true);
       const clientId = getClientId();
       if (!clientId || !window.google || !window.google.accounts || !window.google.accounts.oauth2) return resolve(false);
       const timer = setTimeout(() => resolve(false), 15000);
@@ -1595,7 +1907,7 @@
   // Valid token, or a silently renewed one for a previously signed-in user. Otherwise flag reconnect.
   async function ensureToken() {
     if (hasValidToken()) return true;
-    if (!state.user && !state.accessToken) return false;
+    if (!state.user && !state.accessToken && !localStorage.getItem(RELAY_SID_KEY)) return false;
     if (await silentReauth()) return true;
     markNeedsReconnect();
     return false;
@@ -1609,6 +1921,7 @@
 
   function saveSessionToken() {
     try {
+      if (state.user && localStorage.getItem(RELAY_SID_KEY)) localStorage.setItem("ja_web_relay_user", JSON.stringify(state.user));
       sessionStorage.setItem(
         "ja_web_oauth_session",
         JSON.stringify({
@@ -1989,11 +2302,7 @@
       return;
     }
     if (!hasValidToken() && !state.user) {
-      showToast(
-        state.lang === "id"
-          ? "Silakan klik Masuk dengan Google dulu agar perintah bisa dikirim ke Desktop!"
-          : "Please Sign in with Google first to send remote commands to Desktop."
-      );
+      showToast(t("remote_need_signin"));
       startGoogleSignIn();
       return;
     }
@@ -2001,7 +2310,7 @@
     state.dirty = true;
     saveLocalCache();
     renderRemoteControl();
-    showToast(state.lang === "id" ? "Mengirim perintah ke Google Drive..." : "Sending command to Google Drive...");
+    showToast(t("remote_sending"));
     // Wait briefly if another sync is in progress
     let tries = 0;
     while (state.syncing && tries < 20) {
@@ -2015,69 +2324,65 @@
   }
 
   function triggerRemoteSync() {
-    sendRemoteCommandNow(
-      { request_sync: true },
-      state.lang === "id"
-        ? "Perintah Sync Portal terkirim! Desktop akan menjalankan dalam <=20 detik."
-        : "Portal Sync command sent! Desktop will execute within <=20s."
-    );
+    sendRemoteCommandNow({ request_sync: true }, t("remote_sent"));
   }
 
   function openRemoteSearchModal() {
     openModal(
-      state.lang === "id" ? "Trigger Search Jobs di Desktop" : "Trigger Job Search on Desktop",
-      `<p class="mb-2.5">${
-        state.lang === "id"
-          ? "Desktop akan menjalankan Search Jobs di background (pakai keyword profil, atau isi keyword opsional):"
-          : "Desktop will run Job Search in the background (uses profile keywords, or optional custom query):"
-      }</p>
+      t("remote_search_title"),
+      `<p class="mb-2.5">${esc(t("remote_search_desc"))}</p>
       <input id="remoteSearchKwInput" type="text" aria-label="${esc(t("remote_search"))}" placeholder="${esc(t("ph_remote_kw"))}" value="${esc(
         state.mobileRequests.search_query || ""
       )}" class="h-8 w-full rounded-md border border-zinc-200 bg-white px-2.5 text-xs dark:border-zinc-700 dark:bg-zinc-950" />`,
       [
         { label: t("cancel"), cls: "inline-flex h-8 items-center rounded-md border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200", onClick: closeModal },
         {
-          label: state.lang === "id" ? "Kirim ke Desktop" : "Send to Desktop",
+          label: t("send_to_desktop"),
           cls: "inline-flex h-8 items-center rounded-md bg-zinc-900 px-3 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950",
           onClick: () => {
             const kw = ($("remoteSearchKwInput") && $("remoteSearchKwInput").value || "").trim();
             closeModal();
-            sendRemoteCommandNow(
-              { request_search: true, search_query: kw },
-              state.lang === "id"
-                ? "Perintah Search Jobs terkirim! Desktop akan menjalankan dalam <=20 detik."
-                : "Search Jobs command sent! Desktop will execute within <=20s."
-            );
+            sendRemoteCommandNow({ request_search: true, search_query: kw }, t("remote_sent"));
           },
         },
       ]
     );
   }
 
-  function queueRemoteIntel(job) {
-    if (!job || !job.url || job.url.includes("?jobauto_sync=")) {
+  const hasPublicUrl = (j) => /^https?:/.test(String(j.url || "")) && !j.url.includes("?jobauto_sync=") && !j.url.includes("/messaging/");
+
+  // Enrich = Intel + Company Check. Desktop runs the company check after each intel URL, so a job
+  // with a public page needs only intel_urls; jobs without one go by company name.
+  function queueRemoteEnrich(jobs) {
+    const list = jobs.filter(Boolean);
+    const intel_urls = list.filter(hasPublicUrl).map((j) => j.url).slice(0, 25);
+    const company_names = [...new Set(list.filter((j) => !hasPublicUrl(j) && j.company).map((j) => j.company))].slice(0, 10);
+    if (!intel_urls.length && !company_names.length) {
       showToast(t("toast_no_public_url"));
       return;
     }
+    const n = intel_urls.length + company_names.length;
     sendRemoteCommandNow(
-      { intel_urls: [job.url] },
-      state.lang === "id"
-        ? "Masuk antrean Fetch Intel Desktop (<=20 detik)!"
-        : "Queued for Desktop Fetch Intel (<=20s)!"
+      { intel_urls, company_names },
+      tf("enrich_sent", { n })
     );
-    if (state.selectedJobKey) openJobSheet(job);
+    if (state.selectedJobKey) {
+      const open = state.jobs.find((j) => Sync.jobKey(j) === state.selectedJobKey);
+      if (open) openJobSheet(open);
+    }
   }
 
-  function queueRemoteCompanyCheck(job) {
-    if (!job || !job.company) return;
-    sendRemoteCommandNow(
-      { company_names: [job.company] },
-      state.lang === "id"
-        ? `Check Company (${job.company}) dikirim ke Desktop (<=20 detik)!`
-        : `Company check (${job.company}) queued for Desktop (<=20s)!`
-    );
-    if (state.selectedJobKey) openJobSheet(job);
+  // Visible jobs still missing intel first; when none are missing, refresh what is shown.
+  function enrichVisible(view) {
+    const shown = state.visible[view] || [];
+    const missing = shown.filter((j) => !Sync.parseIntel(j.intel_json));
+    if (!shown.length) {
+      showToast(t("toast_enrich_none"));
+      return;
+    }
+    queueRemoteEnrich((missing.length ? missing : shown).slice(0, 25));
   }
+
 
   function companyVerdictBadgeHtml(review) {
     if (!review || !review.verdict) return "";
@@ -2100,6 +2405,7 @@
     if (!iso || Number.isNaN(d.getTime())) return "";
     const secs = (d.getTime() - Date.now()) / 1000;
     const a = Math.abs(secs);
+    if (a < 60) return t("desk_just_now");
     const [n, unit] = a < 3600 ? [secs / 60, "minute"] : a < 86400 ? [secs / 3600, "hour"] : a < 86400 * 45 ? [secs / 86400, "day"] : a < 86400 * 365 ? [secs / 2592000, "month"] : [secs / 31536000, "year"];
     return new Intl.RelativeTimeFormat(state.lang, { numeric: "auto" }).format(Math.round(n), unit);
   }
@@ -2359,6 +2665,7 @@
     renderPlatformDropdowns();
     renderTracker();
     renderQueue();
+    renderToday();
   }
 
   function renderHeader() {
@@ -2366,19 +2673,38 @@
     const trackedCount = state.jobs.filter((j) => !["new", "skipped", "failed"].includes(j.status)).length;
     if ($("railQueueMeta")) $("railQueueMeta").textContent = tf("rail_ready", { n: queueCount });
     if ($("railTrackerMeta")) $("railTrackerMeta").textContent = tf("rail_tracked", { n: trackedCount });
-    if ($("welcomeCard")) {
-      const showWelcome = state.jobs.length === 0 && !hasValidToken() && state.activeTab !== "setup";
-      $("welcomeCard").classList.toggle("hidden", !showWelcome);
-      $("welcomeCard").classList.toggle("flex", showWelcome);
-    }
-    if ($("topSignInBtn")) {
-      $("topSignInBtn").classList.toggle("hidden", hasValidToken());
-    }
-    // Demo / Local ZIP mode banner with the way back to Drive.
+    applyViewVisibility();
+    // Demo / ZIP mode: one neutral line with the way out.
     const local = state.source !== "drive";
     $("modeBanner").classList.toggle("hidden", !local);
     $("modeBanner").classList.toggle("flex", local);
-    if (local) $("modeBannerText").textContent = t(state.source === "demo" ? "banner_demo" : "banner_zip");
+    if (local) {
+      $("modeBannerText").textContent = t(state.source === "demo" ? "banner_demo" : "banner_zip");
+      $("modeBannerBtn").textContent = t(state.source === "demo" ? "exit_demo" : "exit_zip");
+    }
+  }
+
+  // No data yet: a real empty state (one primary action) replaces the view and its toolbars.
+  function applyViewVisibility() {
+    const tab = state.activeTab;
+    const showWelcome = state.jobs.length === 0 && tab !== "setup";
+    document.querySelectorAll(".tab-view").forEach((el) => el.classList.toggle("hidden", el.id !== `view-${tab}` || showWelcome));
+    const w = $("welcomeCard");
+    w.classList.toggle("hidden", !showWelcome);
+    w.classList.toggle("flex", showWelcome);
+    if (!showWelcome) return;
+    const signedIn = hasValidToken() && state.source === "drive";
+    $("welcomeTitle").textContent = t(signedIn ? "welcome_empty_title" : "welcome_title");
+    $("welcomeDesc").textContent = t(signedIn ? "welcome_empty_desc" : "welcome_desc");
+    $("heroSignInBtn").textContent = t(signedIn ? "sync_now" : "sign_in_google");
+  }
+
+  // One connection state drives the Settings badge (the top pill reports sync activity on top of it).
+  function connectionKey() {
+    if (state.source === "demo") return "pill_demo";
+    if (state.source === "zip") return "pill_zip";
+    if (state.needsReconnect) return "pill_reconnect";
+    return hasValidToken() ? "connected" : "pill_signed_out";
   }
 
   function renderAccountCard() {
@@ -2393,17 +2719,19 @@
 
     if ($("railUserAvatar")) $("railUserAvatar").textContent = initials;
     if ($("railUserName")) $("railUserName").textContent = state.profileName || displayName;
-    if ($("railUserEmail")) $("railUserEmail").textContent = (state.user && state.user.email) || (connected ? t("connected") : t("sign_in_to_sync"));
+    if ($("railUserEmail")) $("railUserEmail").textContent = (state.user && state.user.email) || t(connectionKey());
 
     if ($("accountName")) $("accountName").textContent = state.user ? state.user.name || state.user.email : t("drive_cloud_sync");
-    if ($("accountEmail")) $("accountEmail").textContent = state.user ? `${state.user.email} · ${t("private_appdata")}` : t("private_free");
+    if ($("accountEmail")) $("accountEmail").textContent = state.user ? state.user.email : t("private_free");
     if ($("accountBadge")) {
-      $("accountBadge").textContent = connected ? t("connected") : t("offline");
-      $("accountBadge").className = connected
-        ? "rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono text-[11px] font-medium text-emerald-700 dark:border-emerald-800/80 dark:bg-emerald-950 dark:text-emerald-200"
-        : "rounded border border-zinc-200 bg-zinc-100 px-2 py-0.5 font-mono text-[11px] font-medium text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300";
+      const key = connectionKey();
+      $("accountBadge").textContent = t(key);
+      $("accountBadge").className = key === "connected"
+        ? "shrink-0 rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:border-emerald-800/80 dark:bg-emerald-950 dark:text-emerald-200"
+        : "shrink-0 rounded border border-zinc-200 bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300";
     }
-    $("signInBtn").classList.toggle("hidden", connected);
+    // Demo/ZIP: the banner's exit is the one way back; sign-in appears after leaving.
+    $("signInBtn").classList.toggle("hidden", connected || state.source !== "drive");
     $("syncNowBtn").classList.toggle("hidden", !connected);
     $("syncNowBtn").classList.toggle("inline-flex", connected);
     $("signOutBtn").classList.toggle("hidden", !connected);
@@ -2412,7 +2740,7 @@
     if ($("lastSyncInfo")) {
       const ts = state.manifest && state.manifest.synced_at;
       const dev = state.manifest && state.manifest.device;
-      $("lastSyncInfo").textContent = ts ? tf("last_sync", { ts: formatLocalTime(ts), dev: dev || "Desktop" }) : t("not_synced");
+      $("lastSyncInfo").textContent = ts ? tf("last_sync", { ts: relTime(ts) || formatLocalTime(ts), dev: dev || "Desktop" }) : t("not_synced");
     }
   }
 
@@ -2420,7 +2748,7 @@
     const sel = $("profileSwitcher");
     if (!sel) return;
     if (!state.driveFiles.length) {
-      sel.innerHTML = `<option value="default">${esc(t("default_profile"))} (jobauto-cloud-sync-v1.zip)</option>`;
+      sel.innerHTML = `<option value="default">${esc(t("default_profile"))}</option>`;
       return;
     }
     sel.innerHTML = state.driveFiles
@@ -2500,62 +2828,87 @@
     $("statInterview").textContent = String(interviews.length);
     $("statResponse").textContent = `${rate}%`;
     $("statQueue").textContent = String(queueReady);
+    $("todaySummary").textContent = tf("summary_line", { a: active30.length, i: interviews.length, r: rate });
 
-    const unread = state.events.filter((e) => !e.seen).length;
-    const navBadge = $("navTrackerUnreadBadge");
-    if (navBadge) {
-      navBadge.textContent = unread > 99 ? "99+" : String(unread);
-      navBadge.classList.toggle("hidden", unread === 0);
-    }
-    if ($("eventsCountPill")) $("eventsCountPill").textContent = String(state.events.length);
+    // Read updates disappear; the seen flag syncs to Desktop through Drive.
+    const unreadEvents = state.events.filter((e) => !e.seen);
+    const unread = unreadEvents.length;
+    const badgeText = unread > 99 ? "99+" : String(unread);
+    $("navTodayUnreadBadge").textContent = badgeText;
+    $("navTodayUnreadBadge").classList.toggle("hidden", unread === 0);
+    $("mobTodayBadge").classList.toggle("hidden", unread === 0);
+    $("railTodayMeta").textContent = tf("rail_today", { n: unread });
+    $("eventsCountPill").textContent = badgeText;
+    $("markAllSeenBtn").hidden = unread === 0;
 
     const evList = $("feedEventsList");
-    if (!state.events.length) {
+    if (!unread) {
       evList.innerHTML = `<div class="px-4 py-4 text-xs text-zinc-500">${esc(t("no_updates"))}</div>`;
       return;
     }
-    evList.innerHTML = state.events
+    evList.innerHTML = unreadEvents
       .slice(0, 12)
       .map(
         (ev, idx) => `
-        <div data-ev-idx="${idx}" tabindex="0" role="button" class="flex cursor-pointer flex-col gap-1.5 px-3.5 py-2.5 text-xs transition hover:bg-zinc-50 dark:hover:bg-zinc-800/40 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-4">
-          <div class="flex min-w-0 items-center gap-2">
-            <span class="h-1.5 w-1.5 shrink-0 rounded-full ${ev.seen ? "bg-zinc-300 dark:bg-zinc-700" : "bg-blue-500"}"></span>
-            ${platformIconHtml(ev.platform)}
-            <div class="min-w-0 truncate">
-              <span class="font-medium text-zinc-900 dark:text-zinc-100">${esc(ev.title || "")}</span>
-              <span class="text-zinc-500"> · ${esc(ev.company || "")}</span>
-            </div>
-          </div>
-          <div class="flex shrink-0 items-center gap-2 pl-6 sm:pl-0">
-            ${statusBadgeHtml(ev.new_stage || ev.new_status, ev.new_status)}
-            <span class="hidden font-mono text-[11px] text-zinc-400 sm:inline">${esc(formatLocalTime(ev.created_at))}</span>
-          </div>
-        </div>`
+        <button type="button" data-ev-idx="${idx}" class="ev-row">
+          <span class="h-2 w-2 shrink-0 rounded-full bg-blue-500" aria-hidden="true"></span>
+          <span class="min-w-0 flex-1">
+            <span class="flex min-w-0 items-center gap-1.5">${platformIconHtml(ev.platform)}<span class="truncate text-[13px] font-semibold text-zinc-900 dark:text-zinc-100">${esc(ev.company || t("unknown_company"))}</span></span>
+            <span class="block truncate text-xs text-zinc-500">${esc(ev.title || "")}</span>
+          </span>
+          <span class="flex shrink-0 flex-col items-end gap-1">
+            ${statusBadgeHtml(ev.new_status === "interview" ? ev.new_stage : "", ev.new_status)}
+            <span class="text-[11px] text-zinc-500">${esc(relTime(ev.created_at))}</span>
+          </span>
+        </button>`
       )
       .join("");
 
     evList.querySelectorAll("[data-ev-idx]").forEach((el) => {
-      el.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          el.click();
-        }
-      });
       el.addEventListener("click", () => {
-        const ev = state.events[Number(el.getAttribute("data-ev-idx"))];
+        const ev = unreadEvents[Number(el.getAttribute("data-ev-idx"))];
         if (!ev) return;
         ev.seen = 1;
         const match = state.jobs.find(
           (j) =>
-            j.title.toLowerCase() === String(ev.title || "").toLowerCase() &&
-            j.company.toLowerCase() === String(ev.company || "").toLowerCase()
+            String(j.title || "").toLowerCase() === String(ev.title || "").toLowerCase() &&
+            String(j.company || "").toLowerCase() === String(ev.company || "").toLowerCase()
         );
-        if (match) openJobSheet(match);
         scheduleAutoSync();
         renderStatsAndEvents();
+        if (match) openJobSheet(match);
       });
     });
+  }
+
+  // Today: top jobs to apply to now, from the queue's own filtering/sorting.
+  function renderToday() {
+    const ready = state.visible.queue.filter((j) => j.status === "new" || j.status === "shortlisted");
+    const btn = $("todaySeeQueueBtn");
+    btn.innerHTML = `<span>${esc(tf("see_queue", { n: ready.length }))}</span>${ICON.arrowRight}`;
+    const wrap = $("todayJobList");
+    if (!ready.length) {
+      wrap.innerHTML = `<div class="empty-box"><p>${esc(t("today_no_jobs"))}</p><button type="button" class="tool-btn" data-remote-search="1">${esc(t("remote_search"))}</button></div>`;
+      return;
+    }
+    wrap.innerHTML = ready
+      .slice(0, 3)
+      .map((j) => {
+        const key = Sync.jobKey(j);
+        return `
+        <div data-job-key="${esc(key)}" class="flex flex-col gap-2.5 px-4 py-3 sm:flex-row sm:items-center sm:gap-3">
+          <button type="button" class="row-main card-title block flex-1">
+            <span class="flex min-w-0 items-center gap-1.5">${platformIconHtml(j.platform)}<span class="row-title truncate text-[13px] font-semibold text-zinc-900 dark:text-zinc-100">${esc(j.title)}</span>${j.score ? `<span class="shrink-0 rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[11px] font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">${Number(j.score)}</span>` : ""}</span>
+            <span class="row-sub mt-0.5 text-xs text-zinc-500">${esc(j.company)}${j.location ? ` · ${esc(j.location)}` : ""}${j.salary ? ` · ${esc(j.salary)}` : ""}</span>
+          </button>
+          <div class="t-actions" data-stop="1">
+            <a href="${esc(safeUrl(j.url))}" target="_blank" rel="noopener noreferrer" data-open-key="${esc(key)}" class="act-btn act-primary">${esc(t("act_open"))}${ICON.external}</a>
+            <button type="button" data-act="applied" data-key="${esc(key)}" class="act-btn">${esc(t("act_applied_long"))}</button>
+          </div>
+        </div>`;
+      })
+      .join("");
+    bindCardInteractions(wrap);
   }
 
   function renderPlatformDropdowns() {
@@ -2581,44 +2934,36 @@
     const isQueuedIntel = (state.mobileRequests.intel_urls || []).includes(Sync.normalizeUrl(j.url));
     const ageDays = daysSince(j.applied_at || j.updated_at);
     const ghosted = j.status === "applied" && ageDays >= 30;
-
-    let quickMove = "";
-    if (j.status === "applied") {
-      quickMove = `<button data-move="interview" data-key="${esc(key)}" type="button" class="inline-flex items-center gap-1 rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">${ICON.arrowRight}${esc(t("move_interview"))}</button>`;
-    } else if (j.status === "interview") {
-      quickMove = `
-        <button data-move="archived" data-key="${esc(key)}" type="button" class="rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 text-[11px] font-medium text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">${esc(t("move_archive"))}</button>
-        <button data-move="offer" data-key="${esc(key)}" type="button" class="inline-flex items-center gap-1 rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">${ICON.arrowRight}${esc(t("move_offer"))}</button>`;
-    }
+    const mv = (st, label, arrow) => `<button data-move="${st}" data-key="${esc(key)}" type="button" class="act-btn">${arrow ? ICON.arrowRight : ""}${esc(t(label))}</button>`;
+    const quickMove = j.status === "applied" ? mv("interview", "move_interview", true) : j.status === "interview" ? mv("archived", "move_archive") + mv("offer", "move_offer", true) : "";
 
     return `
       <div data-job-key="${esc(key)}" class="cursor-pointer rounded-lg border border-zinc-200 bg-white p-3 shadow-2xs transition hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-700">
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex min-w-0 items-center gap-1.5 text-[11.5px] text-zinc-500">
-            ${platformIconHtml(j.platform)}
-            <span class="truncate">${esc(j.company || t("unknown_company"))}</span>
-          </div>
-          ${j.score ? `<span class="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[11px] font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">${Number(j.score)}</span>` : ""}
-        </div>
-        <button type="button" class="card-title mt-1 block w-full text-left text-[13px] font-semibold leading-snug text-zinc-900 dark:text-zinc-100">${esc(j.title)}</button>
-        <div class="mt-2 flex flex-wrap items-center gap-1">
-          ${j.portal_stage ? statusBadgeHtml(j.portal_stage, j.status) : ""}
-          ${coRev ? companyVerdictBadgeHtml(coRev) : ""}
-          ${ghosted ? `<span class="inline-flex items-center rounded border border-rose-200 bg-rose-50 px-1.5 py-0.5 text-[11px] font-medium text-rose-700 dark:border-rose-800/80 dark:bg-rose-950 dark:text-rose-200">${esc(tf("badge_ghosted", { n: ageDays }))}</span>` : ""}
-          ${j.interview_at ? `<span class="inline-flex items-center rounded border border-sky-200 bg-sky-50 px-1.5 py-0.5 font-mono text-[11px] font-medium text-sky-700 dark:border-sky-800/80 dark:bg-sky-950 dark:text-sky-200">${esc(formatLocalTime(j.interview_at))}</span>` : ""}
-          ${j.salary ? `<span class="inline-flex items-center rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:border-emerald-800/80 dark:bg-emerald-950 dark:text-emerald-200">${esc(j.salary)}</span>` : ""}
-          ${intel && intel.ghostRisk ? `<span class="inline-flex items-center rounded border border-rose-200 bg-rose-50 px-1.5 py-0.5 text-[11px] font-medium text-rose-700 dark:border-rose-800/80 dark:bg-rose-950 dark:text-rose-200">${esc(t("badge_ghost_risk"))}</span>` : ""}
-          ${intelCardChipsHtml(intel, j)}
-          ${isQueuedIntel ? `<span class="inline-flex items-center rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-800 dark:border-amber-800/80 dark:bg-amber-950 dark:text-amber-200">${esc(t("badge_intel_queued"))}</span>` : ""}
-        </div>
-        ${quickMove ? `<div class="mt-2.5 flex flex-wrap gap-1.5" data-stop="1">${quickMove}</div>` : ""}
+        <button type="button" class="row-main card-title block">
+          <span class="flex items-center justify-between gap-2">
+            <span class="flex min-w-0 items-center gap-1.5 text-[11.5px] text-zinc-500">${platformIconHtml(j.platform)}<span class="truncate">${esc(j.company || t("unknown_company"))}</span></span>
+            ${j.score ? `<span class="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[11px] font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">${Number(j.score)}</span>` : ""}
+          </span>
+          <span class="row-title mt-1 block text-[13px] font-semibold leading-snug text-zinc-900 dark:text-zinc-100">${esc(j.title)}</span>
+          <span class="mt-2 flex flex-wrap items-center gap-1">
+            ${j.portal_stage ? statusBadgeHtml(j.portal_stage, j.status) : ""}
+            ${coRev ? companyVerdictBadgeHtml(coRev) : ""}
+            ${ghosted ? `<span class="inline-flex items-center rounded border border-rose-200 bg-rose-50 px-1.5 py-0.5 text-[11px] font-medium text-rose-700 dark:border-rose-800/80 dark:bg-rose-950 dark:text-rose-200">${esc(tf("badge_ghosted", { n: ageDays }))}</span>` : ""}
+            ${j.interview_at ? `<span class="inline-flex items-center rounded border border-sky-200 bg-sky-50 px-1.5 py-0.5 font-mono text-[11px] font-medium text-sky-700 dark:border-sky-800/80 dark:bg-sky-950 dark:text-sky-200">${esc(formatLocalTime(j.interview_at))}</span>` : ""}
+            ${j.salary ? `<span class="inline-flex items-center rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:border-emerald-800/80 dark:bg-emerald-950 dark:text-emerald-200">${esc(j.salary)}</span>` : ""}
+            ${intel && intel.ghostRisk ? `<span class="inline-flex items-center rounded border border-rose-200 bg-rose-50 px-1.5 py-0.5 text-[11px] font-medium text-rose-700 dark:border-rose-800/80 dark:bg-rose-950 dark:text-rose-200">${esc(t("badge_ghost_risk"))}</span>` : ""}
+            ${intelCardChipsHtml(intel, j)}
+            ${isQueuedIntel ? `<span class="inline-flex items-center rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-800 dark:border-amber-800/80 dark:bg-amber-950 dark:text-amber-200">${esc(t("badge_intel_queued"))}</span>` : ""}
+          </span>
+        </button>
+        ${quickMove ? `<div class="t-actions mt-2.5" data-stop="1">${quickMove}</div>` : ""}
       </div>`;
   }
 
   function renderTracker() {
     const baseTracked = state.jobs.filter((j) => !["new", "skipped", "failed"].includes(j.status));
     const focuses = [
-      ["all", t("st_all")],
+      ["all", t("f_all")],
       ["active30", t("f_active30")],
       ["hr", t("f_hr")],
       ["upd7", t("f_upd7")],
@@ -2660,10 +3005,20 @@
       });
     });
 
+    fillSelect("trackerCv", "opt_all_cvs", [...new Set(baseTracked.map((j) => j.cv_used).filter(Boolean))].sort().map((cv) => [cv, cv]));
+    const f = state.filters;
+    const trackerFiltered = f.trackerStage !== "all" || f.trackerFocus !== "all" || f.trackerPlatform !== "all" || f.trackerWorkMode || f.trackerCv || f.trackerRound || f.trackerSearch.trim();
+    // Inside the phone filter sheet Reset is always there; inline (>=640px) it shows only when something is filtered.
+    $("trackerResetBtn").hidden = !trackerFiltered && !isPhone();
+    renderFilterButton("tracker");
+
     const q = state.filters.trackerSearch.trim().toLowerCase();
     let list = baseTracked.filter((j) => {
       if (state.filters.trackerStage !== "all" && j.status !== state.filters.trackerStage) return false;
       if (state.filters.trackerPlatform !== "all" && String(j.platform || "").toLowerCase() !== state.filters.trackerPlatform) return false;
+      if (!workModeMatches(j, state.filters.trackerWorkMode)) return false;
+      if (state.filters.trackerCv && j.cv_used !== state.filters.trackerCv) return false;
+      if (state.filters.trackerRound && (j.status !== "interview" || Sync.interviewRound(j.portal_stage) !== state.filters.trackerRound)) return false;
       if (state.filters.trackerFocus === "active30" && daysSince(j.applied_at || j.updated_at) > 30) return false;
       if (state.filters.trackerFocus === "hr" && j.status !== "interview" && j.status !== "offer" && Sync.cloudStagePriority(j.portal_stage) < 1) return false;
       if (state.filters.trackerFocus === "upd7" && daysSince(j.updated_at) > 7) return false;
@@ -2677,29 +3032,45 @@
       list.sort((a, b) => String(b.applied_at || b.updated_at || "").localeCompare(String(a.applied_at || a.updated_at || "")));
     } else if (state.filters.trackerSort === "applied_asc") {
       list.sort((a, b) => String(a.applied_at || a.updated_at || "\uffff").localeCompare(String(b.applied_at || b.updated_at || "\uffff")));
-    } else if (state.filters.trackerSort === "stage") {
+    } else if (state.filters.trackerSort === "stage" || state.filters.trackerSort === "stage_asc") {
       const rank = { offer: 4, interview: 3, applied: 2, shortlisted: 1, rejected: 0, archived: 0 };
-      list.sort((a, b) => (rank[b.status] ?? 0) - (rank[a.status] ?? 0) || Sync.cloudStagePriority(b.portal_stage) - Sync.cloudStagePriority(a.portal_stage) || String(b.updated_at || "").localeCompare(String(a.updated_at || "")));
-    } else if (state.filters.trackerSort === "score") {
-      list.sort((a, b) => Number(b.score || 0) - Number(a.score || 0));
-    } else if (state.filters.trackerSort === "company" || state.filters.trackerSort === "title") {
-      const k = state.filters.trackerSort;
-      list.sort((a, b) => String(a[k] || "").localeCompare(String(b[k] || "")));
+      const dir = state.filters.trackerSort === "stage" ? 1 : -1;
+      list.sort((a, b) => ((rank[b.status] ?? 0) - (rank[a.status] ?? 0) || Sync.cloudStagePriority(b.portal_stage) - Sync.cloudStagePriority(a.portal_stage)) * dir || String(b.updated_at || "").localeCompare(String(a.updated_at || "")));
+    } else if (state.filters.trackerSort === "interview") {
+      // Upcoming interviews soonest first, then past ones most recent first, then none (same as Desktop).
+      const now = Date.now();
+      const key = (j) => {
+        const v = new Date(j.interview_at || "").getTime();
+        return !Number.isFinite(v) ? [2, 0] : v >= now ? [0, v] : [1, -v];
+      };
+      list.sort((a, b) => {
+        const ka = key(a), kb = key(b);
+        return ka[0] - kb[0] || ka[1] - kb[1];
+      });
+    } else if (state.filters.trackerSort === "score" || state.filters.trackerSort === "score_asc") {
+      const dir = state.filters.trackerSort === "score" ? 1 : -1;
+      list.sort((a, b) => (Number(b.score || 0) - Number(a.score || 0)) * dir);
+    } else if (/^(company|title|platform)(_desc)?$/.test(state.filters.trackerSort)) {
+      const [k, desc] = state.filters.trackerSort.split("_");
+      list.sort((a, b) => String(a[k] || "").localeCompare(String(b[k] || "")) * (desc ? -1 : 1));
     } else {
       list.sort((a, b) => String(b.updated_at || "").localeCompare(String(a.updated_at || "")));
     }
 
+    state.visible.tracker = list;
     $("trackerCountText").textContent = `${list.length} / ${baseTracked.length}`;
 
-    const isBoard = state.trackerMode === "board";
+    // Phones always get the list (the board/list toggle is hidden there); an empty result shows one empty state.
+    const isBoard = state.trackerMode === "board" && !isPhone() && list.length > 0;
     $("trackerBoardWrap").classList.toggle("hidden", !isBoard);
     $("trackerListWrap").classList.toggle("hidden", isBoard);
-    $("modeBoardBtn").className = isBoard
+    const modeCls = (on) => (on
       ? "rounded bg-white px-2.5 text-xs font-medium text-zinc-900 shadow-2xs dark:bg-zinc-800 dark:text-zinc-100"
-      : "rounded px-2.5 text-xs font-medium text-zinc-600 hover:text-zinc-900 dark:text-zinc-400";
-    $("modeTableBtn").className = !isBoard
-      ? "rounded bg-white px-2.5 text-xs font-medium text-zinc-900 shadow-2xs dark:bg-zinc-800 dark:text-zinc-100"
-      : "rounded px-2.5 text-xs font-medium text-zinc-600 hover:text-zinc-900 dark:text-zinc-400";
+      : "rounded px-2.5 text-xs font-medium text-zinc-600 hover:text-zinc-900 dark:text-zinc-400");
+    $("modeBoardBtn").className = modeCls(state.trackerMode === "board");
+    $("modeTableBtn").className = modeCls(state.trackerMode !== "board");
+    $("modeBoardBtn").setAttribute("aria-pressed", String(state.trackerMode === "board"));
+    $("modeTableBtn").setAttribute("aria-pressed", String(state.trackerMode !== "board"));
 
     if (isBoard) {
       const cols = [
@@ -2733,33 +3104,36 @@
       bindCardInteractions($("trackerBoardWrap"));
     } else {
       if (!list.length) {
-        $("trackerListWrap").innerHTML = `<div class="p-8 text-center text-xs text-zinc-500">${esc(t("no_match"))}</div>`;
+        $("trackerListWrap").innerHTML = baseTracked.length
+          ? `<div class="empty-box"><p>${esc(t("no_match"))}</p><button type="button" class="tool-btn" data-reset="tracker">${esc(t("reset_filters"))}</button></div>`
+          : `<div class="empty-box"><p>${esc(t("empty_tracker"))}</p><button type="button" class="tool-btn" data-goto="queue">${esc(t("go_queue"))}</button></div>`;
         return;
       }
+      // Whole row is one button (title, company, stage); nothing else in it is interactive.
       $("trackerListWrap").innerHTML = `<div class="divide-y divide-zinc-100 dark:divide-zinc-800">${list
         .slice(0, 100)
         .map((j) => {
           const key = Sync.jobKey(j);
           const coRev = state.companyReviews[Sync.normalizeCompanyKey(j.company)];
           return `
-            <div data-job-key="${esc(key)}" class="flex cursor-pointer flex-col gap-2 px-3.5 py-3 transition hover:bg-zinc-50 dark:hover:bg-zinc-800/40 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-4">
-              <div class="flex min-w-0 flex-1 items-start gap-2.5 sm:items-center">
-                <div class="mt-0.5 shrink-0 sm:mt-0">${platformIconHtml(j.platform)}</div>
-                <div class="min-w-0 flex-1">
-                  <div class="flex items-center justify-between gap-2">
-                    <button type="button" class="card-title block min-w-0 truncate text-left text-[13px] font-semibold text-zinc-900 dark:text-zinc-100">${esc(j.title)}</button>
-                    <span class="shrink-0 font-mono text-[11px] text-zinc-400 sm:hidden">${esc((j.updated_at || j.applied_at || "").slice(0, 10))}</span>
-                  </div>
-                  <div class="mt-0.5 truncate text-xs text-zinc-500">${esc(j.company)}${j.location ? ` · ${esc(j.location)}` : ""}</div>
-                </div>
-              </div>
-              <div class="flex flex-wrap items-center gap-1.5 pl-6 sm:shrink-0 sm:justify-end sm:pl-0">
+            <button type="button" data-job-key="${esc(key)}" class="row-main card-title flex flex-col gap-2 px-4 py-3 transition hover:bg-zinc-50 dark:hover:bg-zinc-800/40 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+              <span class="flex min-w-0 flex-1 items-start gap-2.5 sm:items-center">
+                <span class="mt-0.5 shrink-0">${platformIconHtml(j.platform)}</span>
+                <span class="min-w-0 flex-1">
+                  <span class="flex items-center justify-between gap-2">
+                    <span class="row-title min-w-0 truncate text-[13px] font-semibold text-zinc-900 dark:text-zinc-100">${esc(j.title)}</span>
+                    <span class="shrink-0 text-[11px] text-zinc-500 sm:hidden">${esc(relTime(j.updated_at || j.applied_at))}</span>
+                  </span>
+                  <span class="row-sub mt-0.5 text-xs text-zinc-500">${esc(j.company)}${j.location ? ` · ${esc(j.location)}` : ""}</span>
+                </span>
+              </span>
+              <span class="flex flex-wrap items-center gap-1.5 pl-6 sm:shrink-0 sm:justify-end sm:pl-0">
                 ${statusBadgeHtml(j.portal_stage || j.status, j.status)}
                 ${coRev ? companyVerdictBadgeHtml(coRev) : ""}
                 ${j.salary ? `<span class="inline-flex items-center rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:border-emerald-800/80 dark:bg-emerald-950 dark:text-emerald-200">${esc(j.salary)}</span>` : ""}
-                <span class="hidden font-mono text-[11px] text-zinc-400 sm:inline">${esc(formatLocalTime(j.updated_at || j.applied_at))}</span>
-              </div>
-            </div>`;
+                <span class="hidden text-[11px] text-zinc-500 sm:inline">${esc(relTime(j.updated_at || j.applied_at))}</span>
+              </span>
+            </button>`;
         })
         .join("")}</div>`;
       bindCardInteractions($("trackerListWrap"));
@@ -2773,45 +3147,217 @@
       .every((w) => (w.length > 1 && w[0] === "-" ? !low.includes(w.slice(1)) : low.includes(w)));
   }
 
+  // Port of jobauto/scoring.py parse_salary_idr: salary text -> approximate monthly [min, max] IDR, [0, 0] if unknown.
+  function parseSalaryIdr(text) {
+    if (!text) return [0, 0];
+    const s = String(text).toLowerCase();
+    const mult = s.includes("usd") || s.includes("$") ? 16000 : s.includes("sgd") ? 12000 : s.includes("eur") || s.includes("€") ? 17500 : 1;
+    const yearly = /\/\s*(?:yr|year)|per\s*year|annual/.test(s);
+    const matches = [...s.matchAll(/(\d+(?:[.,]\d+)*)\s*(?:(jt|juta|mio|rb|ribu|k|m)\b)?/g)];
+    const shared = (matches.find((m) => m[2]) || [])[2] || "";
+    const nums = [];
+    for (const m of matches) {
+      const raw = m[1];
+      let unit = m[2] || "";
+      // Inherit the range's unit for "Rp 8 - 12 jt" / "Rp 3,5-4jt".
+      if (!unit && shared && !/^\d{1,3}(?:[.,]\d{3})+$/.test(raw)) unit = shared;
+      let val;
+      if (["jt", "juta", "m", "mio"].includes(unit)) val = parseFloat(raw.replace(",", ".")) * 1e6;
+      else if (["rb", "ribu", "k"].includes(unit)) val = parseFloat(raw.replace(",", ".")) * 1e3;
+      else if (/^\d{1,3}(?:\.\d{3})+$/.test(raw)) val = parseFloat(raw.replace(/\./g, ""));
+      else if (/^\d{1,3}(?:,\d{3})+$/.test(raw)) val = parseFloat(raw.replace(/,/g, ""));
+      else val = parseFloat(raw.replace(",", "."));
+      val *= mult;
+      if (yearly) val /= 12;
+      if (val >= 500000) nums.push(val);
+    }
+    return nums.length ? [Math.floor(Math.min(...nums)), Math.floor(Math.max(...nums))] : [0, 0];
+  }
+
+  // Same rules as scoring.py evaluate_salary_target: "above" | "in_range" | "below" | "" (unknown).
+  function salaryTargetStatus(j) {
+    const c = (state.profile && state.profile.candidate) || {};
+    const idr = (v) => Number(String(v || "").replace(/\D/g, "")) || 0;
+    const expMin = idr(c.expected_salary_idr), expMax = idr(c.expected_salary_max_idr);
+    const [lo, hi] = parseSalaryIdr(j.salary);
+    if (lo <= 0 || expMin <= 0) return "";
+    if (lo >= Math.max(expMin, expMax)) return "above";
+    return hi >= expMin ? "in_range" : "below";
+  }
+
+  function intelNum(j, key) {
+    const it = Sync.parseIntel(j.intel_json);
+    const v = it && it[key] !== null && it[key] !== undefined && it[key] !== "" ? Number(it[key]) : NaN;
+    return Number.isFinite(v) && v >= 0 && v < 9999 ? v : null;
+  }
+
+  // Intel posted_days, else days since discovered (same as Desktop); null if unknown.
+  function jobPostedDays(j) {
+    const pd = intelNum(j, "posted_days");
+    if (pd !== null) return pd;
+    const ms = new Date(j.discovered_at || "").getTime();
+    return Number.isFinite(ms) ? Math.max(0, Math.floor((Date.now() - ms) / 864e5)) : null;
+  }
+
+  function workModeMatches(j, mode) {
+    if (!mode) return true;
+    const m = String(j.work_mode || "").toLowerCase();
+    if (mode === "remote") return m === "remote" || /remote|wfh/.test(`${j.location} ${j.title}`.toLowerCase());
+    return m === mode;
+  }
+
+  const jobFingerprint = (j) => `${String(j.title || "").toLowerCase().replace(/[^a-z0-9]+/g, "")}|${String(j.company || "").toLowerCase().replace(/[^a-z0-9]+/g, "")}`;
+
+  // Rebuild a select's options keeping the current filter value (added if missing, so a saved default sticks).
+  function fillSelect(id, allKey, pairs) {
+    const sel = $(id);
+    if (!sel) return;
+    const cur = state.filters[id];
+    if (cur && !pairs.some(([v]) => v === cur)) pairs.push([cur, cur]);
+    sel.innerHTML = `<option value="">${esc(t(allKey))}</option>` + pairs.map(([v, lbl]) => `<option value="${esc(v)}">${esc(lbl)}</option>`).join("");
+    sel.value = cur;
+  }
+
+  // One-tap queue presets, same rules as Desktop matchesPreset.
+  const QUEUE_PRESETS = {
+    all: () => true,
+    early: (j) => {
+      const n = intelNum(j, "applicants_num"), d = jobPostedDays(j);
+      return n !== null ? n < 25 : d !== null && d <= 2;
+    },
+    fresh: (j) => {
+      const d = jobPostedDays(j);
+      return d !== null && d <= 1;
+    },
+    lowcomp: (j) => {
+      const n = intelNum(j, "applicants_num"), it = Sync.parseIntel(j.intel_json);
+      return n !== null && n < 50 && !(it && it.ghostRisk);
+    },
+    easy: (j) => Boolean(Number(j.easy_apply)),
+    paid: (j) => ["above", "in_range"].includes(salaryTargetStatus(j)),
+    remote: (j) => /remote|wfh|work from home/.test(`${j.title} ${j.company} ${j.location} ${j.match_reason} ${j.work_mode}`.toLowerCase()),
+  };
+
+  function renderQueuePresets() {
+    const cur = QUEUE_PRESETS[state.filters.queuePreset] ? state.filters.queuePreset : "all";
+    $("queuePresets").innerHTML = Object.keys(QUEUE_PRESETS)
+      .map(
+        (k) =>
+          `<button data-preset="${k}" type="button" aria-pressed="${cur === k}" class="inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium transition ${
+            cur === k
+              ? "border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950"
+              : "border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
+          }">${esc(t(`preset_${k}`))}</button>`
+      )
+      .join("");
+    $("queuePresets").querySelectorAll("[data-preset]").forEach((b) =>
+      b.addEventListener("click", () => {
+        state.filters.queuePreset = b.getAttribute("data-preset");
+        renderQueue();
+      })
+    );
+  }
+
   function queueComparator(mode) {
     const byMatch = (a, b) => (b.status === "shortlisted" ? 1 : 0) - (a.status === "shortlisted" ? 1 : 0) || Number(b.score || 0) - Number(a.score || 0);
-    const intelNum = (j, key) => {
-      const it = Sync.parseIntel(j.intel_json);
-      const v = it && it[key] !== null && it[key] !== undefined && it[key] !== "" ? Number(it[key]) : NaN;
-      return Number.isFinite(v) && v >= 0 && v < 9999 ? v : null;
+    // Unknown values sort last whatever the direction.
+    const nullsLast = (val, dir) => (a, b) => {
+      const va = val(a), vb = val(b);
+      if (va === null || vb === null) return (va === null) - (vb === null) || byMatch(a, b);
+      return (va - vb) * dir || byMatch(a, b);
     };
-    if (mode === "posted" || mode === "applicants") {
-      const key = mode === "posted" ? "posted_days" : "applicants_num";
-      return (a, b) => {
-        const va = intelNum(a, key), vb = intelNum(b, key);
-        if (va === null || vb === null) return (va === null) - (vb === null) || byMatch(a, b);
-        return va - vb || byMatch(a, b);
-      };
-    }
+    if (mode === "posted") return nullsLast(jobPostedDays, 1);
+    if (mode === "applicants") return nullsLast((j) => intelNum(j, "applicants_num"), 1);
+    if (mode === "rating") return nullsLast((j) => intelNum(j, "company_rating"), -1);
+    if (mode === "salary" || mode === "salary_asc") return nullsLast((j) => parseSalaryIdr(j.salary)[1] || null, mode === "salary" ? -1 : 1);
+    if (mode === "match_asc") return (a, b) => Number(a.score || 0) - Number(b.score || 0) || String(b.discovered_at || "").localeCompare(String(a.discovered_at || ""));
     if (mode === "newest") return (a, b) => String(b.discovered_at || "").localeCompare(String(a.discovered_at || "")) || byMatch(a, b);
+    if (mode === "oldest") return (a, b) => String(a.discovered_at || "").localeCompare(String(b.discovered_at || "")) || byMatch(a, b);
     if (mode === "company" || mode === "title") return (a, b) => String(a[mode] || "").localeCompare(String(b[mode] || "")) || byMatch(a, b);
     return byMatch;
   }
 
   function renderQueue() {
-    const baseQueue = state.jobs.filter((j) => j.status === "new" || j.status === "shortlisted");
-    const q = state.filters.queueSearch.trim().toLowerCase();
-    const list = baseQueue
+    const f = state.filters;
+    const actionable = f.queueStatus === "actionable";
+    const baseQueue = state.jobs.filter((j) => (actionable ? j.status === "new" || j.status === "shortlisted" : j.status === f.queueStatus));
+
+    renderQueuePresets();
+    const locCounts = new Map();
+    for (const j of baseQueue) {
+      const bucket = String(j.location || "").split(",")[0].trim();
+      if (bucket.length >= 2) locCounts.set(bucket, (locCounts.get(bucket) || 0) + 1);
+    }
+    fillSelect("queueLocation", "opt_all_locs", [...locCounts].sort((a, b) => b[1] - a[1]).slice(0, 25).map(([loc, n]) => [loc.toLowerCase(), `${loc} (${n})`]));
+
+    const advanced = ["queueWorkMode", "queueLocation", "queueSalTarget", "queuePosted", "queueApplicants", "queueMinScore", "queueHasSalary", "queueEasyApply"].filter((k) => f[k]).length;
+    $("queueActiveFilterCount").textContent = String(advanced);
+    $("queueActiveFilterCount").classList.toggle("hidden", !advanced);
+    renderFilterButton("queue");
+
+    const appliedFps = new Set(state.jobs.filter((j) => ["applied", "interview", "offer"].includes(j.status)).map(jobFingerprint));
+    const hidden = { dup: 0, elsewhere: 0, low: 0, ghost: 0 };
+    const q = f.queueSearch.trim().toLowerCase();
+    const minScore = f.queueMinScore === "" ? null : Number(f.queueMinScore);
+    const filtered = baseQueue
       .filter((j) => {
-        if (state.filters.queuePlatform !== "all" && String(j.platform || "").toLowerCase() !== state.filters.queuePlatform) return false;
-        if (state.filters.queueHideGhost) {
-          const intel = Sync.parseIntel(j.intel_json);
-          if (intel && intel.ghostRisk) return false;
-        }
+        if (f.queuePlatform !== "all" && String(j.platform || "").toLowerCase() !== f.queuePlatform) return false;
+        if (!(QUEUE_PRESETS[f.queuePreset] || QUEUE_PRESETS.all)(j)) return false;
         if (q && !matchesQuery(`${j.title} ${j.company} ${j.location} ${j.match_reason} ${j.platform} ${j.salary || ""} ${j.work_mode || ""}`, q)) return false;
+        if (!workModeMatches(j, f.queueWorkMode)) return false;
+        if (f.queueLocation && !String(j.location || "").toLowerCase().includes(f.queueLocation)) return false;
+        const hasSalary = Boolean(String(j.salary || "").trim());
+        if (f.queueHasSalary && !hasSalary) return false;
+        const st = f.queueSalTarget || f.queueHideLowSal ? salaryTargetStatus(j) : "";
+        if (f.queueSalTarget) {
+          if (f.queueSalTarget === "meets" ? !["above", "in_range"].includes(st) : f.queueSalTarget === "unknown" ? hasSalary : st !== f.queueSalTarget) return false;
+        }
+        if (f.queuePosted) {
+          const d = jobPostedDays(j);
+          if (d === null || d > Number(f.queuePosted)) return false;
+        }
+        if (f.queueApplicants) {
+          const n = intelNum(j, "applicants_num");
+          if (n === null || n >= Number(f.queueApplicants)) return false;
+        }
+        if (minScore !== null && Number.isFinite(minScore) && Number(j.score || 0) < minScore) return false;
+        if (f.queueEasyApply && !Number(j.easy_apply)) return false;
+        // Noise filters last, so the "hidden" counts only cover jobs that matched everything else.
+        if (actionable && f.queueDedup && appliedFps.has(jobFingerprint(j))) return hidden.elsewhere++, false;
+        if (f.queueHideLowSal && st === "below") return hidden.low++, false;
+        if (f.queueHideGhost) {
+          const intel = Sync.parseIntel(j.intel_json);
+          if (intel && intel.ghostRisk) return hidden.ghost++, false;
+        }
         return true;
       })
-      .sort(queueComparator(state.filters.queueSort));
+      .sort(queueComparator(f.queueSort));
 
-    $("queueCountText").textContent = tf("queue_count", { n: list.length, total: baseQueue.length });
+    let list = filtered;
+    if (f.queueDedup) {
+      // Keep the best-sorted copy of each title+company.
+      const seen = new Set();
+      list = filtered.filter((j) => {
+        const fp = jobFingerprint(j);
+        if (fp.length <= 4) return true;
+        if (seen.has(fp)) return hidden.dup++, false;
+        return seen.add(fp), true;
+      });
+    }
+
+    state.visible.queue = list;
+    const noise = [
+      ["noise_dup", hidden.dup],
+      ["noise_elsewhere", hidden.elsewhere],
+      ["noise_low", hidden.low],
+      ["noise_ghost", hidden.ghost],
+    ].filter(([, n]) => n).map(([k, n]) => tf(k, { n }));
+    $("queueCountText").textContent = tf("queue_count", { n: list.length, total: baseQueue.length }) + (noise.length ? ` (${noise.join(" · ")} ${t("noise_hidden")})` : "");
     const wrap = $("queueJobList");
     if (!list.length) {
-      wrap.innerHTML = `<div class="p-8 text-center text-xs text-zinc-500">${esc(t("queue_empty"))}</div>`;
+      wrap.innerHTML = baseQueue.length
+        ? `<div class="empty-box"><p>${esc(t("no_match_queue"))}</p><button type="button" class="tool-btn" data-reset="queue">${esc(t("reset_filters"))}</button></div>`
+        : `<div class="empty-box"><p>${esc(t("queue_empty"))}</p><button type="button" class="tool-btn" data-remote-search="1">${esc(t("remote_search"))}</button></div>`;
       return;
     }
 
@@ -2821,27 +3367,26 @@
         const key = Sync.jobKey(j);
         const intel = Sync.parseIntel(j.intel_json);
         const isQueuedIntel = (state.mobileRequests.intel_urls || []).includes(Sync.normalizeUrl(j.url));
+        const saved = j.status === "shortlisted";
         return `
-          <div data-job-key="${esc(key)}" class="flex cursor-pointer flex-col gap-2 px-4 py-3 transition hover:bg-zinc-50 dark:hover:bg-zinc-800/40 sm:flex-row sm:items-center sm:justify-between">
-            <div class="min-w-0 flex-1">
-              <div class="flex flex-wrap items-center gap-1.5">
+          <div data-job-key="${esc(key)}" class="flex flex-col gap-2.5 px-4 py-3 transition hover:bg-zinc-50 dark:hover:bg-zinc-800/40 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+            <button type="button" class="row-main card-title block flex-1">
+              <span class="flex min-w-0 flex-wrap items-center gap-1.5">
                 ${platformIconHtml(j.platform)}
-                <button type="button" class="card-title text-left text-[13px] font-semibold text-zinc-900 dark:text-zinc-100">${esc(j.title)}</button>
-                ${j.status === "shortlisted" ? statusBadgeHtml("", "shortlisted") : ""}
+                <span class="row-title min-w-0 text-[13px] font-semibold text-zinc-900 dark:text-zinc-100">${esc(j.title)}</span>
+                ${saved ? statusBadgeHtml("", "shortlisted") : ""}
                 ${j.score ? `<span class="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[11px] font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">${Number(j.score)}</span>` : ""}
                 ${intel && intel.ghostRisk ? `<span class="rounded border border-rose-200 bg-rose-50 px-1.5 py-0.5 text-[11px] font-medium text-rose-700 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-200">${esc(t("badge_ghost_risk"))}</span>` : ""}
                 ${intelCardChipsHtml(intel, j)}
                 ${isQueuedIntel ? `<span class="rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">${esc(t("badge_intel_queued"))}</span>` : ""}
-              </div>
-              <div class="mt-0.5 truncate text-xs text-zinc-500">
-                ${esc(j.company)}${j.location ? ` · ${esc(j.location)}` : ""}${j.salary ? ` · ${esc(j.salary)}` : ""}
-              </div>
-            </div>
-            <div class="flex shrink-0 items-center gap-1.5" data-stop="1">
-              <button data-act="shortlist" data-key="${esc(key)}" type="button" class="inline-flex h-7 items-center rounded-md border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">${esc(t("act_shortlist"))}</button>
-              <button data-act="intel" data-key="${esc(key)}" type="button" class="inline-flex h-7 items-center rounded-md border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">${esc(t("act_intel"))}</button>
-              <button data-act="skip" data-key="${esc(key)}" type="button" class="inline-flex h-7 items-center rounded-md border border-zinc-200 bg-white px-2 text-xs font-medium text-zinc-500 hover:bg-rose-50 hover:text-rose-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400">${esc(t("act_skip"))}</button>
-              <a href="${esc(safeUrl(j.url))}" target="_blank" rel="noopener noreferrer" class="inline-flex h-7 items-center gap-1 rounded-md bg-zinc-900 px-2.5 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950">${esc(t("act_open"))}${ICON.external}</a>
+              </span>
+              <span class="row-sub mt-0.5 text-xs text-zinc-500">${esc(j.company)}${j.location ? ` · ${esc(j.location)}` : ""}${j.salary ? ` · ${esc(j.salary)}` : ""}</span>
+            </button>
+            <div class="q-actions" data-stop="1">
+              <a href="${esc(safeUrl(j.url))}" target="_blank" rel="noopener noreferrer" data-open-key="${esc(key)}" class="act-btn act-primary">${esc(t("act_open"))}${ICON.external}</a>
+              <button data-act="applied" data-key="${esc(key)}" type="button" class="act-btn">${esc(t("act_applied"))}</button>
+              <button data-act="shortlist" data-key="${esc(key)}" type="button" class="act-btn"${saved ? " disabled" : ""}>${esc(t(saved ? "st_shortlisted" : "act_shortlist"))}</button>
+              <button data-act="skip" data-key="${esc(key)}" type="button" class="act-btn">${esc(t("act_skip"))}</button>
             </div>
           </div>`;
       })
@@ -2849,50 +3394,111 @@
     bindCardInteractions(wrap);
   }
 
+  // Status change with an Undo action on the toast (restores the previous field values).
+  function changeJob(job, patch, msg) {
+    const prev = Object.fromEntries(Object.keys(patch).map((k) => [k, job[k] ?? ""]));
+    Sync.touchJob(job, patch);
+    scheduleAutoSync(2000);
+    renderAll();
+    showToast(msg, {
+      action: {
+        label: t("undo"),
+        onClick: () => {
+          Sync.touchJob(job, prev);
+          scheduleAutoSync(2000);
+          renderAll();
+        },
+      },
+    });
+  }
+
+  function markApplied(job) {
+    changeJob(job, { status: "applied", applied_at: job.applied_at || Sync.utcNowIso() }, t("toast_applied"));
+  }
+
+  // After "Open" sends the user to the portal, ask on return whether they applied.
+  let pendingApplyKey = null;
+  function noteOpened(job) {
+    pendingApplyKey = job && (job.status === "new" || job.status === "shortlisted") ? Sync.jobKey(job) : null;
+  }
+
+  function askAppliedOnReturn() {
+    const key = pendingApplyKey;
+    pendingApplyKey = null;
+    const job = key && state.jobs.find((j) => Sync.jobKey(j) === key);
+    if (!job || !(job.status === "new" || job.status === "shortlisted")) return;
+    showToast(tf("ask_applied", { company: job.company || job.title }), { action: { label: t("btn_mark_applied"), onClick: () => markApplied(job) }, duration: 15000 });
+  }
+
   function bindCardInteractions(container) {
+    const findJob = (key) => state.jobs.find((j) => Sync.jobKey(j) === key);
     container.querySelectorAll("[data-job-key]").forEach((card) => {
       card.addEventListener("click", (e) => {
         if (e.target.closest("[data-stop]")) return;
-        const key = card.getAttribute("data-job-key");
-        const job = state.jobs.find((j) => Sync.jobKey(j) === key);
+        const job = findJob(card.getAttribute("data-job-key"));
         if (job) openJobSheet(job);
       });
+    });
+    container.querySelectorAll("[data-open-key]").forEach((a) => {
+      a.addEventListener("click", () => noteOpened(findJob(a.getAttribute("data-open-key"))));
     });
     container.querySelectorAll("[data-move]").forEach((btn) => {
       btn.addEventListener("click", (e) => {
         e.stopPropagation();
         const targetStatus = btn.getAttribute("data-move");
-        const key = btn.getAttribute("data-key");
-        const job = state.jobs.find((j) => Sync.jobKey(j) === key);
-        if (!job) return;
-        Sync.touchJob(job, { status: targetStatus });
-        showToast(tf("toast_moved", { s: statusLabel(targetStatus) }));
-        scheduleAutoSync(2000);
-        renderAll();
+        const job = findJob(btn.getAttribute("data-key"));
+        if (job) changeJob(job, { status: targetStatus }, tf("toast_moved", { s: statusLabel(targetStatus) }));
       });
     });
     container.querySelectorAll("[data-act]").forEach((btn) => {
       btn.addEventListener("click", (e) => {
         e.stopPropagation();
         const act = btn.getAttribute("data-act");
-        const key = btn.getAttribute("data-key");
-        const job = state.jobs.find((j) => Sync.jobKey(j) === key);
+        const job = findJob(btn.getAttribute("data-key"));
         if (!job) return;
-        if (act === "shortlist") {
-          Sync.touchJob(job, { status: "shortlisted" });
-          showToast(t("toast_shortlisted"));
-          scheduleAutoSync(2000);
-          renderAll();
-        } else if (act === "skip") {
-          Sync.touchJob(job, { status: "skipped" });
-          showToast(t("toast_skipped"));
-          scheduleAutoSync(2000);
-          renderAll();
-        } else if (act === "intel") {
-          queueRemoteIntel(job);
-        }
+        if (act === "shortlist") changeJob(job, { status: "shortlisted" }, t("toast_shortlisted"));
+        else if (act === "skip") changeJob(job, { status: "skipped" }, t("toast_skipped"));
+        else if (act === "applied") markApplied(job);
       });
     });
+  }
+
+  // ---------------- Phone filter sheets (same DOM as the inline >=640px toolbar) ----------------
+
+  const SHEET_FILTER_KEYS = {
+    tracker: ["trackerFocus", "trackerPlatform", "trackerWorkMode", "trackerCv", "trackerRound"],
+    queue: ["queueStatus", "queuePlatform", "queueHideGhost", "queueWorkMode", "queueLocation", "queueSalTarget", "queuePosted", "queueApplicants", "queueMinScore", "queueHasSalary", "queueEasyApply", "queueDedup", "queueHideLowSal"],
+  };
+
+  function renderFilterButton(kind) {
+    const n = SHEET_FILTER_KEYS[kind].filter((k) => state.filters[k] !== FILTER_DEFAULTS[kind][k]).length;
+    const btn = $(`${kind}FilterBtn`);
+    btn.querySelector(".filter-btn-label").textContent = n ? `${t("filter_btn")} (${n})` : t("filter_btn");
+    btn.classList.toggle("has-active", n > 0);
+  }
+
+  function openFilterSheet(kind) {
+    const sheet = $(`${kind}FilterSheet`);
+    if (sheet.classList.contains("is-open")) return;
+    if (kind === "queue") $("queueMoreFilters").open = true;
+    sheet.classList.add("is-open");
+    $(`${kind}FilterBackdrop`).classList.add("is-open");
+    sheet.setAttribute("role", "dialog");
+    sheet.setAttribute("aria-modal", "true");
+    $(`${kind}FilterBtn`).setAttribute("aria-expanded", "true");
+    if (kind === "tracker") renderTracker();
+    pushLayer(sheet, () => closeFilterSheet(kind), { hist: true });
+  }
+
+  function closeFilterSheet(kind) {
+    const sheet = $(`${kind}FilterSheet`);
+    if (!sheet.classList.contains("is-open")) return;
+    sheet.classList.remove("is-open");
+    $(`${kind}FilterBackdrop`).classList.remove("is-open");
+    sheet.removeAttribute("role");
+    sheet.removeAttribute("aria-modal");
+    $(`${kind}FilterBtn`).setAttribute("aria-expanded", "false");
+    popLayer(sheet);
   }
 
   // ---------------- Detail Slide-Over Drawer ----------------
@@ -2901,9 +3507,10 @@
     state.selectedJobKey = Sync.jobKey(job);
     $("sheetTitle").textContent = job.title || "";
     $("sheetCompany").textContent = `${job.company || ""}${job.location ? ` · ${job.location}` : ""}`;
+    // Status lives in the footer select; the header only adds HR's own stage text when there is one.
     $("sheetBadges").innerHTML = [
       platformBadgeHtml(job.platform),
-      job.portal_stage ? statusBadgeHtml(job.portal_stage, job.status) : statusBadgeHtml(job.status, job.status),
+      job.portal_stage ? statusBadgeHtml(job.portal_stage, job.status) : "",
       job.salary ? `<span class="inline-flex items-center rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:border-emerald-800/80 dark:bg-emerald-950 dark:text-emerald-200">${esc(job.salary)}</span>` : "",
     ].join("");
     $("sheetOpenLink").href = safeUrl(job.url);
@@ -2913,6 +3520,8 @@
     $("sheetHrName").value = job.hr_name || "";
     $("sheetNotes").value = job.notes || "";
     $("sheetDesc").textContent = job.description || t("no_desc");
+    $("sheetSavedHint").classList.add("hidden");
+    syncInterviewFields();
 
     const intel = Sync.parseIntel(job.intel_json);
     const intelBox = $("sheetIntelBox");
@@ -2948,36 +3557,71 @@
       }
       coBox.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-2"><div class="flex items-center gap-2"><span class="font-semibold text-zinc-800 dark:text-zinc-200">${esc(t("co_title"))}</span>${companyVerdictBadgeHtml(coRev)}</div><span class="font-mono text-[11px] text-zinc-500">${esc(tf("co_score", { n: Number(coRev.score || 0) }))}${coRev.checked_at && coRev.has_external ? ` · ${t("co_checked").split("{t}").map(esc).join(timeHtml(coRev.checked_at))}` : ""}</span></div>${parts.join("")}`;
     } else {
-      const coQueued = (state.mobileRequests.company_names || []).some((n) => n.toLowerCase() === String(job.company || "").toLowerCase());
+      const coQueued =
+        (state.mobileRequests.company_names || []).some((n) => n.toLowerCase() === String(job.company || "").toLowerCase()) ||
+        (state.mobileRequests.intel_urls || []).includes(Sync.normalizeUrl(job.url));
       coBox.innerHTML = `<div class="mb-1 font-semibold text-zinc-800 dark:text-zinc-200">${esc(t("co_title"))}</div><div class="text-zinc-500">${esc(
         coQueued ? t("co_queued") : t("co_none")
       )}</div>`;
     }
 
     $("detailSheet").classList.remove("hidden");
-    pushLayer($("detailSheet"), closeJobSheet);
+    pushLayer($("detailSheet"), closeJobSheet, { hist: true });
   }
 
-  function closeJobSheet() {
-    $("detailSheet").classList.add("hidden");
-    state.selectedJobKey = null;
-    popLayer($("detailSheet"));
+  // Interview fields only matter from the interview stage on (or when they already hold data).
+  function syncInterviewFields() {
+    const st = $("sheetStatusSelect").value;
+    const has = $("sheetInterviewAt").value || $("sheetHrName").value || $("sheetInterviewLink").value;
+    $("sheetInterviewFields").hidden = !(st === "interview" || st === "offer" || has);
   }
 
-  function saveJobSheet() {
+  // Autosave: writes the sheet's fields to the job when any differ. Returns true when something changed.
+  function persistSheet() {
     const job = state.jobs.find((j) => Sync.jobKey(j) === state.selectedJobKey);
-    if (!job) return;
-    Sync.touchJob(job, {
+    if (!job) return false;
+    const patch = {
       status: $("sheetStatusSelect").value,
       interview_at: $("sheetInterviewAt").value,
       interview_link: $("sheetInterviewLink").value.trim(),
       hr_name: $("sheetHrName").value.trim(),
       notes: $("sheetNotes").value,
-    });
+    };
+    const cur = { ...job, interview_at: String(job.interview_at || "").slice(0, 16) };
+    if (Object.keys(patch).every((k) => String(patch[k] ?? "") === String(cur[k] ?? ""))) return false;
+    if (patch.interview_at === cur.interview_at) delete patch.interview_at; // keep stored seconds/zone untouched
+    if (patch.status === "applied" && !job.applied_at) patch.applied_at = Sync.utcNowIso();
+    Sync.touchJob(job, patch);
+    scheduleAutoSync(2000);
+    return true;
+  }
+
+  function autosaveSheet() {
+    if (!persistSheet()) return;
+    const hint = $("sheetSavedHint");
+    hint.textContent = t("sheet_saved");
+    hint.classList.remove("hidden");
+    renderAll();
+  }
+
+  function closeJobSheet() {
+    if ($("detailSheet").classList.contains("hidden")) return;
+    const changed = persistSheet();
+    $("detailSheet").classList.add("hidden");
+    state.selectedJobKey = null;
+    popLayer($("detailSheet"));
+    if (changed) {
+      renderAll();
+      showToast(t("toast_saved_syncing"));
+    }
+  }
+
+  function saveJobSheet() {
     const key = state.selectedJobKey;
+    if (!key) return;
+    persistSheet();
     closeJobSheet();
     showToast(t("toast_saved_syncing"));
-    scheduleAutoSync(2000);
     renderAll();
     // renderAll replaced the card that held focus: refocus its new copy, or the view's search box if it was filtered out.
     const visible = (el) => el && el.offsetParent !== null;
@@ -3115,9 +3759,10 @@
   }
 
   async function returnToDrive() {
-    if (!hasValidToken()) return startGoogleSignIn();
     leaveLocalMode();
+    setSyncPill("", hasValidToken() ? "pill_syncing" : "pill_signed_out");
     renderAll();
+    if (!hasValidToken()) return;
     await refreshDriveSnapshots();
     startBackgroundPolling();
   }
@@ -3274,9 +3919,6 @@
   function switchTab(tab) {
     state.activeTab = tab;
     if ($("viewTitle")) $("viewTitle").textContent = t(`view_${tab}`);
-    document.querySelectorAll(".tab-view").forEach((el) => {
-      el.classList.toggle("hidden", el.id !== `view-${tab}`);
-    });
     document.querySelectorAll(".nav-btn").forEach((btn) => {
       btn.classList.toggle("nav-active", btn.getAttribute("data-tab") === tab);
     });
@@ -3284,23 +3926,18 @@
       if (btn.getAttribute("data-tab") === tab) btn.setAttribute("aria-current", "page");
       else btn.removeAttribute("aria-current");
     });
-    document.querySelectorAll(".mob-nav-btn").forEach((btn) => {
-      const act = btn.getAttribute("data-tab") === tab;
-      btn.className = act
-        ? "mob-nav-btn flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-semibold text-zinc-950 dark:text-zinc-100"
-        : "mob-nav-btn flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-medium text-zinc-500 dark:text-zinc-400";
-    });
-    closeSidebar();
     renderHeader();
+    window.scrollTo(0, 0);
   }
 
   function wireEvents() {
-    $("openSidebarBtn").addEventListener("click", openSidebar);
-    $("sidebarBackdrop").addEventListener("click", closeSidebar);
-    desktopMq.addEventListener("change", () => {
-      if (desktopMq.matches && !$("sidebarBackdrop").classList.contains("hidden")) closeSidebar();
-      syncSidebarA11y();
+    // Crossing the phone breakpoint: drop phone-only sheets and re-render (board vs list, reset button).
+    window.matchMedia("(max-width: 639px)").addEventListener("change", () => {
+      closeFilterSheet("tracker");
+      closeFilterSheet("queue");
+      renderAll();
     });
+    window.addEventListener("popstate", onPopState);
 
     document.querySelectorAll("[data-tab]").forEach((btn) => {
       btn.addEventListener("click", () => switchTab(btn.getAttribute("data-tab")));
@@ -3310,10 +3947,10 @@
     $("syncPill").addEventListener("click", manualSync);
     $("modeBannerBtn").addEventListener("click", returnToDrive);
 
-    $("topSignInBtn").addEventListener("click", startGoogleSignIn);
-    $("heroSignInBtn").addEventListener("click", startGoogleSignIn);
+    $("heroSignInBtn").addEventListener("click", () => (hasValidToken() && state.source === "drive" ? manualSync() : startGoogleSignIn()));
     $("signInBtn").addEventListener("click", startGoogleSignIn);
     $("syncNowBtn").addEventListener("click", manualSync);
+    $("pushToggleBtn").addEventListener("click", togglePush);
     $("signOutBtn").addEventListener("click", async () => {
       if (state.dirty && state.source === "drive" && hasValidToken()) await pushCurrentSnapshot();
       const unsaved = state.dirty ? `. ${esc(t("cf_unsynced"))}` : "";
@@ -3321,6 +3958,10 @@
         <label class="mt-3 flex items-center gap-2 text-zinc-700 dark:text-zinc-300"><input id="signOutClearCache" type="checkbox" /><span>${esc(t("cf_signout_clear"))}${unsaved}</span></label>`;
       if (!(await askConfirm(t("cf_signout_title"), body, t("sign_out"), true))) return;
       const clearLocal = Boolean($("signOutClearCache") && $("signOutClearCache").checked);
+      const sid = localStorage.getItem(RELAY_SID_KEY);
+      if (sid && relayUrl()) relayCall("/logout", { sid }).catch(() => {});
+      localStorage.removeItem(RELAY_SID_KEY);
+      localStorage.removeItem("ja_web_relay_user");
       state.accessToken = "";
       state.tokenExpiresAt = 0;
       state.user = null;
@@ -3335,12 +3976,11 @@
         clearLoadedData();
         state.dirty = false;
       }
-      setSyncPill("", "pill_offline");
+      setSyncPill("", "pill_signed_out");
       renderAll();
       showToast(t(clearLocal ? "toast_cache_cleared" : "toast_signed_out"));
     });
 
-    $("topRemoteSyncBtn").addEventListener("click", triggerRemoteSync);
     $("sideRemoteSyncBtn").addEventListener("click", triggerRemoteSync);
     $("remoteSyncBtn").addEventListener("click", triggerRemoteSync);
     $("sideRemoteSearchBtn").addEventListener("click", openRemoteSearchModal);
@@ -3371,7 +4011,7 @@
       if (state.source !== "drive") leaveLocalMode();
       clearLoadedData();
       state.dirty = false;
-      setSyncPill("", hasValidToken() ? "pill_empty" : "pill_offline");
+      setSyncPill("", hasValidToken() ? "pill_empty" : "pill_signed_out");
       renderAll();
       showToast(t("toast_cache_cleared"));
     });
@@ -3396,13 +4036,21 @@
       }
     });
 
-    $("markAllSeenBtn").addEventListener("click", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      state.events.forEach((ev) => (ev.seen = 1));
+    $("markAllSeenBtn").addEventListener("click", () => {
+      const marked = state.events.filter((ev) => !ev.seen);
+      marked.forEach((ev) => (ev.seen = 1));
       scheduleAutoSync();
       renderStatsAndEvents();
-      showToast(t("toast_marked_read"));
+      showToast(t("toast_marked_read"), {
+        action: {
+          label: t("undo"),
+          onClick: () => {
+            marked.forEach((ev) => (ev.seen = 0));
+            scheduleAutoSync();
+            renderStatsAndEvents();
+          },
+        },
+      });
     });
 
     $("modeBoardBtn").addEventListener("click", () => {
@@ -3422,13 +4070,26 @@
       state.filters.trackerSearch = e.target.value;
       renderTracker();
     });
-    $("trackerPlatform").addEventListener("change", (e) => {
-      state.filters.trackerPlatform = e.target.value;
+    for (const [kind, render] of [["tracker", () => renderTracker()], ["queue", () => renderQueue()]]) {
+      for (const k of Object.keys(FILTER_DEFAULTS[kind])) {
+        const el = $(k);
+        if (!el) continue;
+        el.addEventListener(el.type === "number" ? "input" : "change", () => {
+          state.filters[k] = el.type === "checkbox" ? el.checked : el.value;
+          render();
+        });
+      }
+    }
+    $("trackerResetBtn").addEventListener("click", () => {
+      const keep = { trackerSort: state.filters.trackerSort };
+      Object.assign(state.filters, FILTER_DEFAULTS.tracker, keep, { trackerSearch: "" });
+      syncFilterControls();
       renderTracker();
     });
-    $("trackerSort").addEventListener("change", (e) => {
-      state.filters.trackerSort = e.target.value;
-      renderTracker();
+    $("queueResetBtn").addEventListener("click", () => {
+      Object.assign(state.filters, FILTER_DEFAULTS.queue, { queueSearch: "" });
+      syncFilterControls();
+      renderQueue();
     });
     $("saveTrackerDefaultBtn").addEventListener("click", () => saveDefaultFilters("tracker"));
 
@@ -3436,33 +4097,38 @@
       state.filters.queueSearch = e.target.value;
       renderQueue();
     });
-    $("queueSort").addEventListener("change", (e) => {
-      state.filters.queueSort = e.target.value;
-      renderQueue();
-    });
-    $("queuePlatform").addEventListener("change", (e) => {
-      state.filters.queuePlatform = e.target.value;
-      renderQueue();
-    });
-    $("queueHideGhost").addEventListener("change", (e) => {
-      state.filters.queueHideGhost = e.target.checked;
-      renderQueue();
-    });
     $("saveQueueDefaultBtn").addEventListener("click", () => saveDefaultFilters("queue"));
 
     $("closeSheetBtn").addEventListener("click", closeJobSheet);
+    $("sheetStatusSelect").addEventListener("change", () => {
+      syncInterviewFields();
+      autosaveSheet();
+    });
+    for (const id of ["sheetHrName", "sheetInterviewLink", "sheetNotes"]) $(id).addEventListener("change", autosaveSheet);
+    $("sheetOpenLink").addEventListener("click", () => noteOpened(state.jobs.find((j) => Sync.jobKey(j) === state.selectedJobKey)));
+
+    for (const kind of ["tracker", "queue"]) {
+      $(`${kind}FilterBtn`).addEventListener("click", () => openFilterSheet(kind));
+      $(`${kind}FilterBackdrop`).addEventListener("click", () => closeFilterSheet(kind));
+    }
+    document.querySelectorAll("[data-close-sheet]").forEach((b) => b.addEventListener("click", () => closeFilterSheet(b.getAttribute("data-close-sheet"))));
+    $("todaySeeQueueBtn").addEventListener("click", () => switchTab("queue"));
+    // Empty-state actions rendered into lists.
+    document.addEventListener("click", (e) => {
+      const b = e.target instanceof Element ? e.target.closest("[data-goto], [data-reset], [data-remote-search]") : null;
+      if (!b) return;
+      if (b.hasAttribute("data-goto")) switchTab(b.getAttribute("data-goto"));
+      else if (b.hasAttribute("data-reset")) $(`${b.getAttribute("data-reset")}ResetBtn`).click();
+      else openRemoteSearchModal();
+    });
     $("detailSheet").addEventListener("click", (e) => {
       if (e.target === $("detailSheet")) closeJobSheet();
     });
     $("sheetSaveBtn").addEventListener("click", saveJobSheet);
-    $("sheetQueueIntelBtn").addEventListener("click", () => {
-      const job = state.jobs.find((j) => Sync.jobKey(j) === state.selectedJobKey);
-      if (job) queueRemoteIntel(job);
+    $("sheetEnrichBtn").addEventListener("click", () => {
+      queueRemoteEnrich([state.jobs.find((j) => Sync.jobKey(j) === state.selectedJobKey)]);
     });
-    $("sheetCheckCompanyBtn").addEventListener("click", () => {
-      const job = state.jobs.find((j) => Sync.jobKey(j) === state.selectedJobKey);
-      if (job) queueRemoteCompanyCheck(job);
-    });
+    document.querySelectorAll("[data-enrich-view]").forEach((b) => b.addEventListener("click", () => enrichVisible(b.getAttribute("data-enrich-view"))));
 
     $("toggleThemeBtn").addEventListener("click", () => {
       state.theme = state.theme === "dark" ? "light" : "dark";
@@ -3513,7 +4179,9 @@
     });
 
     document.addEventListener("visibilitychange", () => {
-      if (!document.hidden) pollRemoteOnce();
+      if (document.hidden) return;
+      pollRemoteOnce();
+      askAppliedOnReturn();
     });
     window.addEventListener("focus", () => pollRemoteOnce());
 
@@ -3525,14 +4193,13 @@
     });
   }
 
-  function boot() {
+  async function boot() {
     applyTheme();
     applyI18n();
     document.querySelectorAll("select").forEach(enhanceSelect);
     enhanceDate($("sheetInterviewAt"));
     initTooltips();
     wireEvents();
-    syncSidebarA11y();
     if ("serviceWorker" in navigator) {
       // sw.js skipWaiting()s, so a new version takes control right away; offer a reload.
       const hadController = Boolean(navigator.serviceWorker.controller);
@@ -3545,15 +4212,87 @@
       loadSavedDefaultFilters();
       setSyncPill("", state.source === "drive" ? "pill_cached" : localModePillKey());
     }
+    else setSyncPill("", "pill_signed_out");
     if (navigator.onLine === false) setSyncPill("", "pill_offline");
+    const deepTab = new URLSearchParams(location.search).get("tab"); // notification click target
+    if (["today", "tracker", "queue", "setup"].includes(deepTab)) state.activeTab = deepTab;
+    switchTab(state.activeTab);
     renderAll();
-    if (restoreSessionToken()) {
+    renderPushButton();
+    let restored = restoreSessionToken();
+    if (!restored && localStorage.getItem(RELAY_SID_KEY)) {
+      try { state.user = JSON.parse(localStorage.getItem("ja_web_relay_user") || "null"); } catch (_) {}
+      restored = await relayRefresh();
+    }
+    if (restored) {
       renderAll();
       if (state.source === "drive") {
         refreshDriveSnapshots();
         startBackgroundPolling();
       }
     }
+  }
+
+  // ---------------- Phone notifications (Web Push sent by Desktop) ----------------
+  // Desktop publishes its VAPID key as pref "push_vapid_public"; this device publishes its subscription as
+  // "push_sub.<deviceId>". Both travel through the normal Drive sync, so no server of our own is involved.
+
+  const pushSupported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  const isIosBrowserTab = () => /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.matchMedia("(display-mode: standalone)").matches;
+  const pushPrefKey = () => `push_sub.${state.deviceId}`;
+
+  function b64uToBytes(s) {
+    const b = atob(String(s).replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (s.length % 4)) % 4));
+    return Uint8Array.from(b, (c) => c.charCodeAt(0));
+  }
+
+  // getRegistration, not .ready: .ready never settles when no worker is registered.
+  async function currentPushSub() {
+    if (!pushSupported()) return null;
+    const reg = await navigator.serviceWorker.getRegistration();
+    return reg ? reg.pushManager.getSubscription() : null;
+  }
+
+  async function renderPushButton() {
+    const btn = $("pushToggleBtn");
+    if (!btn) return;
+    const on = Boolean(await currentPushSub().catch(() => null)) && Notification.permission === "granted";
+    btn.textContent = t(on ? "push_off" : "push_on");
+    btn.setAttribute("aria-pressed", String(on));
+    $("pushHint").textContent = !pushSupported() ? t(isIosBrowserTab() ? "push_ios_hint" : "push_unsupported") : t(on ? "push_on_hint" : "push_desc");
+  }
+
+  async function togglePush() {
+    if (!pushSupported()) {
+      showToast(t(isIosBrowserTab() ? "push_ios_hint" : "push_unsupported"));
+      return;
+    }
+    const existing = await currentPushSub();
+    if (existing) {
+      await existing.unsubscribe().catch(() => {});
+      setPref(pushPrefKey(), null);
+      showToast(t("toast_push_off"));
+      return renderPushButton();
+    }
+    const vapid = state.prefs.push_vapid_public && state.prefs.push_vapid_public.v;
+    if (!vapid) {
+      showToast(t("toast_push_need_desktop"), { error: true });
+      return;
+    }
+    if ((await Notification.requestPermission()) !== "granted") {
+      showToast(t("toast_push_denied"), { error: true });
+      return renderPushButton();
+    }
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToBytes(vapid) });
+      // shortcut: a Desktop that later regenerates its VAPID key needs this toggled off/on once; resubscribe on key change if that happens.
+      setPref(pushPrefKey(), JSON.stringify(sub.toJSON()));
+      showToast(t("toast_push_on"));
+    } catch (err) {
+      showToast(tf("toast_push_failed", { e: err.message || err }), { error: true });
+    }
+    renderPushButton();
   }
 
   if (document.readyState === "loading") {

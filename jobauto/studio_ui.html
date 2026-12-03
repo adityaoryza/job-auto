@@ -932,6 +932,7 @@
                   <select id="searchWithin" aria-label="Search within"
                     class="ui-select h-8 rounded-md border border-zinc-300 bg-white pl-2.5 text-xs text-zinc-800 outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200">
                     <option value="" data-i18n="opt_any_time">Posted: Any time</option>
+                    <option value="30">Last 30 min</option>
                     <option value="60" data-i18n="opt_1h">Last 1 hour</option>
                     <option value="360" data-i18n="opt_6h">Last 6 hours</option>
                     <option value="1440" selected data-i18n="opt_24h">Last 24 hours</option>
@@ -980,6 +981,8 @@
                       <span data-i18n="lbl_autowatch">Auto-watch</span>
                       <select id="autoWatchSelect" onchange="updateAutoWatch(this.value)" class="ui-select h-7 rounded border border-zinc-300 bg-white pl-2 text-xs dark:border-zinc-700 dark:bg-zinc-900">
                         <option value="0" data-i18n="opt_off">Off</option>
+                        <option value="10">Every 10m</option>
+                        <option value="15">Every 15m</option>
                         <option value="30" data-i18n="opt_every_30m">Every 30m</option>
                         <option value="60" data-i18n="opt_every_60m">Every 60m</option>
                         <option value="120" data-i18n="opt_every_2h">Every 2h</option>
@@ -1054,10 +1057,22 @@
                 </div>
                 <p class="mt-0.5 text-xs text-zinc-500" data-i18n-arrows="queue_focus_desc">Klik Buka &amp; Isi Form, cek &amp; klik Submit di Chrome, klik Sudah Submit.</p>
               </div>
+              <div class="flex flex-wrap items-center gap-2">
+              <label class="inline-flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400" data-tip="Every interval, Enrich up to 25 jobs without Intel (active applications first) + unchecked companies, in the background">
+                  <span data-i18n="lbl_auto_enrich">Auto-Enrich</span>
+                  <select id="autoEnrichInterval" aria-label="Auto-Enrich interval" onchange="saveAutoEnrichSchedule()" class="ui-select h-7 rounded border border-zinc-300 bg-white pl-2 text-xs dark:border-zinc-700 dark:bg-zinc-900">
+                    <option value="0" data-i18n="opt_off">Off</option>
+                    <option value="60" data-i18n="opt_every_1h">1h</option>
+                    <option value="360" data-i18n="opt_every_6h">6h</option>
+                    <option value="720">12h</option>
+                    <option value="1440">24h</option>
+                  </select>
+                </label>
               <div id="bulkBar" class="flex flex-wrap items-center gap-2">
                 <span class="hidden font-mono text-xs text-zinc-500 lg:inline" data-i18n="lbl_shortcut_hint">Shortcut: j/k move · p open · s skip</span>
                 <button id="btnBatchIntel" onclick="runBatchIntel(null, this)"
                   class="inline-flex h-7 items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700" data-i18n="btn_enrich_top10">Enrich Top 10</button>
+              </div>
               </div>
             </div>
 
@@ -1385,6 +1400,16 @@
               <option value="" data-i18n="opt_all_stages">All stages</option>
               <option value="applied" data-i18n="st_applied">Applied</option>
               <option value="interview" data-i18n="st_interview">Interview</option>
+              <optgroup label="Interview round">
+                <option value="round:Psikotes">Psikotes</option>
+                <option value="round:Assessment">Assessment</option>
+                <option value="round:Technical test">Technical test</option>
+                <option value="round:HR interview">HR interview</option>
+                <option value="round:Technical interview">Technical interview</option>
+                <option value="round:User interview">User interview</option>
+                <option value="round:Final interview">Final interview</option>
+                <option value="round:Medical check">Medical check</option>
+              </optgroup>
               <option value="offer" data-i18n="st_offer">Offer</option>
               <option value="rejected" data-i18n="st_rejected">Rejected</option>
             </select>
@@ -1427,6 +1452,11 @@
               <button id="btnViewTable" onclick="setTrackerMode('table')" aria-pressed="false"
                 class="rounded px-2.5 py-1 text-xs font-medium text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200" data-i18n="btn_table">Table</button>
             </div>
+            <button id="btnTrackerEnrich" onclick="enrichTrackerVisible(this)" data-tip="Intel + company check for the applications shown (max 25, missing Intel first)"
+              class="inline-flex h-8 items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700">
+              <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+              <span data-i18n="btn_enrich_visible">Enrich visible</span>
+            </button>
             <button id="btnTrackerRefresh" onclick="loadTrackerBoard(true)"
               class="inline-flex h-8 items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700">
               <svg id="btnTrackerRefreshIcon" class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
@@ -1755,12 +1785,10 @@
           class="inline-flex h-8 items-center rounded-md border border-indigo-200 bg-indigo-50 px-2.5 text-xs font-medium text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-300" data-i18n="btn_find_hr">Find HR</a>
         <a id="jdFindLead" href="#" target="_blank" rel="noopener noreferrer" data-tip="Find Hiring Manager / Department Lead at this company"
           class="inline-flex h-8 items-center rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700">Find Manager</a>
-        <button id="jdIntelBtn" onclick="fetchJobIntel(this)" data-tip="Inspect applicants, posted date, hidden salary &amp; hiring team"
-          class="inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700">Fetch Intel</button>
-        <button id="jdCompanyBtn" onclick="runCompanyCheck(this)" data-tip="Check public company reviews &amp; green/red flag signals"
+        <button id="jdIntelBtn" onclick="enrichActiveJob(this)" data-tip="Intel (applicants, posted date, hidden salary, hiring team) + company reviews &amp; red flags"
           class="inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700">
           <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-          <span>Check Company</span>
+          <span data-i18n="btn_enrich">Enrich</span>
         </button>
       </div>
 
@@ -2314,7 +2342,11 @@
         fp_preview: 'Preview',
         fp_contacts: 'Direct Contact & Apply Links',
         btn_enrich_top10: 'Enrich Top 10',
-        btn_bulk_intel: 'Fetch Intel ({n})',
+        btn_bulk_intel: 'Enrich ({n})',
+        btn_enrich: 'Enrich',
+        btn_enrich_visible: 'Enrich visible',
+        lbl_auto_enrich: 'Auto-Enrich',
+        enrich_none_left: 'Every visible job already has Intel.',
         lbl_autosync: 'Auto-Sync',
         autosync_tip: 'Background cron sync schedule (silent minimized Chrome)',
         opt_off: 'Off',
@@ -2768,8 +2800,12 @@
         fp_full_post: 'Isi Lengkap Postingan',
         fp_preview: 'Pratinjau',
         fp_contacts: 'Kontak HR & Tautan Lamar',
-        btn_enrich_top10: 'Ambil Intel Top 10',
-        btn_bulk_intel: 'Ambil Intel ({n})',
+        btn_enrich_top10: 'Enrich Top 10',
+        btn_bulk_intel: 'Enrich ({n})',
+        btn_enrich: 'Enrich',
+        btn_enrich_visible: 'Enrich yang tampil',
+        lbl_auto_enrich: 'Auto-Enrich',
+        enrich_none_left: 'Semua lowongan yang tampil sudah punya Intel.',
         lbl_autosync: 'Auto-Sync',
         autosync_tip: 'Jadwal cek status otomatis di background (Chrome minimized)',
         opt_off: 'Mati',
@@ -3709,8 +3745,33 @@
       skipped: 'border-zinc-200 bg-zinc-100 text-zinc-500 dark:border-zinc-800 dark:bg-zinc-800 dark:text-zinc-400',
     };
 
+    // Canonical hiring round from a raw portal/email stage label ("Gmail: Undangan Psikotes Online" -> "Psikotes").
+    // Display-only: portal_stage keeps the raw text. Same list as web/sync-engine.js interviewRound. Most specific rounds first; "" when no round is named.
+    const INTERVIEW_ROUNDS = [
+      ["Medical check", /\b(mcu|medical\s+check(?:[\s-]?up)?|cek\s+kesehatan|tes\s+kesehatan)\b/],
+      ["Final interview", /\b(final\s+(?:interview|round|stage)|interview\s+final|wawancara\s+akhir|interview\s+(?:with\s+)?(?:direksi|director|ceo|cto|board)|wawancara\s+direksi)\b/],
+      ["Psikotes", /\b(psikotes|psikologi|psycho(?:logical|metric)\w*|tes\s+kepribadian|personality\s+test)\b/],
+      ["Technical test", /\b(technical\s+(?:test|assessment|challenge)|tes\s+teknis|coding\s+(?:test|challenge|assessment)|take[\s-]?home|live\s+coding|hackerrank|codility|skill\s+test|tes\s+keahlian|case\s+study|studi\s+kasus)\b/],
+      ["Technical interview", /\b(technical\s+interview|interview\s+teknis|wawancara\s+teknis|tech(?:nical)?\s+round)\b/],
+      ["User interview", /\b(user\s+interview|interview\s+(?:with\s+)?user|wawancara\s+user|hiring\s+manager|interview\s+(?:with\s+)?(?:the\s+)?(?:team|manager|lead)|panel\s+interview)\b/],
+      ["HR interview", /\b(hr\s+interview|interview\s+(?:with\s+)?hr|wawancara\s+hr|recruiter\s+(?:call|screen\w*)|screening\s+call|phone\s+screen\w*|initial\s+interview|first\s+interview|interview\s+awal)\b/],
+      ["Assessment", /\b(assessment|online\s+test|tes\s+online|aptitude|tes\s+potensi|tpa|logic\s+test|tes\s+logika)\b/],
+      ["Interview", /\b(interview\w*|wawancara)\b/],
+    ];
+    function interviewRound(label) {
+      const low = String(label || "").toLowerCase();
+      if (!low) return "";
+      for (const [name, re] of INTERVIEW_ROUNDS) if (re.test(low)) return name;
+      return "";
+    }
+
+    // Interview-stage labels show their canonical round; the raw portal/email text stays in the tooltip.
     function stageBadgeHtml(label, status = '') {
       if (!label) return '';
+      const round = status === 'interview' ? interviewRound(label) : '';
+      if (round && round !== label) {
+        return `<span title="${esc(label)}" class="inline-flex items-center rounded border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[11px] font-medium text-sky-700 dark:border-sky-800/70 dark:bg-sky-950 dark:text-sky-200">${esc(round)}</span>`;
+      }
       const low = String(label).toLowerCase();
       let cls = 'border-zinc-200 bg-zinc-100 text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300';
       if (status === 'rejected' || /not selected|belum sesuai|rejected|ditolak|unlikely/.test(low)) {
@@ -4897,6 +4958,9 @@
         }
       }
 
+      const aeSel = document.getElementById('autoEnrichInterval');
+      if (aeSel && document.activeElement !== aeSel) aeSel.value = String(st.auto_enrich_minutes || 0);
+
       // Background Auto-Sync schedule & countdown + Recent Status Updates + Live Sync Notifications
       const asSel = document.getElementById('autoSyncInterval');
       if (asSel && document.activeElement !== asSel) {
@@ -5099,7 +5163,7 @@
         const res = await api('/api/jobs/intel-batch', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
+          body: JSON.stringify({ ...payload, with_company: true }),
         });
         if (!res.ok) {
           toast(res.error || res.message || 'Batch Intel could not start', 'error');
@@ -5597,6 +5661,13 @@
 
     function enableDesktopNotif() { return enableDesktopAlerts(); }
 
+    async function saveAutoEnrichSchedule() {
+      const mins = Number(document.getElementById('autoEnrichInterval')?.value || 0);
+      const res = await api('/api/enrich/schedule', { method: 'POST', body: JSON.stringify({ interval_minutes: mins }) });
+      if (res && res.ok) toast(mins ? `Auto-Enrich: ${mins >= 60 ? mins / 60 + 'h' : mins + 'm'}` : 'Auto-Enrich off', 'ok');
+      else toast((res && res.error) || 'Could not save Auto-Enrich', 'error');
+    }
+
     async function saveAutoSyncSchedule() {
       const mins = Number(document.getElementById('autoSyncInterval')?.value || 0);
       const portals = [...document.querySelectorAll('#syncPortalChecks input[name="syncPlat"]:checked')].map(el => el.value);
@@ -5637,7 +5708,8 @@
       const uBadge = document.getElementById('trackerEventsUnreadBadge');
       const markBtn = document.getElementById('btnMarkEventsSeen');
       if (!panel || !list) return;
-      const items = Array.isArray(events) ? events : [];
+      // Read updates disappear; the seen flag syncs to Web Companion through Drive.
+      const items = (Array.isArray(events) ? events : []).filter(e => !e.seen);
       if (!items.length) {
         panel.classList.add('hidden');
         panel.classList.remove('flex');
@@ -6406,6 +6478,14 @@
         const res = await api(`/api/company/review?company=${encodeURIComponent(job.company)}&job_id=${encodeURIComponent(job.id || '')}`);
         if (res && res.ok && res.review) renderCompanyReviewCard(res.review);
       } catch (_e) {}
+    }
+
+    // One action for both: page intel first, then the company check (reuses cached reviews within the TTL).
+    async function enrichActiveJob(btn) {
+      if (!activeDetailJob) return;
+      const jobId = activeDetailJob.id;
+      await fetchJobIntel(btn);
+      if (activeDetailJob && activeDetailJob.id === jobId) await runCompanyCheck(btn);
     }
 
     async function runCompanyCheck(btn, force = false) {
@@ -7200,6 +7280,21 @@
     }
 
     let trackerAllJobs = [];
+    let trackerVisibleJobs = [];
+
+    async function enrichTrackerVisible(btn) {
+      const ok = j => /^https?:/.test(String(j.url || '')) && !String(j.url).includes('/messaging/') && !String(j.url).includes('?jobauto_sync=');
+      const noIntel = trackerVisibleJobs.filter(j => ok(j) && !(j.intel && Object.keys(j.intel).length));
+      // Nothing missing: still refresh the company checks of what is shown.
+      const ids = (noIntel.length ? noIntel : trackerVisibleJobs.filter(ok)).slice(0, 25).map(j => Number(j.id));
+      if (!ids.length) { toast(t('enrich_none_left'), 'info'); return; }
+      return withBtnLoading(btn, async () => {
+        const res = await api('/api/jobs/intel-batch', { method: 'POST', body: JSON.stringify({ job_ids: ids, with_company: true }) });
+        toast(res.ok ? (res.message || 'Enrich started') : (res.error || res.message || 'Enrich could not start'), res.ok ? 'ok' : 'error');
+        if (res.ok) await loadStatus();
+        return res.ok;
+      }, 'Enriching...');
+    }
     let trackerMode = 'board';
     let trackerTablePage = 1;
     const TRACKER_TABLE_PAGE_SIZE = 25;
@@ -7387,11 +7482,11 @@
         }).join('') + `<button type="button" onclick="saveTrackerDefaultFilter()" class="ml-auto inline-flex h-7 items-center rounded-md border border-zinc-200 bg-white px-2.5 text-[11px] font-medium text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700">${esc(t('btn_save_default'))}</button>`;
       }
 
-      const all = trackedAll.filter(j => {
+      const all = trackerVisibleJobs = trackedAll.filter(j => {
         if (!matchesFocus(j, trackerFocus)) return false;
         if (platF && j.platform !== platF) return false;
         if (q && !matchesQuery(`${j.title} ${j.company} ${j.location} ${j.platform} ${j.status} ${j.work_mode || ''} ${j.cv_used || ''} ${j.portal_stage || ''} ${j.notes || ''} ${j.hr_name || ''}`, q)) return false;
-        if (stageF && j.status !== stageF) return false;
+        if (stageF && (stageF.startsWith('round:') ? j.status !== 'interview' || interviewRound(j.portal_stage) !== stageF.slice(6) : j.status !== stageF)) return false;
         if (cvF && String(j.cv_used || '').trim() !== cvF) return false;
         if (modeF) {
           const mode = (j.work_mode || '').toLowerCase();

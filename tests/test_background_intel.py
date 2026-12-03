@@ -611,3 +611,210 @@ class PublicApiCacheTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class EnrichSelectionTests(unittest.TestCase):
+    """start_batch_intel(with_company=..., scope=...) picks the right jobs and companies."""
+
+    def _state(self, td: str):
+        import shutil
+
+        from jobauto import studio as S
+
+        cfg = Path(td) / "profile.json"
+        shutil.copy(Path(__file__).resolve().parents[1] / "profile.example.json", cfg)
+        return S, S.StudioState(cfg, Path(td) / "jobs.db", None)
+
+    def _run(self, S, st, **kw):
+        import time as _time
+
+        checked: list[str] = []
+        with mock.patch.object(S, "ensure_task_cdp", return_value=(None, False)), mock.patch.object(
+            st, "run_company_check", side_effect=lambda c, **_k: checked.append(c) or {"ok": True}
+        ):
+            ok, msg, n = st.start_batch_intel(**kw)
+            for _ in range(100):
+                if not st.busy:
+                    break
+                _time.sleep(0.05)
+        return ok, n, checked
+
+    def test_scope_all_puts_active_applications_first_and_checks_stale_companies(self) -> None:
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as td:
+            S, st = self._state(td)
+            tr = st.tracker()
+            ids = {}
+            for name, status, score in [("Acme", "new", 90), ("Beta", "interview", 10), ("Gamma", "skipped", 99)]:
+                _, jid = tr.upsert_job(platform="linkedin", external_id=name, title="Engineer", company=name,
+                                       location="Jakarta", url=f"https://example.com/{name}", score=score)
+                tr.update_status(jid, status)
+                ids[name] = jid
+            # Delta already has intel, but its company was never checked: scheduled runs still cover it.
+            _, jid = tr.upsert_job(platform="linkedin", external_id="Delta", title="Engineer", company="Delta",
+                                   location="Jakarta", url="https://example.com/Delta", score=50)
+            tr.update_job_intel(jid, {"applicants_num": 3})
+
+            # No browser (ensure_task_cdp -> None): the worker errors before intel, so only selection is checked.
+            ok, n, _ = self._run(S, st, scope="all", with_company=True, limit=25)
+            self.assertTrue(ok)
+            self.assertEqual(n, 2)  # Beta + Acme; skipped Gamma and already-enriched Delta excluded
+
+            ok_a, n_a, _ = self._run(S, st)  # default scope: queue jobs only
+            self.assertTrue(ok_a)
+            self.assertEqual(n_a, 1)
+
+    def test_enrich_starts_for_unchecked_companies_even_when_all_jobs_have_intel(self) -> None:
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as td:
+            S, st = self._state(td)
+            tr = st.tracker()
+            _, jid = tr.upsert_job(platform="linkedin", external_id="x", title="Engineer", company="Acme",
+                                   location="Jakarta", url="https://example.com/x", score=5)
+            tr.update_job_intel(jid, {"applicants_num": 3})
+            # Every job has intel and Acme has no review: Enrich still starts for the company alone.
+            ok, n, _ = self._run(S, st, scope="all", with_company=True)
+            self.assertTrue(ok)
+            self.assertEqual(n, 0)
+            ok2, _, _ = self._run(S, st, scope="all", with_company=False)
+            self.assertFalse(ok2)
+
+
+class InterviewRoundTests(unittest.TestCase):
+    """web/sync-engine.js interviewRound (desktop UI keeps a copy) maps raw stage text to one round."""
+
+    CASES = {
+        "Gmail: Undangan Psikotes Online": "Psikotes",
+        "Gmail: BRI IT Hiring - Online Assessment Information": "Assessment",
+        "Undangan Interview Technical Test": "Technical test",
+        "Invitation: HR Interview with Acme": "HR interview",
+        "Phone screen with recruiter": "HR interview",
+        "User Interview - Odoo Developer": "User interview",
+        "Technical Interview round 2": "Technical interview",
+        "Final Interview with Director": "Final interview",
+        "Jadwal MCU": "Medical check",
+        "Interviewing": "Interview",
+        "Applied": "",
+    }
+
+    def test_js_rounds(self) -> None:
+        import shutil
+        import subprocess
+
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node not installed")
+        engine = Path(__file__).resolve().parents[1] / "web" / "sync-engine.js"
+        script = f"const S=require({json.dumps(str(engine))});console.log(JSON.stringify({json.dumps(list(self.CASES))}.map(S.interviewRound)))"
+        out = subprocess.run([node, "-e", script], capture_output=True, text=True, timeout=30, check=True)
+        self.assertEqual(dict(zip(self.CASES, json.loads(out.stdout))), self.CASES)
+
+    def test_desktop_copy_matches_web(self) -> None:
+        import re as _re
+
+        root = Path(__file__).resolve().parents[1]
+        grab = lambda txt: [l.strip() for l in _re.search(r"const INTERVIEW_ROUNDS = \[(.*?)\];", txt, _re.S).group(1).splitlines() if l.strip()]
+        self.assertEqual(grab((root / "jobauto" / "studio_ui.html").read_text(encoding="utf-8")),
+                         grab((root / "web" / "sync-engine.js").read_text(encoding="utf-8")))
+
+    def test_every_round_classifies_as_interview(self) -> None:
+        from jobauto.sync_status import classify_portal_status
+
+        for text, rnd in self.CASES.items():
+            if rnd:
+                self.assertEqual(classify_portal_status(text)[0], "interview", text)
+
+
+try:
+    import cryptography  # noqa: F401
+
+    _HAS_CRYPTO = True
+except ImportError:  # CI installs no runtime deps
+    _HAS_CRYPTO = False
+
+
+@unittest.skipUnless(_HAS_CRYPTO, "cryptography not installed")
+class WebPushTests(unittest.TestCase):
+    def test_rfc8291_appendix_a_vector(self) -> None:
+        from cryptography.hazmat.primitives.asymmetric import ec
+
+        from jobauto.webpush import b64u, b64u_decode, encrypt_payload
+
+        as_priv = ec.derive_private_key(
+            int.from_bytes(b64u_decode("yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw"), "big"), ec.SECP256R1()
+        )
+        out = encrypt_payload(
+            b"When I grow up, I want to be a watermelon",
+            "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
+            "BTBZMqHH6r4Tts7J_aSIgg",
+            as_private=as_priv,
+            salt=b64u_decode("DGv6ra1nlYgDCS1FRnbzlw"),
+        )
+        self.assertEqual(
+            b64u(out),
+            "DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A_yl95bQpu6cVPTpK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-fN",
+        )
+
+    def test_vapid_jwt_verifies_and_key_is_reused(self) -> None:
+        import tempfile
+
+        from cryptography.hazmat.primitives import hashes
+        from cryptography.hazmat.primitives.asymmetric import ec
+        from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
+
+        from jobauto.webpush import b64u_decode, load_or_create_vapid, vapid_header
+
+        with tempfile.TemporaryDirectory() as td:
+            kp = Path(td) / "vapid.pem"
+            priv, pub = load_or_create_vapid(kp)
+            self.assertEqual(load_or_create_vapid(kp)[1], pub)
+            hdr = vapid_header("https://fcm.googleapis.com/fcm/send/abc", priv, pub)
+            jwt = hdr.split("t=", 1)[1].split(",", 1)[0]
+            head, claims, sig = jwt.split(".")
+            self.assertEqual(json.loads(b64u_decode(claims))["aud"], "https://fcm.googleapis.com")
+            raw = b64u_decode(sig)
+            der = encode_dss_signature(int.from_bytes(raw[:32], "big"), int.from_bytes(raw[32:], "big"))
+            pub_key = ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), b64u_decode(pub))
+            pub_key.verify(der, f"{head}.{claims}".encode(), ec.ECDSA(hashes.SHA256()))  # raises if invalid
+
+
+class InterviewReminderTests(unittest.TestCase):
+    def test_reminds_once_per_window(self) -> None:
+        import datetime as _dt
+        import shutil
+        import tempfile
+
+        from jobauto import studio as S
+
+        with tempfile.TemporaryDirectory() as td:
+            cfg = Path(td) / "profile.json"
+            shutil.copy(Path(__file__).resolve().parents[1] / "profile.example.json", cfg)
+            st = S.StudioState(cfg, Path(td) / "jobs.db", None)
+            tr = st.tracker()
+            _, jid = tr.upsert_job(platform="linkedin", external_id="iv", title="Engineer", company="Acme",
+                                   location="Jakarta", url="https://example.com/iv")
+            tr.update_status(jid, "interview")
+            soon = (_dt.datetime.now(_dt.timezone.utc) + _dt.timedelta(minutes=30)).isoformat(timespec="minutes")
+            tr.update_job_details(jid, interview_at=soon)
+            with mock.patch.object(S, "ROOT_DIR", Path(td)), mock.patch.object(st, "notify_phone") as push:
+                st.check_interview_reminders()
+                st.check_interview_reminders()
+            push.assert_called_once()
+            self.assertIn("1 jam", push.call_args.args[0])
+            self.assertTrue(push.call_args.kwargs["urgent"])
+
+
+class TokenRelayTests(unittest.TestCase):
+    def test_relay_worker_cases(self) -> None:
+        import shutil
+        import subprocess
+
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node not installed")
+        script = Path(__file__).resolve().parent / "fixtures" / "run_relay_cases.mjs"
+        out = subprocess.run([node, str(script)], capture_output=True, text=True, timeout=60)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertEqual(out.stdout.strip(), "OK")

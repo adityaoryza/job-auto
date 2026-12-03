@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import base64
 import datetime
+import html
 import io
 import json
 import logging
@@ -135,6 +136,9 @@ def _parse_intel_json(raw: str) -> dict[str, Any]:
         return {}
 
 
+# Max jobs (and companies) one Enrich run handles; scheduled runs work through the rest over time.
+ENRICH_BATCH_MAX = 25
+
 _CLOUD_MUTATING_PATHS = frozenset(
     {
         "/api/profile",
@@ -153,6 +157,7 @@ _CLOUD_MUTATING_PATHS = frozenset(
         "/api/company/check",
         "/api/autowatch",
         "/api/sync/schedule",
+        "/api/enrich/schedule",
         "/api/tracker/events/seen",
         "/api/resumes/upload",
         "/api/resumes/parse",
@@ -198,6 +203,8 @@ class StudioState:
         self.auto_sync_gmail: bool = True
         self.auto_sync_linkedin_inbox: bool = True
         self.next_sync_ts: float = 0.0
+        self.auto_enrich_minutes: int = 0
+        self.next_enrich_ts: float = 0.0
         self.alert_seq: int = 0
         self.last_alert: dict[str, Any] | None = None
         self.sync_alert_seq: int = 0
@@ -293,6 +300,7 @@ class StudioState:
             raw = json.loads(self.config_path.read_text(encoding="utf-8"))
             aw = max(0, int((raw.get("auto_watch") or {}).get("interval_minutes") or 0))
             asy = max(0, int((raw.get("auto_sync_status") or {}).get("interval_minutes") or 0))
+            aen = max(0, int((raw.get("auto_enrich") or {}).get("interval_minutes") or 0))
         except Exception:
             return
         with self.lock:
@@ -302,6 +310,9 @@ class StudioState:
             if asy != self.auto_sync_minutes:
                 self.auto_sync_minutes = asy
                 self.next_sync_ts = time.time() + asy * 60 if asy else 0.0
+            if aen != self.auto_enrich_minutes:
+                self.auto_enrich_minutes = aen
+                self.next_enrich_ts = time.time() + aen * 60 if aen else 0.0
 
     def process_mobile_remote_requests(self, profile_id: str | None = None) -> bool:
         """Execute pending Mobile Companion remote commands (Sync / Search / Fetch Intel) when Desktop is idle."""
@@ -362,11 +373,11 @@ class StudioState:
             ]
             req["intel_urls"] = []
             req["last_fulfilled_at"] = now_iso
-            req["last_fulfilled_summary"] = f"Remote Fetch Intel ({len(matched_ids)} job) dijalankan di Desktop"
+            req["last_fulfilled_summary"] = f"Remote Enrich ({len(matched_ids)} job) dijalankan di Desktop"
             save_mobile_requests(ROOT_DIR, pid, req)
             if matched_ids:
                 self.log("info", f"📱 Perintah Mobile Companion: Fetch Intel untuk {len(matched_ids)} lowongan...")
-                ok, msg, _ = self.start_batch_intel(job_ids=matched_ids)
+                ok, msg, _ = self.start_batch_intel(job_ids=matched_ids, with_company=True)
                 if not ok:
                     self.log("warn", f"Mobile remote Fetch Intel ditunda: {msg}")
                 return ok
@@ -518,6 +529,12 @@ class StudioState:
                 if s_mins > 0:
                     self.auto_sync_minutes = s_mins
                     self.next_sync_ts = time.time() + s_mins * 60
+            aen = raw.get("auto_enrich") if isinstance(raw, dict) else None
+            if isinstance(aen, dict):
+                e_mins = max(0, int(aen.get("interval_minutes") or 0))
+                if e_mins > 0:
+                    self.auto_enrich_minutes = e_mins
+                    self.next_enrich_ts = time.time() + e_mins * 60
         except Exception:
             pass
 
@@ -537,6 +554,7 @@ class StudioState:
                     "include_gmail": self.auto_sync_gmail,
                     "include_linkedin_inbox": self.auto_sync_linkedin_inbox,
                 }
+                raw["auto_enrich"] = {"interval_minutes": self.auto_enrich_minutes}
                 self.config_path.write_text(json.dumps(raw, indent=2, ensure_ascii=False), encoding="utf-8")
         except Exception:
             pass
@@ -655,12 +673,116 @@ class StudioState:
         else:
             self.log("info", "Background Auto-Sync Status dimatikan.")
 
+    # ---------------- Phone alerts: Web Push to the Web Companion (+ Telegram where configured) ----------------
+
+    def _push_keys(self) -> tuple[Any, str] | None:
+        try:
+            from .webpush import load_or_create_vapid
+        except ImportError:  # cryptography missing: Telegram still works
+            return None
+        return load_or_create_vapid(ROOT_DIR / "data" / "webpush_vapid.pem")
+
+    def publish_push_key(self, profile_id: str | None = None) -> None:
+        """Expose this Desktop's VAPID public key to the Web Companion through the synced prefs."""
+        keys = self._push_keys()
+        if keys:
+            set_prefs(ROOT_DIR, profile_id or self.active_profile_id(), {"push_vapid_public": keys[1]})
+
+    def notify_phone(self, title: str, body: str, *, tab: str = "today", tag: str = "", urgent: bool = False) -> None:
+        """Web Push to every Web Companion device subscribed for the active profile (background thread)."""
+        pid = self.active_profile_id()
+
+        def _send() -> None:
+            keys = self._push_keys()
+            if not keys:
+                return
+            from .webpush import send_push
+
+            subs = {k: e.get("v") for k, e in load_prefs(ROOT_DIR, pid).items() if k.startswith("push_sub.") and e.get("v")}
+            payload = {"title": title[:120], "body": body[:300], "tag": tag or tab, "url": f"./?tab={tab}"}
+            gone: dict[str, None] = {}
+            sent = 0
+            for key, raw in subs.items():
+                try:
+                    res = send_push(json.loads(raw), payload, keys[0], keys[1], urgent=urgent)
+                except Exception as exc:
+                    res = str(exc)
+                if res == "ok":
+                    sent += 1
+                elif res == "gone":
+                    gone[key] = None
+                else:
+                    self.log("warn", f"Push ke HP gagal ({key[9:17]}): {res}")
+            if gone:  # expired subscriptions: remove on every device
+                set_prefs(ROOT_DIR, pid, gone)
+                self.schedule_cloud_auto_sync("push-cleanup", delay_sec=5.0)
+            if sent:
+                self.log("info", f"Notifikasi HP terkirim ke {sent} perangkat: {title}")
+
+        if any(k.startswith("push_sub.") for k in load_prefs(ROOT_DIR, pid)):
+            threading.Thread(target=_send, daemon=True).start()
+
+    def check_interview_reminders(self) -> None:
+        """Remind 24h and 1h before each scheduled interview, once per (job, time, window)."""
+        pid = self.active_profile_id()
+        sent_path = ROOT_DIR / "data" / f"reminders_sent_{pid}.json"
+        try:
+            sent = set(json.loads(sent_path.read_text(encoding="utf-8")))
+        except Exception:
+            sent = set()
+        now = datetime.datetime.now(datetime.timezone.utc)
+        fresh: list[str] = []
+        cfg = load_config(self.config_path) if self.config_path.is_file() else None
+        for j in self.tracker().list_upcoming_interviews(limit=20):
+            try:
+                at = datetime.datetime.fromisoformat(str(j.interview_at).replace("Z", "+00:00"))
+            except ValueError:
+                continue
+            if at.tzinfo is None:
+                at = at.astimezone()  # naive datetime-local from the UI: the user's local time
+            left_h = (at - now).total_seconds() / 3600
+            window = "1h" if 0 < left_h <= 1 else "24h" if 1 < left_h <= 24 else ""
+            key = f"{j.id}|{j.interview_at}|{window}"
+            if not window or key in sent:
+                continue
+            when = at.astimezone().strftime("%a %d %b %H:%M")
+            title = f"Interview {'1 jam lagi' if window == '1h' else 'besok'}: {j.company}"
+            body = f"{j.title} · {when}" + (f" · {j.interview_link}" if j.interview_link else "")
+            self.notify_phone(title, body, tab="tracker", tag=f"iv-{j.id}", urgent=True)
+            if cfg and cfg.telegram.get("enabled"):
+                send_telegram_message(
+                    str(cfg.telegram.get("bot_token") or ""),
+                    str(cfg.telegram.get("chat_id") or ""),
+                    f"<b>{html.escape(title)}</b>\n{html.escape(body)}",
+                )
+            fresh.append(key)
+        if fresh:
+            sent_path.parent.mkdir(parents=True, exist_ok=True)
+            sent_path.write_text(json.dumps(sorted(sent | set(fresh))[-500:]), encoding="utf-8")
+
+    def configure_auto_enrich(self, interval_minutes: int) -> None:
+        mins = max(0, min(1440, int(interval_minutes)))
+        with self.lock:
+            self.auto_enrich_minutes = mins
+            self.next_enrich_ts = (time.time() + mins * 60) if mins > 0 else 0.0
+        self._save_autowatch_to_config()
+        if mins > 0:
+            self.log("ok", f"Auto-Enrich (Intel + Company Check) aktif setiap {mins} menit, maks {ENRICH_BATCH_MAX} lowongan per putaran.")
+        else:
+            self.log("info", "Auto-Enrich dimatikan.")
+
     def start_autowatch_daemon(self) -> None:
         # Startup bidirectional pull+merge from Google Drive (3s after launch) so multi-device changes appear immediately
         self.schedule_cloud_auto_sync("startup", delay_sec=3.0)
 
+        try:
+            self.publish_push_key()
+        except Exception as exc:
+            self.log("warn", f"Kunci notifikasi HP gagal dibuat: {exc}")
+
         def _loop() -> None:
             last_remote_poll: dict[str, float] = {}
+            last_reminder_check = 0.0
             while True:
                 time.sleep(5)
                 should_watch = False
@@ -671,7 +793,14 @@ class StudioState:
                 s_plats: list[str] = []
                 s_gmail = True
                 s_li = True
+                should_enrich = False
                 now_ts = time.time()
+                if now_ts - last_reminder_check >= 60:
+                    last_reminder_check = now_ts
+                    try:
+                        self.check_interview_reminders()
+                    except Exception as exc:
+                        self.log("warn", f"Pengingat interview dilewati: {str(exc).splitlines()[0]}")
                 with self.lock:
                     is_busy = self.busy
                     if self.auto_watch_minutes > 0 and not is_busy and now_ts >= self.next_watch_ts:
@@ -686,6 +815,9 @@ class StudioState:
                         s_li = self.auto_sync_linkedin_inbox
                         self.next_sync_ts = now_ts + s_mins * 60
                         should_sync = True
+                    elif self.auto_enrich_minutes > 0 and not is_busy and now_ts >= self.next_enrich_ts:
+                        self.next_enrich_ts = now_ts + self.auto_enrich_minutes * 60
+                        should_enrich = True
                 if should_watch:
                     self.log("info", f"Auto-watch menjalankan scan terjadwal ({mins}m)...")
                     self.start_search(
@@ -703,6 +835,10 @@ class StudioState:
                         import_missing=True,
                         headed=False,
                     )
+                elif should_enrich:
+                    ok_e, msg_e, _ = self.start_batch_intel(scope="all", with_company=True, limit=ENRICH_BATCH_MAX)
+                    if ok_e:  # nothing left to enrich is the normal case: stay quiet
+                        self.log("info", f"Auto-Enrich terjadwal: {msg_e}")
                 elif not is_busy:
                     # Poll every profile that has cloud auth on this device: active every 15s, others every 60s.
                     # Change detection compares the Drive file version with the one we last uploaded/merged
@@ -824,7 +960,13 @@ class StudioState:
             self.next_watch_ts = 0.0
             self.auto_sync_minutes = 0
             self.next_sync_ts = 0.0
+            self.auto_enrich_minutes = 0
+            self.next_enrich_ts = 0.0
         self._load_autowatch_from_config()
+        try:
+            self.publish_push_key(profile_id)
+        except Exception:
+            pass  # notifications are optional; never block a profile switch
         self.log("ok", f"Pindah ke profil: {target['label']} ({profile_id} · Chrome: {prof_dir})")
         return True, target["label"]
 
@@ -1089,6 +1231,8 @@ class StudioState:
                 "next_watch_in_sec": max(0, int(self.next_watch_ts - time.time())) if self.auto_watch_minutes > 0 else 0,
                 "auto_sync_minutes": self.auto_sync_minutes,
                 "next_sync_in_sec": max(0, int(self.next_sync_ts - time.time())) if self.auto_sync_minutes > 0 else 0,
+                "auto_enrich_minutes": self.auto_enrich_minutes,
+                "next_enrich_in_sec": max(0, int(self.next_enrich_ts - time.time())) if self.auto_enrich_minutes > 0 else 0,
                 "auto_sync_portals": list(self.auto_sync_portals),
                 "auto_sync_gmail": self.auto_sync_gmail,
                 "auto_sync_linkedin_inbox": self.auto_sync_linkedin_inbox,
@@ -1113,15 +1257,23 @@ class StudioState:
         job_ids: list[int] | None = None,
         *,
         limit: int = 10,
+        with_company: bool = False,
+        scope: str = "actionable",
     ) -> tuple[bool, str, int]:
-        """Background throttled batch Fetch Intel for selected jobs or Top N un-enriched actionable jobs."""
+        """Background throttled batch Enrich: Fetch Intel for selected jobs (or Top N without intel), then,
+        with with_company, Company Check for each company involved.
+
+        scope="all" (scheduled Auto-Enrich) picks from every live job, active applications first, and also
+        checks companies that have no fresh review even when their jobs already have intel.
+        """
         with self.lock:
             if self.busy:
                 return False, f"Sedang menjalankan: {self.current_task}", 0
 
         tr = self.tracker()
-        max_n = max(1, min(25, int(limit or 10)))
+        max_n = max(1, min(ENRICH_BATCH_MAX, int(limit or 10)))
         targets = []
+        companies: list[tuple[str, int]] = []  # (company, job_id) for Company Check
         if job_ids:
             seen_i: set[int] = set()
             for raw_id in job_ids[:25]:
@@ -1133,9 +1285,15 @@ class StudioState:
                 if j and j.url and "/messaging/" not in j.url and "?jobauto_sync=" not in j.url:
                     targets.append(j)
         else:
-            # Top N actionable (new + shortlisted) ranked by score without intel yet
-            cands = tr.list_jobs(status="new", limit=300) + tr.list_jobs(status="shortlisted", limit=100)
-            cands.sort(key=lambda j: (j.score, j.id), reverse=True)
+            if scope == "all":
+                # Active applications first (offer > interview > applied), then the best-scored queue jobs.
+                rank = {"offer": 4, "interview": 3, "applied": 2, "shortlisted": 1, "new": 0}
+                cands = [j for j in tr.list_jobs(limit=5000) if j.status in rank]
+                cands.sort(key=lambda j: (rank[j.status], j.score, j.id), reverse=True)
+            else:
+                # Top N actionable (new + shortlisted) ranked by score without intel yet
+                cands = tr.list_jobs(status="new", limit=300) + tr.list_jobs(status="shortlisted", limit=100)
+                cands.sort(key=lambda j: (j.score, j.id), reverse=True)
             for j in cands:
                 if len(targets) >= max_n:
                     break
@@ -1145,7 +1303,23 @@ class StudioState:
                     continue
                 targets.append(j)
 
-        if not targets:
+        if with_company:
+            seen_co: set[str] = set()
+            pool = list(targets)
+            if scope == "all" and not job_ids:
+                pool += [j for j in cands if j not in targets]
+            for j in pool:
+                ckey = normalize_company_key(j.company)
+                if not ckey or ckey in seen_co:
+                    continue
+                seen_co.add(ckey)
+                # Companies of the intel targets are always (re)scored; others only when their review is stale.
+                if j in targets or not company_review_is_fresh(tr.get_company_review(ckey)):
+                    companies.append((j.company, int(j.id)))
+                if len(companies) >= max_n:
+                    break
+
+        if not targets and not companies:
             return False, "Semua lowongan teratas sudah memiliki data Intel (atau tidak memiliki URL halaman publik).", 0
 
         with self.lock:
@@ -1153,8 +1327,8 @@ class StudioState:
                 return False, f"Sedang menjalankan: {self.current_task}", 0
             self.busy = True
             self.stop_event.clear()
-            self.current_task = f"Fetching Intel 0/{len(targets)}..."
-            self.progress = {"done": 0, "total": len(targets)}
+            self.current_task = f"Enriching 0/{len(targets) + len(companies)}..."
+            self.progress = {"done": 0, "total": len(targets) + len(companies)}
 
         def _worker() -> None:
             ok_n = 0
@@ -1170,7 +1344,7 @@ class StudioState:
                 )
                 if not cdp:
                     raise RuntimeError("Browser CDP tidak tersedia. Klik 'Launch Chrome' terlebih dahulu.")
-                self.log("info", f"Memulai Batch Fetch Intel untuk {len(targets)} lowongan (jendela background off-screen, jeda aman)...")
+                self.log("info", f"Memulai Enrich: Intel {len(targets)} lowongan, Company Check {len(companies)} perusahaan (jendela background off-screen, jeda aman)...")
                 with open_task_browser(cdp, headed=self.headed_mode, spawned=started_headless) as tp:
                     page = tp.new_page()
                     for idx, job in enumerate(targets, 1):
@@ -1206,8 +1380,26 @@ class StudioState:
                         if idx < len(targets) and self.stop_event.wait(0.6):
                             self.log("warn", f"Batch Fetch Intel dihentikan user ({idx}/{len(targets)}).")
                             break
-                self.log("ok", f"Batch Fetch Intel selesai: {ok_n} berhasil, {blocked_n} terblokir, {err_n} error.")
-                if ok_n > 0:
+                if targets:
+                    self.log("ok", f"Batch Fetch Intel selesai: {ok_n} berhasil, {blocked_n} terblokir, {err_n} error.")
+                # Company Check after the intel window closed: run_company_check opens its own background page.
+                co_ok = 0
+                for c_idx, (co_name, co_jid) in enumerate(companies, 1):
+                    if self.stop_event.is_set():
+                        self.log("warn", "Enrich dihentikan user sebelum Company Check selesai.")
+                        break
+                    with self.lock:
+                        self.current_task = f"Company Check {c_idx}/{len(companies)} · {co_name[:28]}"
+                    try:
+                        if self.run_company_check(co_name, job_id=co_jid, external=True).get("ok"):
+                            co_ok += 1
+                    except Exception as exc_c:
+                        self.log("warn", f"Company Check {co_name} dilewati: {str(exc_c).splitlines()[0]}")
+                    with self.lock:
+                        self.progress = {"done": len(targets) + c_idx, "total": len(targets) + len(companies)}
+                if companies:
+                    self.log("ok", f"Company Check selesai: {co_ok}/{len(companies)} perusahaan.")
+                if ok_n > 0 or co_ok > 0:
                     self.schedule_cloud_auto_sync("batch-intel", delay_sec=3.0)
             except Exception as exc:
                 self.log("error", f"Batch Fetch Intel gagal: {exc}")
@@ -1221,7 +1413,7 @@ class StudioState:
                     self.stop_event.clear()
 
         threading.Thread(target=_worker, daemon=True).start()
-        return True, f"Memindai Intel untuk {len(targets)} lowongan di background Chrome...", len(targets)
+        return True, f"Enrich {len(targets)} lowongan + {len(companies)} perusahaan di background Chrome...", len(targets)
 
     def start_search(
         self,
@@ -1459,6 +1651,13 @@ class StudioState:
                             "top_title": best_new[0][1],
                             "top_company": best_new[0][2],
                         }
+                    if best_new[0][0] >= int(cfg.telegram.get("min_score", 5) or 5):
+                        self.notify_phone(
+                            f"{total_new} lowongan baru" + (f" · terbaik {best_new[0][0]}" if total_new > 1 else ""),
+                            f"{best_new[0][1]} — {best_new[0][2]}",
+                            tab="today",
+                            tag="new-jobs",
+                        )
                     if cfg.telegram.get("enabled"):
                         tg_ok, tg_msg = notify_new_jobs_telegram(
                             cfg.telegram,
@@ -1865,6 +2064,16 @@ class StudioState:
                                 "ts": datetime.datetime.now().strftime("%H:%M:%S"),
                             }
 
+                important = [p for p in promoted if p.get("new_status") in ("interview", "offer", "rejected")]
+                if important:
+                    first = important[0]
+                    self.notify_phone(
+                        f"Kabar dari HR: {first.get('company') or ''}" + (f" (+{len(important) - 1})" if len(important) > 1 else ""),
+                        f"{first.get('title') or ''} · {first.get('portal_stage') or first.get('new_status')}",
+                        tab="today",
+                        tag="hr-update",
+                        urgent=first.get("new_status") in ("interview", "offer"),
+                    )
                 if promoted and cfg and cfg.telegram.get("enabled"):
                     tg_ok, tg_msg = notify_status_updates_telegram(
                         cfg.telegram,
@@ -2738,7 +2947,12 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                     raw_ids = body.get("job_ids")
                     job_ids = [int(x) for x in raw_ids] if isinstance(raw_ids, list) and raw_ids else None
                     limit_n = int(body.get("limit") or 10)
-                    ok_b, msg_b, queued_n = state.start_batch_intel(job_ids=job_ids, limit=limit_n)
+                    ok_b, msg_b, queued_n = state.start_batch_intel(
+                        job_ids=job_ids,
+                        limit=limit_n,
+                        with_company=bool(body.get("with_company")),
+                        scope="all" if body.get("scope") == "all" else "actionable",
+                    )
                     self._send_json(
                         {"ok": ok_b, "message": msg_b, "queued": queued_n},
                         HTTPStatus.OK if ok_b else HTTPStatus.CONFLICT,
@@ -2835,6 +3049,20 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                     )
                 except Exception as exc:
                     state.log("warn", f"Fetch Intel Job #{job_id} gagal: {exc}")
+                    self._send_json({"ok": False, "error": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
+                return
+
+            if path == "/api/enrich/schedule":
+                try:
+                    state.configure_auto_enrich(int(body.get("interval_minutes") or 0))
+                    self._send_json(
+                        {
+                            "ok": True,
+                            "auto_enrich_minutes": state.auto_enrich_minutes,
+                            "next_enrich_in_sec": max(0, int(state.next_enrich_ts - time.time())) if state.auto_enrich_minutes > 0 else 0,
+                        }
+                    )
+                except Exception as exc:
                     self._send_json({"ok": False, "error": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
                 return
 

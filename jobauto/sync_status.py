@@ -60,6 +60,12 @@ _INTERVIEW_PATTERNS = (
     r"\bschedule\s+(?:a\s+)?(?:call|chat|meeting|interview)\b",
     r"\bnext\s+(?:step|stage|round)\b",
     r"\bproceed\s+to\s+the\s+next\b",
+    # Rounds named by web/sync-engine.js interviewRound (shown as the round chip on interview cards)
+    r"\bpsycho(?:logical|metric)\w*\b",
+    r"\btake[\s-]?home\b",
+    r"\bcase\s+study\b|\bstudi\s+kasus\b",
+    r"\bmcu\b|\bmedical\s+check",
+    r"\bphone\s+screen\w*\b|\brecruiter\s+(?:call|screen\w*)\b|\bscreening\s+call\b",
 )
 
 _REJECTED_PATTERNS = (

@@ -725,8 +725,30 @@
     return { bytes, manifest };
   }
 
+  // Canonical hiring round from a raw portal/email stage label ("Gmail: Undangan Psikotes Online" -> "Psikotes").
+  // Display-only: portal_stage keeps the raw text. Most specific rounds first; "" when no round is named.
+  const INTERVIEW_ROUNDS = [
+    ["Medical check", /\b(mcu|medical\s+check(?:[\s-]?up)?|cek\s+kesehatan|tes\s+kesehatan)\b/],
+    ["Final interview", /\b(final\s+(?:interview|round|stage)|interview\s+final|wawancara\s+akhir|interview\s+(?:with\s+)?(?:direksi|director|ceo|cto|board)|wawancara\s+direksi)\b/],
+    ["Psikotes", /\b(psikotes|psikologi|psycho(?:logical|metric)\w*|tes\s+kepribadian|personality\s+test)\b/],
+    ["Technical test", /\b(technical\s+(?:test|assessment|challenge)|tes\s+teknis|coding\s+(?:test|challenge|assessment)|take[\s-]?home|live\s+coding|hackerrank|codility|skill\s+test|tes\s+keahlian|case\s+study|studi\s+kasus)\b/],
+    ["Technical interview", /\b(technical\s+interview|interview\s+teknis|wawancara\s+teknis|tech(?:nical)?\s+round)\b/],
+    ["User interview", /\b(user\s+interview|interview\s+(?:with\s+)?user|wawancara\s+user|hiring\s+manager|interview\s+(?:with\s+)?(?:the\s+)?(?:team|manager|lead)|panel\s+interview)\b/],
+    ["HR interview", /\b(hr\s+interview|interview\s+(?:with\s+)?hr|wawancara\s+hr|recruiter\s+(?:call|screen\w*)|screening\s+call|phone\s+screen\w*|initial\s+interview|first\s+interview|interview\s+awal)\b/],
+    ["Assessment", /\b(assessment|online\s+test|tes\s+online|aptitude|tes\s+potensi|tpa|logic\s+test|tes\s+logika)\b/],
+    ["Interview", /\b(interview\w*|wawancara)\b/],
+  ];
+  function interviewRound(label) {
+    const low = String(label || "").toLowerCase();
+    if (!low) return "";
+    for (const [name, re] of INTERVIEW_ROUNDS) if (re.test(low)) return name;
+    return "";
+  }
+
   return {
     STAGE_RANK,
+    INTERVIEW_ROUNDS,
+    interviewRound,
     utcNowIso,
     normalizeUrl,
     normalizeCompanyKey,
