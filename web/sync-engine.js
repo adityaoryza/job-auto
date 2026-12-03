@@ -133,13 +133,197 @@
     return `${plat}|${ext || url}`;
   }
 
+  // ---------------- Sync v2: HLC clock, per-field-group LWW, tombstones, prefs ----------------
+
+  const TS_GROUPS = {
+    status_ts: ["status", "portal_stage"],
+    notes_ts: ["notes"],
+    interview_ts: ["interview_at", "interview_link", "hr_name"],
+    intel_ts: ["intel_json"],
+  };
+  const TS_COLUMNS = Object.keys(TS_GROUPS);
+  const TOMBSTONE_TTL_MS = 60 * 86400 * 1000;
+  const EVENT_MAX_AGE_DAYS = 365;
+  const EVENT_MAX_COUNT = 5000;
+
+  let hlcLast = 0;
+  function hlcNow() {
+    hlcLast = Math.max(Date.now(), hlcLast + 1);
+    return hlcLast;
+  }
+  function hlcObserve(ts) {
+    const v = Number(ts || 0);
+    if (Number.isFinite(v) && v > hlcLast) hlcLast = v;
+  }
+
+  function isoToMs(raw) {
+    const s = String(raw || "").trim();
+    if (!s) return 0;
+    const t = Date.parse(/[zZ]|[+-]\d\d:\d\d$/.test(s) ? s : s + "Z");
+    return Number.isFinite(t) ? t : 0;
+  }
+
+  /** Apply a user edit to a job and tick the clock of every field group it changes. */
+  function touchJob(job, patch) {
+    for (const [col, fields] of Object.entries(TS_GROUPS)) {
+      if (fields.some((f) => f in patch && String(patch[f] ?? "") !== String(job[f] ?? ""))) {
+        job[col] = Math.max(hlcNow(), Number(job[col] || 0) + 1);
+      }
+    }
+    Object.assign(job, patch);
+    job.updated_at = utcNowIso();
+    return job;
+  }
+
+  function jobSyncKey(r) {
+    const plat = String(r.platform || "").toLowerCase().trim();
+    const ext = String(r.external_id || "").trim() || normalizeUrl(r.url || "");
+    return `${plat}|${ext}`;
+  }
+
+  function jobTouchedMs(r) {
+    return Math.max(isoToMs(r.updated_at), isoToMs(r.discovered_at), ...TS_COLUMNS.map((c) => Number(r[c] || 0)));
+  }
+
+  function tombIndex(tombs, kind) {
+    const m = new Map();
+    for (const t of tombs || []) if (t && t.kind === kind) m.set(String(t.key), Number(t.deleted_at || 0));
+    return m;
+  }
+
+  function mergeTombstones(...lists) {
+    const cutoff = Date.now() - TOMBSTONE_TTL_MS;
+    const best = new Map();
+    for (const lst of lists) {
+      for (const t of Array.isArray(lst) ? lst : []) {
+        if (!t || !t.kind || !t.key) continue;
+        const at = Number(t.deleted_at || 0);
+        if (at < cutoff) continue;
+        const k = `${t.kind}\u0000${t.key}`;
+        if (!best.has(k) || at > best.get(k).deleted_at) {
+          const e = { kind: String(t.kind), key: String(t.key), deleted_at: at, device: String(t.device || "") };
+          // Scoped delete (e.g. reset search queue): receivers only drop rows whose status is listed
+          if (Array.isArray(t.statuses)) e.statuses = Array.from(new Set(t.statuses.map(String))).sort();
+          best.set(k, e);
+        }
+      }
+    }
+    return Array.from(best.values()).sort((a, b) => (a.kind + a.key < b.kind + b.key ? -1 : 1));
+  }
+
+  function mergePrefs(local, cloud) {
+    const out = {};
+    for (const src of [local, cloud]) {
+      if (!src || typeof src !== "object") continue;
+      for (const [k, e] of Object.entries(src)) {
+        if (!e || typeof e !== "object") continue;
+        const cur = out[k];
+        const at = Number(e.at || 0);
+        const dev = String(e.dev || "");
+        if (!cur || at > cur.at || (at === cur.at && dev > cur.dev)) out[k] = { v: e.v ?? null, at, dev };
+      }
+    }
+    return out;
+  }
+
+  function groupWinner(loc, c, col) {
+    if (!(col in c)) return null;
+    const tl = Number(loc[col] || 0);
+    const tc = Number(c[col] || 0);
+    if (tc === tl) return null;
+    hlcObserve(tc);
+    return tc > tl ? c : loc;
+  }
+
+  /** Winning value of every mergeable field (1:1 mirror of cloud_sync.merge_job_fields). */
+  function mergeJobFields(loc, c) {
+    const lUpd = String(loc.updated_at || "");
+    const cUpd = String(c.updated_at || "");
+    const newerC = cUpd > lUpd;
+    const w = {};
+
+    let src = groupWinner(loc, c, "status_ts");
+    if (src) {
+      w.status = String(src.status || "new");
+      w.portal_stage = String(src.portal_stage || "");
+    } else {
+      const lSt = String(loc.status || "new");
+      const cSt = String(c.status || "new");
+      const lRank = STAGE_RANK[lSt] ?? 1;
+      const cRank = STAGE_RANK[cSt] ?? 1;
+      w.status = cRank > lRank ? cSt : lRank > cRank ? lSt : newerC ? cSt : lSt;
+      const lStg = String(loc.portal_stage || "");
+      const cStg = String(c.portal_stage || "");
+      const lp = cloudStagePriority(lStg);
+      const cp = cloudStagePriority(cStg);
+      w.portal_stage = cp > lp ? cStg : lp > cp ? lStg : newerC && cStg ? cStg : lStg || cStg;
+    }
+
+    src = groupWinner(loc, c, "notes_ts");
+    const lNotes = String(loc.notes || "");
+    const cNotes = String(c.notes || "");
+    if (src) w.notes = String(src.notes || "");
+    else w.notes = cNotes.length > lNotes.length || (newerC && cNotes) ? cNotes : lNotes;
+
+    src = groupWinner(loc, c, "interview_ts");
+    for (const f of ["interview_at", "interview_link", "hr_name"]) {
+      const lv = String(loc[f] || "");
+      const cv = String(c[f] || "");
+      if (src) w[f] = String(src[f] || "");
+      else if (f === "hr_name") w[f] = lv || cv;
+      else w[f] = newerC && cv ? cv : lv || cv;
+    }
+
+    const lInt = String(loc.intel_json || "");
+    const cInt = String(c.intel_json || "");
+    if (!lInt || !cInt) w.intel_json = lInt || cInt;
+    else {
+      src = groupWinner(loc, c, "intel_ts");
+      w.intel_json = src ? String(src.intel_json || "") : cInt.length > lInt.length ? cInt : lInt;
+    }
+
+    w.applied_at = pickBestAppliedAt(loc.applied_at, c.applied_at);
+    const lDesc = String(loc.description || "");
+    const cDesc = String(c.description || "");
+    w.description = cDesc.length > lDesc.length ? cDesc : lDesc;
+    w.salary = String(loc.salary || "") || String(c.salary || "");
+    w.work_mode = String(loc.work_mode || "") || String(c.work_mode || "");
+    w.cv_used = String(loc.cv_used || "") || String(c.cv_used || "");
+    const lComp = String(loc.company || "");
+    const company = String(c.company || "").trim();
+    if (GENERIC_COMPANY_BADGES.has(lComp.trim().toLowerCase()) && !GENERIC_COMPANY_BADGES.has(company.toLowerCase())) {
+      w.company = company;
+    } else if (newerC && company && !GENERIC_COMPANY_BADGES.has(company.toLowerCase()) && lComp !== company) {
+      w.company = company;
+    } else {
+      w.company = lComp || company;
+    }
+
+    for (const [col, fields] of Object.entries(TS_GROUPS)) {
+      let ts = Math.max(Number(loc[col] || 0), Number(c[col] || 0));
+      if (fields.some((f) => w[f] !== String(loc[f] || "")) && ts === Number(loc[col] || 0)) ts += 1;
+      w[col] = ts;
+    }
+    w.updated_at = (cUpd > lUpd ? cUpd : lUpd) || utcNowIso();
+    return w;
+  }
+
   /**
    * Smart-merge cloudJobs into localJobs using the exact same rules as jobauto/cloud_sync.py.
-   * Returns { jobs, stats: { inserted, updated, keptLocal } }.
+   * Tombstoned jobs (deleted on any device after their last edit) are dropped from both sides.
+   * Returns { jobs, stats: { inserted, updated, keptLocal, deleted } }.
    */
-  function mergeJobs(localJobs, cloudJobs) {
-    const result = (localJobs || []).map((j) => Object.assign({}, j));
-    const stats = { inserted: 0, updated: 0, keptLocal: 0 };
+  function mergeJobs(localJobs, cloudJobs, tombstones) {
+    const tomb = new Map();
+    for (const t of mergeTombstones(tombstones)) if (t.kind === "job") tomb.set(t.key, t);
+    const isDead = (r) => {
+      const t = tomb.get(jobSyncKey(r));
+      if (!t || t.deleted_at < jobTouchedMs(r)) return false;
+      return !Array.isArray(t.statuses) || t.statuses.includes(String(r.status || "new"));
+    };
+    const all = (localJobs || []).map((j) => Object.assign({}, j));
+    const result = all.filter((j) => !isDead(j));
+    const stats = { inserted: 0, updated: 0, keptLocal: 0, deleted: all.length - result.length };
     if (!Array.isArray(cloudJobs) || cloudJobs.length === 0) {
       return { jobs: result, stats };
     }
@@ -168,6 +352,7 @@
       const url = normalizeUrl(c.url || "");
       const ext = String(c.external_id || "").trim() || url;
       if (!plat || !title || !url) continue;
+      if (isDead(c)) continue;
 
       const fp = roleCompanyFingerprint(title, company);
       const loc =
@@ -176,6 +361,7 @@
         (fp ? byFp.get(`${plat}|${fp}`) : null);
 
       if (!loc) {
+        const cUpdMs = isoToMs(c.updated_at);
         const newRow = {
           platform: plat,
           external_id: ext,
@@ -202,133 +388,24 @@
           last_synced_at: String(c.last_synced_at || ""),
           intel_json: String(c.intel_json || ""),
         };
+        for (const col of TS_COLUMNS) newRow[col] = col in c ? Number(c[col] || 0) : cUpdMs;
         result.push(newRow);
         indexRow(newRow);
         stats.inserted += 1;
         continue;
       }
 
-      const lSt = String(loc.status || "new");
-      const cSt = String(c.status || "new");
-      const lRank = STAGE_RANK[lSt] ?? 1;
-      const cRank = STAGE_RANK[cSt] ?? 1;
-      const lUpd = String(loc.updated_at || "");
-      const cUpd = String(c.updated_at || "");
-
-      let winSt;
-      if (cRank > lRank) winSt = cSt;
-      else if (lRank > cRank) winSt = lSt;
-      else winSt = cUpd > lUpd ? cSt : lSt;
-
-      // Allow explicit manual demotion if one side was edited MORE recently by the user on mobile/desktop
-      // ONLY when the newer timestamp is strictly newer AND status changed on an active job
-      if (cUpd > lUpd && c._mobile_edited) {
-        winSt = cSt;
-      } else if (lUpd > cUpd && loc._mobile_edited) {
-        winSt = lSt;
-      }
-
-      const winApplied = pickBestAppliedAt(loc.applied_at, c.applied_at);
-      const lNotes = String(loc.notes || "");
-      const cNotes = String(c.notes || "");
-      const winNotes =
-        cUpd > lUpd && cNotes !== lNotes
-          ? cNotes
-          : cNotes.length > lNotes.length
-          ? cNotes
-          : lNotes;
-
-      const lDesc = String(loc.description || "");
-      const cDesc = String(c.description || "");
-      const winDesc = cDesc.length > lDesc.length ? cDesc : lDesc;
-      const winSal = String(loc.salary || "") || String(c.salary || "");
-      const winMode = String(loc.work_mode || "") || String(c.work_mode || "");
-      const winIvAt =
-        cUpd > lUpd && c.interview_at
-          ? String(c.interview_at)
-          : String(loc.interview_at || "") || String(c.interview_at || "");
-      const winIvLink =
-        cUpd > lUpd && c.interview_link
-          ? String(c.interview_link)
-          : String(loc.interview_link || "") || String(c.interview_link || "");
-      const winHr =
-        cUpd > lUpd && c.hr_name
-          ? String(c.hr_name)
-          : String(loc.hr_name || "") || String(c.hr_name || "");
-      const winCv = String(loc.cv_used || "") || String(c.cv_used || "");
-
-      const lStg = String(loc.portal_stage || "");
-      const cStg = String(c.portal_stage || "");
-      const lpStg = cloudStagePriority(lStg);
-      const cpStg = cloudStagePriority(cStg);
-      let winStage;
-      if (cpStg > lpStg) winStage = cStg;
-      else if (lpStg > cpStg) winStage = lStg;
-      else winStage = cUpd > lUpd && cStg ? cStg : lStg || cStg;
-
-      const lComp = String(loc.company || "");
-      let winComp;
-      if (
-        GENERIC_COMPANY_BADGES.has(lComp.trim().toLowerCase()) &&
-        !GENERIC_COMPANY_BADGES.has(company.trim().toLowerCase())
-      ) {
-        winComp = company;
-      } else if (
-        cUpd > lUpd &&
-        company &&
-        !GENERIC_COMPANY_BADGES.has(company.trim().toLowerCase()) &&
-        lComp !== company
-      ) {
-        winComp = company;
-      } else {
-        winComp = lComp || company;
-      }
-
+      const w = mergeJobFields(loc, c);
       // Upgrade synthetic JobStreet URL if cloud has real URL
       const lUrl = String(loc.url || "");
-      const winUrl =
-        lUrl.includes("?jobauto_sync=") && url && !url.includes("?jobauto_sync=")
-          ? url
-          : lUrl || url;
-
-      const lIntel = String(loc.intel_json || "");
-      const cIntel = String(c.intel_json || "");
-      const winIntel = cIntel.length > lIntel.length ? cIntel : lIntel;
-      const winUpd = (cUpd > lUpd ? cUpd : lUpd) || now;
-
-      const changed =
-        winSt !== lSt ||
-        winComp !== lComp ||
-        winUrl !== lUrl ||
-        winApplied !== String(loc.applied_at || "") ||
-        winNotes !== lNotes ||
-        winDesc !== lDesc ||
-        winSal !== String(loc.salary || "") ||
-        winMode !== String(loc.work_mode || "") ||
-        winIvAt !== String(loc.interview_at || "") ||
-        winIvLink !== String(loc.interview_link || "") ||
-        winHr !== String(loc.hr_name || "") ||
-        winCv !== String(loc.cv_used || "") ||
-        winStage !== lStg ||
-        winIntel !== lIntel;
-
-      if (changed) {
-        loc.status = winSt;
-        loc.company = winComp;
-        loc.url = winUrl;
-        loc.applied_at = winApplied;
-        loc.notes = winNotes;
-        loc.description = winDesc.slice(0, 4000);
-        loc.salary = winSal;
-        loc.work_mode = winMode;
-        loc.interview_at = winIvAt;
-        loc.interview_link = winIvLink;
-        loc.hr_name = winHr;
-        loc.cv_used = winCv;
-        loc.portal_stage = winStage;
-        loc.intel_json = winIntel;
-        loc.updated_at = winUpd;
-        stats.updated += 1;
+      w.url = lUrl.includes("?jobauto_sync=") && url && !url.includes("?jobauto_sync=") ? url : lUrl || url;
+      const changedKeys = Object.keys(w).filter(
+        (k) => k !== "updated_at" && w[k] !== (TS_COLUMNS.includes(k) ? Number(loc[k] || 0) : String(loc[k] || ""))
+      );
+      if (changedKeys.length) {
+        Object.assign(loc, w);
+        if (changedKeys.some((k) => !TS_COLUMNS.includes(k))) stats.updated += 1;
+        else stats.keptLocal += 1;
       } else {
         stats.keptLocal += 1;
       }
@@ -337,27 +414,42 @@
     return { jobs: result, stats };
   }
 
-  function mergeStatusEvents(localEvents, cloudEvents) {
+  function eventSignature(ev) {
+    return [
+      String(ev.platform || "").toLowerCase(),
+      String(ev.company || "").toLowerCase(),
+      String(ev.title || "").toLowerCase(),
+      String(ev.old_status || ""),
+      String(ev.new_status || ""),
+      String(ev.new_stage || ""),
+      String(ev.created_at || "").slice(0, 16),
+    ].join("|");
+  }
+
+  /** Union by uuid (legacy events without one fall back to the minute signature); seen is sticky. */
+  function mergeStatusEvents(localEvents, cloudEvents, tombstones) {
+    const tomb = tombIndex(tombstones, "event");
     const out = [];
-    const seen = new Set();
-    const all = [...(localEvents || []), ...(cloudEvents || [])];
-    for (const ev of all) {
+    const byUuid = new Map();
+    const seenSig = new Set();
+    for (const ev of [...(localEvents || []), ...(cloudEvents || [])]) {
       if (!ev || typeof ev !== "object") continue;
-      const sig = [
-        String(ev.platform || "").toLowerCase(),
-        String(ev.company || "").toLowerCase(),
-        String(ev.title || "").toLowerCase(),
-        String(ev.old_status || ""),
-        String(ev.new_status || ""),
-        String(ev.new_stage || ""),
-        String(ev.created_at || "").slice(0, 16),
-      ].join("|");
-      if (seen.has(sig)) continue;
-      seen.add(sig);
-      out.push(Object.assign({}, ev));
+      const uid = String(ev.uuid || "");
+      if (uid && tomb.has(uid)) continue;
+      if (uid && byUuid.has(uid)) {
+        if (ev.seen) byUuid.get(uid).seen = 1;
+        continue;
+      }
+      const sig = eventSignature(ev);
+      if (seenSig.has(sig)) continue;
+      seenSig.add(sig);
+      const copy = Object.assign({}, ev);
+      if (uid) byUuid.set(uid, copy);
+      out.push(copy);
     }
+    const cutoff = new Date(Date.now() - EVENT_MAX_AGE_DAYS * 86400000).toISOString().slice(0, 19);
     out.sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
-    return out.slice(0, 200);
+    return out.filter((e) => !e.created_at || String(e.created_at) >= cutoff).slice(0, EVENT_MAX_COUNT);
   }
 
   function normalizeCompanyKey(company) {
@@ -367,13 +459,16 @@
     return k || String(company || "").toLowerCase().replace(/[^a-z0-9]/g, "");
   }
 
-  function mergeCompanyReviews(localMap, cloudMap) {
+  function mergeCompanyReviews(localMap, cloudMap, tombstones) {
+    const tomb = tombIndex(tombstones, "review");
+    const isDead = (k, r) => tomb.has(k) && tomb.get(k) >= isoToMs(r && r.checked_at);
     const out = Object.assign({}, localMap && typeof localMap === "object" ? localMap : {});
+    for (const k of Object.keys(out)) if (isDead(k, out[k])) delete out[k];
     if (!cloudMap || typeof cloudMap !== "object") return out;
     for (const [k, c] of Object.entries(cloudMap)) {
       if (!c || typeof c !== "object") continue;
       const key = String(k || c.company_key || "").toLowerCase();
-      if (!key) continue;
+      if (!key || isDead(key, c)) continue;
       const loc = out[key];
       const cTs = String(c.checked_at || "");
       const lTs = String((loc && loc.checked_at) || "");
@@ -545,6 +640,17 @@
       } catch (_) {}
     }
 
+    let tombstones = [];
+    let prefs = {};
+    try {
+      if (zf.file("data/tombstones.json")) tombstones = mergeTombstones(JSON.parse(await zf.file("data/tombstones.json").async("string")));
+    } catch (_) {}
+    try {
+      if (zf.file("data/prefs.json")) prefs = mergePrefs(JSON.parse(await zf.file("data/prefs.json").async("string")), {});
+    } catch (_) {}
+    for (const t of tombstones) hlcObserve(t.deleted_at);
+    for (const e of Object.values(prefs)) hlcObserve(e.at);
+
     return {
       manifest,
       profile,
@@ -558,6 +664,8 @@
       companyReviews,
       reachouts,
       mobileRequests,
+      tombstones,
+      prefs,
     };
   }
 
@@ -587,12 +695,20 @@
     } else if (zf.file("data/mobile_requests.json")) {
       zf.remove("data/mobile_requests.json");
     }
+    // Every other entry (profile, resumes, reach-outs, unknown future files) passes through untouched.
+    const tombs = mergeTombstones(state.tombstones);
+    if (tombs.length) zf.file("data/tombstones.json", JSON.stringify(tombs));
+    if (state.prefs && Object.keys(state.prefs).length) zf.file("data/prefs.json", JSON.stringify(state.prefs));
 
     const dbStem = jobsPath.replace(/^data\//, "").replace(/_jobs_snapshot\.json$/, "");
     const manifest = Object.assign({}, state.manifest || {}, {
       format_version: 1,
+      sync_version: 2,
       profile_id: state.profileId || (state.manifest && state.manifest.profile_id) || "default",
       device: "JobAuto-Mobile-Web",
+      device_id: state.deviceId || "",
+      device_name: state.deviceName || "JobAuto-Mobile-Web",
+      hlc: hlcNow(),
       synced_at: utcNowIso(),
       total_jobs: cleanJobs.length,
       job_counts: Object.assign({}, (state.manifest && state.manifest.job_counts) || {}, {
@@ -618,6 +734,15 @@
     cloudStagePriority,
     pickBestAppliedAt,
     jobKey,
+    jobSyncKey,
+    TS_COLUMNS,
+    hlcNow,
+    hlcObserve,
+    isoToMs,
+    touchJob,
+    mergeJobFields,
+    mergeTombstones,
+    mergePrefs,
     mergeJobs,
     mergeStatusEvents,
     mergeCompanyReviews,

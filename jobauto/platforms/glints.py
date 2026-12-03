@@ -13,6 +13,7 @@ from .base import (
     click_first_visible,
     detect_blocker,
     extract_text_first,
+    goto_and_wait,
     prefill_common_fields,
 )
 
@@ -61,12 +62,8 @@ class GlintsAdapter(BaseAdapter):
             easy_apply_only=easy_apply_only,
             posted_within_minutes=posted_within_minutes,
         )
-        page.goto(url, timeout=35000)
-        page.wait_for_timeout(2500)
-
-        blocker = detect_blocker(page)
-        if blocker:
-            raise RuntimeError(blocker)
+        # Unverified selector (Glints is Cloudflare-gated from dev box): bounded wait, then best effort.
+        goto_and_wait(page, url, "div[class*='JobCard']", ready_ms=6000, settle_ms=500)
 
         cards = page.locator("div[class*='JobCard'], a[href*='/opportunities/jobs/']")
         results: list[JobListing] = []
@@ -188,12 +185,7 @@ class KalibrrAdapter(BaseAdapter):
             easy_apply_only=easy_apply_only,
             posted_within_minutes=posted_within_minutes,
         )
-        page.goto(url, timeout=35000)
-        page.wait_for_timeout(2500)
-
-        blocker = detect_blocker(page)
-        if blocker:
-            raise RuntimeError(blocker)
+        goto_and_wait(page, url, "a[href*='/c/'][href*='/jobs/']")
 
         links = page.locator("a[href*='/c/'][href*='/jobs/']")
         results: list[JobListing] = []

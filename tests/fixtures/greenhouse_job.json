@@ -1,0 +1,65 @@
+{
+ "absolute_url": "https://job-boards.greenhouse.io/gitlab/jobs/8771512002",
+ "data_compliance": [
+  {
+   "type": "gdpr",
+   "requires_consent": false,
+   "requires_processing_consent": false,
+   "requires_retention_consent": false,
+   "retention_period": null,
+   "demographic_data_consent_applies": false
+  }
+ ],
+ "internal_job_id": 6509478002,
+ "location": {
+  "name": "Remote, Canada; Remote, United States"
+ },
+ "metadata": [
+  {
+   "id": 4595831002,
+   "name": "Quota Coverage Type",
+   "value": "n/a",
+   "value_type": "single_select"
+  }
+ ],
+ "id": 8771512002,
+ "updated_at": "2026-11-20T11:49:04-05:00",
+ "requisition_id": "6918",
+ "title": "Backend Engineer, GitLab Orbit",
+ "pay_input_ranges": [
+  {
+   "min_cents": 11520000,
+   "max_cents": 16200000,
+   "currency_type": "USD",
+   "title": "United States Salary Range",
+   "blurb": "<p><em>The base salary range for this role\u2019s listed level is currently for resid"
+  }
+ ],
+ "company_name": "GitLab",
+ "first_published": "2026-10-23T18:47:07-04:00",
+ "language": "en",
+ "application_deadline": null,
+ "content": "&lt;div class=&quot;content-intro&quot;&gt;&lt;p&gt;GitLab is the intelligent orchestration platform for DevSecOps. GitL",
+ "departments": [
+  {
+   "id": 4115239002,
+   "name": "Data Engineering",
+   "child_ids": [],
+   "parent_id": 4011044002
+  }
+ ],
+ "offices": [
+  {
+   "id": 4040904002,
+   "name": "United States of America",
+   "location": null,
+   "child_ids": [
+    4040902002
+   ],
+   "parent_id": 4019551002
+  }
+ ],
+ "ai_disclaimer": null,
+ "include_ai_disclaimer": null,
+ "ai_opt_out_request_url": null
+}

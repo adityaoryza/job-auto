@@ -5,7 +5,7 @@ import datetime
 import os
 from pathlib import Path
 
-from .browser import open_context, resolve_cdp_url
+from .browser import open_context, plan_task_window, resolve_cdp_url, task_pages
 from .config import EVIDENCE_DIR, AppConfig
 from .platforms import get_adapter
 from .scoring import evaluate_job, extract_salary, extract_work_mode
@@ -52,10 +52,12 @@ def run_search(
                 slow_mo=300 if show_browser else 0,
                 storage_state=storage,
                 cdp_url=active_cdp,
-            ) as (ctx, is_cdp):
+            ) as (ctx, is_cdp), task_pages(
+                ctx, plan_task_window(headed=show_browser, spawned=False, external_cdp=is_cdp)
+            ) as tp:
                 if not is_cdp:
                     ctx.tracing.start(screenshots=True, snapshots=True)
-                page = ctx.new_page()
+                page = tp.new_page()
                 if not is_cdp and not session_file.is_file():
                     print(f"[{plat}] No saved session found. Searching public pages (run 'login {plat}' for better results).")
                 elif is_cdp:
@@ -125,10 +127,8 @@ def run_search(
                                 pass
                             if not is_cdp:
                                 ctx.tracing.stop_chunk(path=str(evidence_dir / f"trace-{slug}.zip"))
-                            page.close(run_before_unload=False)
-                            page = ctx.new_page()
-                if is_cdp:
-                    page.close(run_before_unload=False)
+                            tp.close_page(page)
+                            page = tp.new_page()
 
     return summary
 

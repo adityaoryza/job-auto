@@ -16,6 +16,7 @@ import time
 import urllib.request
 import webbrowser
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from contextlib import nullcontext
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -26,35 +27,49 @@ from . import APP_VERSION
 from .ai_helper import analyze_skill_gap, generate_application_text
 from .backup import export_workspace_zip, import_workspace_zip
 from .cloud_sync import (
+    CloudSyncBusy,
     build_google_auth_url,
     cloud_snapshot_filename,
     ensure_valid_access_token,
     exchange_code_for_tokens,
     fetch_google_userinfo,
-    find_cloud_snapshot,
+    find_cloud_snapshots,
     generate_pkce_pair,
+    job_sync_key,
     load_cloud_auth,
     load_mobile_requests,
+    load_prefs,
+    profile_sync_lock,
+    record_deletions,
+    reachout_key,
     resolve_oauth_credentials,
     save_cloud_auth,
     save_mobile_requests,
+    set_prefs,
+    stamp_profile_changes,
     sync_with_google_drive,
 )
 from .browser import (
     DEFAULT_CDP_URL,
+    MAX_BACKGROUND_TABS,
+    browser_for_cdp,
     check_environment_requirements,
     detect_active_browser,
     ensure_task_cdp,
     is_cdp_alive,
     launch_windows_browser,
     open_context,
+    open_task_browser,
+    plan_task_window,
     profile_browser_spec,
     resolve_cdp_url,
     set_browser_window_state,
     stop_headless_cdp,
+    task_pages,
 )
 from .company_review import (
     analyze_internal_company_signals,
+    company_review_is_fresh,
     compute_company_verdict,
     fetch_company_reviews,
     normalize_company_key,
@@ -63,7 +78,8 @@ from .config import BUNDLE_DIR, DATA_DIR, DEFAULT_DB_PATH, DEFAULT_PROFILE_PATH,
 from .cv_parser import build_profile_from_cv_text, extract_pdf_text
 from .notifications import notify_new_jobs_telegram, notify_status_updates_telegram, send_telegram_message
 from .platforms import ADAPTERS, get_adapter
-from .platforms.base import extract_page_intel, prefill_common_fields, scan_jd_highlights
+from .platforms.base import prefill_common_fields, scan_jd_highlights
+from .platforms.intel import extract_deep_intel, fetch_job_intel
 from .scoring import compute_preference_bonus, evaluate_job, evaluate_salary_target, extract_salary, extract_work_mode
 from .session import auth_path
 from .sync_status import (
@@ -142,6 +158,8 @@ _CLOUD_MUTATING_PATHS = frozenset(
         "/api/resumes/parse",
         "/api/resumes/delete-rule",
         "/api/backup/import",
+        "/api/prefs",
+        "/api/reset-db",
     }
 )
 
@@ -194,7 +212,7 @@ class StudioState:
         self._cloud_sync_lock = threading.Lock()
         self._cloud_sync_timer: threading.Timer | None = None
         self._cloud_sync_running: bool = False
-        self._cloud_sync_pending: bool = False
+        self._cloud_sync_pending: set[str] = set()  # profile ids queued while a sync runs
         self._load_autowatch_from_config()
 
     def cloud_auth_path(self, profile_id: str | None = None) -> Path:
@@ -237,7 +255,7 @@ class StudioState:
 
         with self._cloud_sync_lock:
             if self._cloud_sync_running:
-                self._cloud_sync_pending = True
+                self._cloud_sync_pending.add(pid)
                 return
             self._cloud_sync_running = True
 
@@ -254,19 +272,36 @@ class StudioState:
                         f"(+{res['pulled_new_jobs']} baru, {res['merged_jobs']} merge).",
                     )
                     if cur_pid == self.active_profile_id():
+                        if res.get("changed_local"):
+                            self._apply_synced_intervals()
                         self.process_mobile_remote_requests(cur_pid)
                 except Exception as exc:
                     self.log("warn", f"Google Drive Auto-Sync dilewati: {str(exc).splitlines()[0]}")
                 with self._cloud_sync_lock:
                     if self._cloud_sync_pending:
-                        self._cloud_sync_pending = False
+                        cur_pid = self._cloud_sync_pending.pop()
                         cur_reason = "follow-up"
-                        cur_pid = self.active_profile_id()
                         continue
                     self._cloud_sync_running = False
                     break
 
         threading.Thread(target=_bg, daemon=True).start()
+
+    def _apply_synced_intervals(self) -> None:
+        """Adopt auto-watch / auto-sync intervals that a cloud merge changed in the profile (0 = off)."""
+        try:
+            raw = json.loads(self.config_path.read_text(encoding="utf-8"))
+            aw = max(0, int((raw.get("auto_watch") or {}).get("interval_minutes") or 0))
+            asy = max(0, int((raw.get("auto_sync_status") or {}).get("interval_minutes") or 0))
+        except Exception:
+            return
+        with self.lock:
+            if aw != self.auto_watch_minutes:
+                self.auto_watch_minutes = aw
+                self.next_watch_ts = time.time() + aw * 60 if aw else 0.0
+            if asy != self.auto_sync_minutes:
+                self.auto_sync_minutes = asy
+                self.next_sync_ts = time.time() + asy * 60 if asy else 0.0
 
     def process_mobile_remote_requests(self, profile_id: str | None = None) -> bool:
         """Execute pending Mobile Companion remote commands (Sync / Search / Fetch Intel) when Desktop is idle."""
@@ -364,8 +399,13 @@ class StudioState:
         *,
         job_id: int | None = None,
         external: bool = True,
+        force: bool = False,
     ) -> dict[str, Any]:
-        """Run Layer 1 (instant JD/history) + optional Layer 2 (public reviews via Chrome CDP) & cache in SQLite."""
+        """Run Layer 1 (instant JD/history) + optional Layer 2 (public reviews via Chrome CDP) & cache in SQLite.
+
+        External results are cached per company for COMPANY_REVIEW_TTL_DAYS; repeats within the TTL
+        reuse the cached sources/profile (offline) unless force=True.
+        """
         tr = self.tracker()
         job_obj = tr.get_job(int(job_id)) if job_id else None
         comp_name = (company or (job_obj.company if job_obj else "") or "").strip()
@@ -396,6 +436,8 @@ class StudioState:
             else None
         )
         cached = tr.get_company_review(ckey)
+        if external and not force and company_review_is_fresh(cached):
+            external = False
 
         if not external:
             greens, reds, delta = analyze_internal_company_signals(comp_name, job_dict=job_d, company_history_jobs=hist)
@@ -416,12 +458,16 @@ class StudioState:
             )
             if cached and cached.get("checked_at"):
                 res["checked_at"] = cached["checked_at"]
+            if cached and cached.get("profile"):
+                res["profile"] = cached["profile"]
             res["cached"] = bool(cached and cached.get("has_external"))
             return {"ok": True, "review": res}
 
         hp_pid = self.active_profile_id()
+        hp_browser = self.task_browser_name()
         cdp, started_headless = ensure_task_cdp(
             self.cdp_url,
+            browser=hp_browser,
             headed=self.headed_mode,
             profile_id=hp_pid,
         )
@@ -431,22 +477,17 @@ class StudioState:
             tr.save_company_review(ckey, res["company"], res)
             return {"ok": True, "review": res, "note": "Browser CDP offline — internal JD & history signals only."}
 
-        from playwright.sync_api import sync_playwright
-
-        with sync_playwright() as p:
-            browser = p.chromium.connect_over_cdp(cdp)
-            ctx = browser.contexts[0] if browser.contexts else browser.new_context()
-            page = ctx.new_page()
-            set_browser_window_state(ctx, page, "minimized")
-            try:
-                res = fetch_company_reviews(page, comp_name, job_dict=job_d, company_history_jobs=hist)
-            finally:
-                try:
-                    page.close()
-                except Exception:
-                    pass
-                if started_headless:
-                    stop_headless_cdp(profile_id=hp_pid)
+        company_url = ""
+        if job_obj and job_obj.intel_json:
+            company_url = str(_parse_intel_json(job_obj.intel_json).get("company_url") or "")
+        try:
+            with open_task_browser(cdp, headed=self.headed_mode, spawned=started_headless) as tp:
+                res = fetch_company_reviews(
+                    tp.new_page(), comp_name, job_dict=job_d, company_history_jobs=hist, company_url=company_url
+                )
+        finally:
+            if started_headless:
+                stop_headless_cdp(hp_browser, profile_id=hp_pid)
 
         tr.save_company_review(ckey, res["company"], res)
         self.log("ok", f"Company check ({res['company']}): {res['verdict'].upper()} · score {res['score']}/100 ({len(res['sources'])} source)")
@@ -619,7 +660,7 @@ class StudioState:
         self.schedule_cloud_auto_sync("startup", delay_sec=3.0)
 
         def _loop() -> None:
-            last_remote_poll_ts = 0.0
+            last_remote_poll: dict[str, float] = {}
             while True:
                 time.sleep(5)
                 should_watch = False
@@ -662,31 +703,27 @@ class StudioState:
                         import_missing=True,
                         headed=False,
                     )
-                elif not is_busy and (now_ts - last_remote_poll_ts) >= 20.0:
-                    last_remote_poll_ts = now_ts
-                    try:
-                        pid = self.active_profile_id()
+                elif not is_busy:
+                    # Poll every profile that has cloud auth on this device: active every 15s, others every 60s.
+                    # Change detection compares the Drive file version with the one we last uploaded/merged
+                    # (immune to clock skew); a second same-name file also triggers a merge.
+                    active_pid = self.active_profile_id()
+                    for pid in self.cloud_poll_profile_ids():
                         auth_p = self.cloud_auth_path(pid)
-                        auth = load_cloud_auth(auth_p)
-                        if auth.get("auto_sync") and (auth.get("refresh_token") or auth.get("access_token")):
+                        if now_ts - last_remote_poll.get(pid, 0.0) < (15.0 if pid == active_pid else 60.0):
+                            continue
+                        last_remote_poll[pid] = now_ts
+                        try:
+                            auth = load_cloud_auth(auth_p)
+                            if not auth.get("auto_sync") or not (auth.get("refresh_token") or auth.get("access_token")):
+                                continue
                             tok, _ = ensure_valid_access_token(auth_p)
-                            meta = find_cloud_snapshot(tok, filename=cloud_snapshot_filename(pid))
-                            rem_mod = str((meta or {}).get("modifiedTime") or "").strip()
-                            last_loc = str(auth.get("last_sync_at") or "").strip()
-                            is_newer = False
-                            if rem_mod and not last_loc:
-                                is_newer = True
-                            elif rem_mod and last_loc:
-                                try:
-                                    dt_rem = datetime.datetime.fromisoformat(rem_mod.replace("Z", "+00:00"))
-                                    dt_loc = datetime.datetime.fromisoformat(last_loc.replace("Z", "+00:00"))
-                                    is_newer = dt_rem > dt_loc
-                                except Exception:
-                                    is_newer = rem_mod > last_loc
-                            if is_newer:
-                                self.trigger_cloud_auto_sync_if_enabled("mobile-remote", profile_id=pid)
-                    except Exception:
-                        pass
+                            files = find_cloud_snapshots(tok, filename=cloud_snapshot_filename(pid))
+                            rem_ver = str((files[0] if files else {}).get("version") or "")
+                            if len(files) > 1 or (rem_ver and rem_ver != str(auth.get("last_remote_version") or "")):
+                                self.trigger_cloud_auto_sync_if_enabled("remote-change", profile_id=pid)
+                        except Exception:
+                            pass
 
         threading.Thread(target=_loop, daemon=True).start()
 
@@ -748,6 +785,10 @@ class StudioState:
             return "default"
         return resolved.stem
 
+    def task_browser_name(self) -> str:
+        """Browser (chrome/brave) the active profile uses, inferred from its CDP port."""
+        return browser_for_cdp(self.cdp_url)
+
     def active_browser_spec(self, browser: str = "chrome") -> tuple[int, str, str]:
         return profile_browser_spec(self.active_profile_id(), browser)
 
@@ -787,6 +828,15 @@ class StudioState:
         self.log("ok", f"Pindah ke profil: {target['label']} ({profile_id} · Chrome: {prof_dir})")
         return True, target["label"]
 
+    def cloud_poll_profile_ids(self) -> list[str]:
+        """Profiles with cloud auth on this device whose profile still exists (orphan auth files are ignored)."""
+        pids = []
+        for auth_p in sorted(DATA_DIR.glob("*cloud_auth.json")):
+            pid = "default" if auth_p.name == "cloud_auth.json" else auth_p.name[: -len("_cloud_auth.json")]
+            if pid == "default" or (ROOT_DIR / "profiles" / f"{pid}.json").is_file():
+                pids.append(pid)
+        return pids
+
     def delete_profile(self, profile_id: str) -> tuple[bool, str]:
         with self.lock:
             if self.busy:
@@ -800,11 +850,16 @@ class StudioState:
         cfg_file = Path(target["config_path"])
         db_file = Path(target["db_path"])
         was_active = self.active_profile_id() == pid
+        # Cloud auth + sync sidecars too, else the all-profiles poll resurrects the profile from Drive.
+        # The Drive file itself is kept (other devices may still use this profile).
+        side_files = [self.cloud_auth_path(pid)] + [
+            DATA_DIR / f"{pid}_{kind}.json" for kind in ("tombstones", "prefs", "profile_sync", "reachouts", "mobile_requests")
+        ]
         try:
-            if cfg_file.is_file():
-                cfg_file.unlink()
-            if db_file.is_file():
-                db_file.unlink()
+            with profile_sync_lock(pid):  # never race a running sync that would re-create the DB
+                for f in [cfg_file, db_file] + side_files:
+                    if f.is_file():
+                        f.unlink()
         except Exception as exc:
             return False, f"Gagal menghapus profil: {exc}"
         if was_active:
@@ -1107,61 +1162,50 @@ class StudioState:
             err_n = 0
             started_headless = False
             try:
-                from playwright.sync_api import sync_playwright
-
                 tr_w = self.tracker()
                 worker_pid = self.active_profile_id()
-                cdp, started_headless = ensure_task_cdp(self.cdp_url, headed=self.headed_mode, profile_id=worker_pid)
+                worker_browser = self.task_browser_name()
+                cdp, started_headless = ensure_task_cdp(
+                    self.cdp_url, browser=worker_browser, headed=self.headed_mode, profile_id=worker_pid
+                )
                 if not cdp:
                     raise RuntimeError("Browser CDP tidak tersedia. Klik 'Launch Chrome' terlebih dahulu.")
-                self.log("info", f"Memulai Batch Fetch Intel untuk {len(targets)} lowongan (background minimized, jeda aman)...")
-                with sync_playwright() as p:
-                    browser = p.chromium.connect_over_cdp(cdp)
-                    ctx = browser.contexts[0] if browser.contexts else browser.new_context()
-                    page = ctx.new_page()
-                    set_browser_window_state(ctx, page, "minimized")
-                    try:
-                        for idx, job in enumerate(targets, 1):
-                            if self.stop_event.is_set():
-                                self.log("warn", f"Batch Fetch Intel dihentikan user ({idx - 1}/{len(targets)}).")
-                                break
-                            with self.lock:
-                                self.current_task = f"Fetching Intel {idx}/{len(targets)} · #{job.id} {job.company[:24]}"
-                            try:
-                                page.goto(job.url, wait_until="domcontentloaded", timeout=18000)
-                                page.wait_for_timeout(2200)
-                                intel_d, jd_snip = extract_page_intel(page)
-                                tr_w.update_job_intel(
-                                    job.id,
-                                    intel_d,
-                                    hidden_salary=str(intel_d.get("hidden_salary") or ""),
-                                    description=jd_snip,
-                                )
-                                blk = str(intel_d.get("blocked_reason") or "")
-                                if blk:
-                                    blocked_n += 1
-                                    self.log("warn", f"Intel #{job.id} ({job.company}): terblokir ({blk}), lanjut berikutnya...")
-                                else:
-                                    ok_n += 1
-                                    tag = intel_d.get("signal_label") or intel_d.get("applicants_text") or (
-                                        f"Posted {intel_d['posted_at']}" if intel_d.get("posted_at") else f"JD {len(jd_snip)} chars"
-                                    )
-                                    self.log("ok", f"Intel #{job.id} ({job.company}): {tag}")
-                            except Exception as exc_j:
-                                err_n += 1
-                                self.log("warn", f"Intel #{job.id} ({job.company}) dilewati: {str(exc_j).splitlines()[0]}")
-                            with self.lock:
-                                self.progress = {"done": idx, "total": len(targets)}
-                            # Safe inter-page throttle (interruptible by Stop)
-                            if idx < len(targets) and self.stop_event.wait(1.4):
-                                self.log("warn", f"Batch Fetch Intel dihentikan user ({idx}/{len(targets)}).")
-                                break
-                    finally:
+                self.log("info", f"Memulai Batch Fetch Intel untuk {len(targets)} lowongan (jendela background off-screen, jeda aman)...")
+                with open_task_browser(cdp, headed=self.headed_mode, spawned=started_headless) as tp:
+                    page = tp.new_page()
+                    for idx, job in enumerate(targets, 1):
+                        if self.stop_event.is_set():
+                            self.log("warn", f"Batch Fetch Intel dihentikan user ({idx - 1}/{len(targets)}).")
+                            break
+                        with self.lock:
+                            self.current_task = f"Fetching Intel {idx}/{len(targets)} · #{job.id} {job.company[:24]}"
                         try:
-                            if page and not page.is_closed():
-                                page.close(run_before_unload=False)
-                        except Exception:
-                            pass
+                            intel_d, jd_snip = fetch_job_intel(page, job.url, timeout_ms=18000)
+                            tr_w.update_job_intel(
+                                job.id,
+                                intel_d,
+                                hidden_salary=str(intel_d.get("hidden_salary") or ""),
+                                description=jd_snip,
+                            )
+                            blk = str(intel_d.get("blocked_reason") or "")
+                            if blk:
+                                blocked_n += 1
+                                self.log("warn", f"Intel #{job.id} ({job.company}): terblokir ({blk}), lanjut berikutnya...")
+                            else:
+                                ok_n += 1
+                                tag = intel_d.get("signal_label") or intel_d.get("applicants_text") or (
+                                    f"Posted {intel_d['posted_at']}" if intel_d.get("posted_at") else f"JD {len(jd_snip)} chars"
+                                )
+                                self.log("ok", f"Intel #{job.id} ({job.company}): {tag}")
+                        except Exception as exc_j:
+                            err_n += 1
+                            self.log("warn", f"Intel #{job.id} ({job.company}) dilewati: {str(exc_j).splitlines()[0]}")
+                        with self.lock:
+                            self.progress = {"done": idx, "total": len(targets)}
+                        # Short polite gap between job pages (interruptible by Stop)
+                        if idx < len(targets) and self.stop_event.wait(0.6):
+                            self.log("warn", f"Batch Fetch Intel dihentikan user ({idx}/{len(targets)}).")
+                            break
                 self.log("ok", f"Batch Fetch Intel selesai: {ok_n} berhasil, {blocked_n} terblokir, {err_n} error.")
                 if ok_n > 0:
                     self.schedule_cloud_auto_sync("batch-intel", delay_sec=3.0)
@@ -1169,7 +1213,7 @@ class StudioState:
                 self.log("error", f"Batch Fetch Intel gagal: {exc}")
             finally:
                 if started_headless:
-                    stop_headless_cdp(profile_id=worker_pid)
+                    stop_headless_cdp(worker_browser, profile_id=worker_pid)
                 with self.lock:
                     self.busy = False
                     self.current_task = ""
@@ -1206,15 +1250,19 @@ class StudioState:
                 cfg = load_config(self.config_path)
                 tracker = self.tracker()
                 search_pid = self.active_profile_id()
-                active_cdp, spawned_headless = ensure_task_cdp(self.cdp_url, headed=use_headed, profile_id=search_pid)
+                search_browser = self.task_browser_name()
+                active_cdp, spawned_headless = ensure_task_cdp(
+                    self.cdp_url, browser=search_browser, headed=use_headed, profile_id=search_pid
+                )
                 within = posted_within_minutes if posted_within_minutes is not None else cfg.search.posted_within_minutes
                 early = early_applicant_only or cfg.search.early_applicant_only
-                workers = max(1, min(4, int(parallel_workers or 1), len(platforms)))
+                max_tabs = 4 if use_headed else MAX_BACKGROUND_TABS
+                workers = max(1, min(max_tabs, int(parallel_workers or 1), len(platforms)))
                 if not active_cdp:
                     self.log("info", "Menjalankan pencarian di mode headless bawaan (background).")
                 else:
                     mode_txt = f"{workers} tab paralel" if workers > 1 else "1 tab serial"
-                    vis_txt = "background minimized" if spawned_headless else ("headed" if use_headed else "CDP aktif")
+                    vis_txt = "headed" if use_headed else "jendela background off-screen"
                     self.log("info", f"Terhubung ke browser ({vis_txt}) · {mode_txt}")
                 if within or early:
                     parts = []
@@ -1250,147 +1298,136 @@ class StudioState:
                     adapter = get_adapter(plat)
                     session_file = auth_path(plat)
                     storage = str(session_file) if (not active_cdp and session_file.is_file()) else None
-                    with sync_playwright() as p:
+                    # API-only adapters (RemoteOK) get page=None: no Playwright, no task window.
+                    needs_browser = getattr(adapter, "needs_browser", True)
+                    with sync_playwright() if needs_browser else nullcontext() as p:
                         with open_context(
                             p,
                             headless=False if active_cdp else True,
-                            slow_mo=120 if active_cdp else 0,
+                            slow_mo=0,
                             storage_state=storage,
                             cdp_url=active_cdp,
-                        ) as (ctx, is_cdp):
-                            page = ctx.new_page()
-                            if is_cdp and not use_headed:
-                                set_browser_window_state(ctx, page, "minimized")
-                            try:
-                                for kw in keywords:
+                        ) if needs_browser else nullcontext((None, False)) as (ctx, is_cdp), task_pages(
+                            ctx, plan_task_window(headed=use_headed, spawned=spawned_headless, external_cdp=is_cdp)
+                        ) if needs_browser else nullcontext() as tp:
+                            page = tp.new_page() if tp else None
+                            for kw in keywords:
+                                if self.stop_event.is_set():
+                                    with stats_lock:
+                                        counters["stopped"] = True
+                                    break
+                                for loc in _locs_for(plat):
                                     if self.stop_event.is_set():
                                         with stats_lock:
                                             counters["stopped"] = True
                                         break
-                                    for loc in _locs_for(plat):
-                                        if self.stop_event.is_set():
-                                            with stats_lock:
-                                                counters["stopped"] = True
+                                    label = f"{plat} | {kw} @ {loc or 'any'}"
+                                    with stats_lock:
+                                        step_idx = counters["done"] + 1
+                                    self.log("info", f"[{step_idx}/{total_queries}] Searching {label}...")
+                                    listings = None
+                                    last_exc: Exception | None = None
+                                    for attempt in range(2):
+                                        try:
+                                            listings = adapter.search(
+                                                page,
+                                                kw,
+                                                loc,
+                                                max_results=cfg.search.max_results_per_query,
+                                                remote_only=cfg.search.remote_only,
+                                                easy_apply_only=cfg.search.easy_apply_only,
+                                                posted_within_minutes=within,
+                                                early_applicant_only=early,
+                                            )
+                                            last_exc = None
                                             break
-                                        label = f"{plat} | {kw} @ {loc or 'any'}"
-                                        with stats_lock:
-                                            step_idx = counters["done"] + 1
-                                        self.log("info", f"[{step_idx}/{total_queries}] Searching {label}...")
-                                        listings = None
-                                        last_exc: Exception | None = None
-                                        for attempt in range(2):
-                                            try:
-                                                listings = adapter.search(
-                                                    page,
-                                                    kw,
-                                                    loc,
-                                                    max_results=cfg.search.max_results_per_query,
-                                                    remote_only=cfg.search.remote_only,
-                                                    easy_apply_only=cfg.search.easy_apply_only,
-                                                    posted_within_minutes=within,
-                                                    early_applicant_only=early,
-                                                )
-                                                last_exc = None
+                                        except Exception as exc:
+                                            last_exc = exc
+                                            exc_low = str(exc).lower()
+                                            # Never retry CAPTCHA / anti-bot / login gates
+                                            if any(k in exc_low for k in ("captcha", "verification", "login required")):
                                                 break
-                                            except Exception as exc:
-                                                last_exc = exc
-                                                exc_low = str(exc).lower()
-                                                # Never retry CAPTCHA / anti-bot / login gates
-                                                if any(k in exc_low for k in ("captcha", "verification", "login required")):
-                                                    break
-                                                if attempt == 0 and not self.stop_event.is_set():
-                                                    self.log("warn", f"{label}: retry sekali setelah timeout/error ringan...")
-                                                    try:
-                                                        page.close(run_before_unload=False)
-                                                    except Exception:
-                                                        pass
-                                                    page = ctx.new_page()
-                                        if last_exc is not None or listings is None:
-                                            with stats_lock:
-                                                counters["errors"] += 1
-                                                err_num = counters["errors"]
-                                            msg = str(last_exc).splitlines()[0] if last_exc else "Unknown error"
-                                            self.log("warn", f"{label}: {msg}")
-                                            try:
-                                                page.screenshot(
-                                                    path=str(evidence_dir / f"fail-{plat}-{err_num:02d}.png"),
-                                                    timeout=6000,
-                                                )
-                                            except Exception:
-                                                pass
-                                            try:
-                                                page.close(run_before_unload=False)
-                                            except Exception:
-                                                pass
-                                            page = ctx.new_page()
-                                        else:
-                                            new_c = 0
-                                            acc_c = 0
-                                            for item in listings:
-                                                sal = extract_salary(item.snippet)
-                                                wmode = extract_work_mode(item.location, item.snippet)
-                                                match = evaluate_job(
-                                                    item.title,
-                                                    item.company,
-                                                    item.location,
-                                                    item.snippet,
-                                                    cfg.filters,
-                                                    remote_only=cfg.search.remote_only,
-                                                    preferred_city=cfg.candidate.city,
-                                                    salary_text=sal,
-                                                    expected_min_idr=cfg.candidate.expected_salary_idr,
-                                                    expected_max_idr=cfg.candidate.expected_salary_max_idr,
-                                                )
-                                                if not match.accepted:
-                                                    continue
-                                                acc_c += 1
-                                                is_new, _ = tracker.upsert_job(
-                                                    platform=item.platform,
-                                                    external_id=item.external_id,
-                                                    title=item.title,
-                                                    company=item.company,
-                                                    location=item.location,
-                                                    url=item.url,
-                                                    easy_apply=item.easy_apply,
-                                                    score=match.score,
-                                                    match_reason=match.reason,
-                                                    salary=sal,
-                                                    work_mode=wmode,
-                                                    description=item.snippet,
-                                                )
-                                                if is_new:
-                                                    new_c += 1
-                                                    with stats_lock:
-                                                        if best_new[0] is None or match.score > best_new[0][0]:
-                                                            best_new[0] = (match.score, item.title, item.company)
-                                                        new_jobs_batch.append(
-                                                            {
-                                                                "platform": item.platform,
-                                                                "title": item.title,
-                                                                "company": item.company,
-                                                                "score": match.score,
-                                                                "salary": sal,
-                                                                "url": item.url,
-                                                            }
-                                                        )
-                                            with stats_lock:
-                                                counters["found"] += len(listings)
-                                                counters["new"] += new_c
-                                            self.log("ok", f"{label}: {len(listings)} found, {acc_c} matched, {new_c} new")
-
+                                            if attempt == 0 and not self.stop_event.is_set():
+                                                self.log("warn", f"{label}: retry sekali setelah timeout/error ringan...")
+                                                if tp:
+                                                    tp.close_page(page)
+                                                    page = tp.new_page()
+                                    if last_exc is not None or listings is None:
                                         with stats_lock:
-                                            counters["done"] += 1
-                                            done_now = counters["done"]
-                                        with self.lock:
-                                            self.progress = {"done": done_now, "total": total_queries}
-                            finally:
-                                # Always clean up search tab so Chrome never accumulates orphan tabs
-                                if is_cdp:
-                                    try:
-                                        if len(ctx.pages) > 1:
-                                            page.close(run_before_unload=False)
-                                    except Exception:
-                                        pass
+                                            counters["errors"] += 1
+                                            err_num = counters["errors"]
+                                        msg = str(last_exc).splitlines()[0] if last_exc else "Unknown error"
+                                        self.log("warn", f"{label}: {msg}")
+                                        try:
+                                            page.screenshot(
+                                                path=str(evidence_dir / f"fail-{plat}-{err_num:02d}.png"),
+                                                timeout=6000,
+                                            )
+                                        except Exception:
+                                            pass
+                                        if tp:
+                                            tp.close_page(page)
+                                            page = tp.new_page()
+                                    else:
+                                        new_c = 0
+                                        acc_c = 0
+                                        for item in listings:
+                                            sal = extract_salary(item.snippet)
+                                            wmode = extract_work_mode(item.location, item.snippet)
+                                            match = evaluate_job(
+                                                item.title,
+                                                item.company,
+                                                item.location,
+                                                item.snippet,
+                                                cfg.filters,
+                                                remote_only=cfg.search.remote_only,
+                                                preferred_city=cfg.candidate.city,
+                                                salary_text=sal,
+                                                expected_min_idr=cfg.candidate.expected_salary_idr,
+                                                expected_max_idr=cfg.candidate.expected_salary_max_idr,
+                                            )
+                                            if not match.accepted:
+                                                continue
+                                            acc_c += 1
+                                            is_new, _ = tracker.upsert_job(
+                                                platform=item.platform,
+                                                external_id=item.external_id,
+                                                title=item.title,
+                                                company=item.company,
+                                                location=item.location,
+                                                url=item.url,
+                                                easy_apply=item.easy_apply,
+                                                score=match.score,
+                                                match_reason=match.reason,
+                                                salary=sal,
+                                                work_mode=wmode,
+                                                description=item.snippet,
+                                            )
+                                            if is_new:
+                                                new_c += 1
+                                                with stats_lock:
+                                                    if best_new[0] is None or match.score > best_new[0][0]:
+                                                        best_new[0] = (match.score, item.title, item.company)
+                                                    new_jobs_batch.append(
+                                                        {
+                                                            "platform": item.platform,
+                                                            "title": item.title,
+                                                            "company": item.company,
+                                                            "score": match.score,
+                                                            "salary": sal,
+                                                            "url": item.url,
+                                                        }
+                                                    )
+                                        with stats_lock:
+                                            counters["found"] += len(listings)
+                                            counters["new"] += new_c
+                                        self.log("ok", f"{label}: {len(listings)} found, {acc_c} matched, {new_c} new")
+
+                                    with stats_lock:
+                                        counters["done"] += 1
+                                        done_now = counters["done"]
+                                    with self.lock:
+                                        self.progress = {"done": done_now, "total": total_queries}
 
                 if workers > 1:
                     with ThreadPoolExecutor(max_workers=workers) as pool:
@@ -1441,7 +1478,7 @@ class StudioState:
                 self.log("error", f"Search gagal: {exc}")
             finally:
                 if spawned_headless and not then_sync:
-                    stop_headless_cdp("chrome", profile_id=search_pid)
+                    stop_headless_cdp(search_browser, profile_id=search_pid)
                 with self.lock:
                     self.busy = False
                     self.current_task = ""
@@ -1449,14 +1486,18 @@ class StudioState:
                     self.stop_event.clear()
                 if then_sync and not self.stop_event.is_set():
                     self.log("info", "Auto-watch melanjutkan Sync Status portal, Gmail & LinkedIn Inbox (background)...")
-                    self.start_sync_status(
+                    sync_ok, _ = self.start_sync_status(
                         list(SYNCABLE_PORTALS),
                         include_gmail=True,
                         include_linkedin_inbox=True,
                         import_missing=True,
                         headed=use_headed,
                         stop_headless_after=spawned_headless,
+                        handoff_browser=search_browser,
+                        handoff_pid=search_pid,
                     )
+                    if spawned_headless and not sync_ok:
+                        stop_headless_cdp(search_browser, profile_id=search_pid)  # hand-off failed: release our ref
 
         threading.Thread(target=_worker, daemon=True).start()
         return True, "Search started"
@@ -1471,6 +1512,8 @@ class StudioState:
         full_history: bool = False,
         headed: bool | None = None,
         stop_headless_after: bool = False,
+        handoff_browser: str = "",
+        handoff_pid: str = "",
     ) -> tuple[bool, str]:
         clean_portals = [p.lower().strip() for p in portals if p.lower().strip() in SYNCABLE_PORTALS]
         if not clean_portals and not include_gmail and not include_linkedin_inbox:
@@ -1534,19 +1577,28 @@ class StudioState:
                         break
 
         def _worker() -> None:
+            # Spawn refs to release at the end: one inherited from a chained Search (then_sync)
+            # plus the one ensure_task_cdp() hands us when it reuses/spawns a background browser.
+            spawn_refs = 0
             spawned_headless = stop_headless_after
+            sync_browser = self.task_browser_name()
+            sync_pid = self.active_profile_id()
+            # The inherited ref belongs to the Search's browser/profile, which may differ from the current one
+            inherited = (handoff_browser or sync_browser, handoff_pid or sync_pid) if stop_headless_after else None
             try:
                 from playwright.sync_api import sync_playwright
 
-                sync_pid = self.active_profile_id()
-                active_cdp, just_spawned = ensure_task_cdp(self.cdp_url, headed=use_headed, profile_id=sync_pid)
+                active_cdp, just_spawned = ensure_task_cdp(
+                    self.cdp_url, browser=sync_browser, headed=use_headed, profile_id=sync_pid
+                )
                 if just_spawned:
                     spawned_headless = True
+                    spawn_refs += 1
                 if not active_cdp:
                     raise RuntimeError(
                         "Chrome tidak bisa dijalankan. Pastikan Google Chrome terinstall dan kamu sudah login sekali lewat tombol Chrome."
                     )
-                vis_txt = "background minimized" if spawned_headless else ("headed" if use_headed else "CDP aktif")
+                vis_txt = "headed" if use_headed else "jendela background off-screen"
                 self.log("info", f"Memulai Sync Portal & Gmail ({vis_txt})...")
                 with self.lock:
                     if self.sync_progress:
@@ -1580,10 +1632,10 @@ class StudioState:
                     _update_sync_target(plat, state="running", detail="Connecting...", message=f"Scanning {plat}...")
                     try:
                         with sync_playwright() as p:
-                            with open_context(p, headless=False, slow_mo=0, cdp_url=active_cdp) as (ctx, is_cdp):
-                                page = ctx.new_page()
-                                if is_cdp and not use_headed:
-                                    set_browser_window_state(ctx, page, "minimized")
+                            with open_context(p, headless=False, slow_mo=0, cdp_url=active_cdp) as (ctx, is_cdp), task_pages(
+                                ctx, plan_task_window(headed=use_headed, spawned=spawned_headless, external_cdp=is_cdp)
+                            ) as tp:
+                                page = tp.new_page()
                                 try:
                                     recs, note = scrape_portal_applications(
                                         page,
@@ -1606,12 +1658,7 @@ class StudioState:
                                         count=len(recs),
                                     )
                                 finally:
-                                    if is_cdp:
-                                        try:
-                                            if len(ctx.pages) > 1:
-                                                page.close(run_before_unload=False)
-                                        except Exception:
-                                            pass
+                                    tp.close_page(page)
                     except Exception as exc:
                         msg = str(exc).splitlines()[0]
                         self.log("warn", f"Sync {plat} dilewati: {msg}")
@@ -1625,7 +1672,7 @@ class StudioState:
                         _update_sync_target(plat, done_n=dn)
 
                 if clean_portals:
-                    max_w = min(4, len(clean_portals))
+                    max_w = min(4 if use_headed else MAX_BACKGROUND_TABS, len(clean_portals))
                     with ThreadPoolExecutor(max_workers=max_w) as pool:
                         futs = [pool.submit(_sync_one_portal, pl) for pl in clean_portals]
                         for fut in as_completed(futs):
@@ -1652,10 +1699,10 @@ class StudioState:
                     try:
                         g_recs: list[Any] = []
                         with sync_playwright() as p:
-                            with open_context(p, headless=False, slow_mo=0, cdp_url=active_cdp) as (ctx, is_cdp):
-                                page = ctx.new_page()
-                                if is_cdp and not use_headed:
-                                    set_browser_window_state(ctx, page, "minimized")
+                            with open_context(p, headless=False, slow_mo=0, cdp_url=active_cdp) as (ctx, is_cdp), task_pages(
+                                ctx, plan_task_window(headed=use_headed, spawned=spawned_headless, external_cdp=is_cdp)
+                            ) as tp:
+                                page = tp.new_page()
                                 try:
                                     g_recs, g_note = scrape_gmail_hr_updates(
                                         page,
@@ -1675,12 +1722,7 @@ class StudioState:
                                         count=len(g_recs),
                                     )
                                 finally:
-                                    if is_cdp:
-                                        try:
-                                            if len(ctx.pages) > 1:
-                                                page.close(run_before_unload=False)
-                                        except Exception:
-                                            pass
+                                    tp.close_page(page)
                         inbox_res["g_recs"] = g_recs
                     except Exception as exc:
                         err_g = str(exc).splitlines()[0]
@@ -1705,10 +1747,10 @@ class StudioState:
                         li_reachouts: list[dict[str, Any]] = []
                         li_updates: list[Any] = []
                         with sync_playwright() as p:
-                            with open_context(p, headless=False, slow_mo=0, cdp_url=active_cdp) as (ctx, is_cdp):
-                                page = ctx.new_page()
-                                if is_cdp and not use_headed:
-                                    set_browser_window_state(ctx, page, "minimized")
+                            with open_context(p, headless=False, slow_mo=0, cdp_url=active_cdp) as (ctx, is_cdp), task_pages(
+                                ctx, plan_task_window(headed=use_headed, spawned=spawned_headless, external_cdp=is_cdp)
+                            ) as tp:
+                                page = tp.new_page()
                                 try:
                                     li_reachouts, li_updates, li_note = scrape_linkedin_inbox(
                                         page,
@@ -1728,12 +1770,7 @@ class StudioState:
                                         count=len(li_reachouts),
                                     )
                                 finally:
-                                    if is_cdp:
-                                        try:
-                                            if len(ctx.pages) > 1:
-                                                page.close(run_before_unload=False)
-                                        except Exception:
-                                            pass
+                                    tp.close_page(page)
                         inbox_res["li_reachouts"] = li_reachouts
                         inbox_res["li_updates"] = li_updates
                     except Exception as exc:
@@ -1853,8 +1890,10 @@ class StudioState:
                         self.sync_progress["finished_at"] = time.time()
                         self.sync_progress["message"] = f"Error: {str(exc).splitlines()[0]}"
             finally:
-                if spawned_headless:
-                    stop_headless_cdp("chrome", profile_id=sync_pid)
+                if inherited:
+                    stop_headless_cdp(inherited[0], profile_id=inherited[1])
+                for _ in range(spawn_refs):
+                    stop_headless_cdp(sync_browser, profile_id=sync_pid)
                 with self.lock:
                     if self.sync_progress and self.sync_progress.get("active"):
                         self.sync_progress["active"] = False
@@ -1913,7 +1952,7 @@ class StudioState:
                         set_browser_window_state(ctx, page, "normal")
                         rep = adapter.prepare_application(page, job.url, cfg)
                         hl = scan_jd_highlights(page)
-                        intel_d, jd_s = extract_page_intel(page)
+                        intel_d, jd_s = extract_deep_intel(page, job.url)
                         return rep, hl, intel_d, jd_s
 
                 self.log("info", f"Membuka Job #{job.id} ({job.title} @ {job.company}) di browser...")
@@ -2074,8 +2113,9 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
             try:
                 if self.command == "POST" and 200 <= int(code) < 300:
                     req_path = urlparse(self.path).path
-                    if req_path in _CLOUD_MUTATING_PATHS:
-                        state.schedule_cloud_auto_sync(req_path.replace("/api/", ""), delay_sec=8.0)
+                    if req_path in _CLOUD_MUTATING_PATHS and state.schedule_cloud_auto_sync(req_path.replace("/api/", ""), delay_sec=3.0):
+                        # Stamp edited profile keys now (sync fires 3s later) so per-key LWW carries the real edit time
+                        stamp_profile_changes(ROOT_DIR, state.active_profile_id())
             except Exception:
                 pass
 
@@ -2293,6 +2333,11 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                 )
                 return
 
+            if path == "/api/prefs":
+                prefs = load_prefs(ROOT_DIR, state.active_profile_id())
+                self._send_json({"ok": True, "prefs": {k: e.get("v") for k, e in prefs.items()}})
+                return
+
             if path == "/api/cloud/status":
                 auth_p = state.cloud_auth_path()
                 auth = load_cloud_auth(auth_p)
@@ -2500,7 +2545,7 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
             if path == "/api/cloud/sync":
                 try:
                     cur_pid = state.active_profile_id()
-                    res = sync_with_google_drive(ROOT_DIR, state.cloud_auth_path(cur_pid), profile_id=cur_pid)
+                    res = sync_with_google_drive(ROOT_DIR, state.cloud_auth_path(cur_pid), profile_id=cur_pid, wait_sec=20.0)
                     state.log(
                         "ok",
                         f"Google Drive Sync selesai: {res['total_jobs']} job · {res['size_kb']} KB "
@@ -2508,9 +2553,17 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                     )
                     state.process_mobile_remote_requests(cur_pid)
                     self._send_json(res)
+                except CloudSyncBusy as exc:
+                    self._send_json({"ok": False, "busy": True, "error": str(exc)}, HTTPStatus.CONFLICT)
                 except Exception as exc:
                     state.log("warn", f"Google Drive Sync gagal: {exc}")
                     self._send_json({"ok": False, "error": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
+                return
+
+            if path == "/api/prefs":
+                vals = body.get("prefs") if isinstance(body.get("prefs"), dict) else {}
+                set_prefs(ROOT_DIR, state.active_profile_id(), {str(k): v for k, v in list(vals.items())[:50]})
+                self._send_json({"ok": True})
                 return
 
             if path == "/api/cloud/disconnect":
@@ -2653,38 +2706,26 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                     req_kw = str(body.get("keyword") or "").strip()
                     kw = req_kw or (cfg.search.keywords[0] if cfg and cfg.search.keywords else "")
                     max_posts = max(5, min(25, int(body.get("max_posts") or 15)))
-                    from playwright.sync_api import sync_playwright
-
                     hp_pid = state.active_profile_id()
+                    hp_browser = state.task_browser_name()
                     cdp, started_headless = ensure_task_cdp(
                         state.cdp_url,
+                        browser=hp_browser,
                         headed=state.headed_mode,
                         profile_id=hp_pid,
                     )
                     if not cdp:
                         raise RuntimeError("Browser CDP tidak tersedia. Klik 'Launch Chrome' terlebih dahulu.")
-                    posts: list[dict[str, Any]] = []
-                    search_url = ""
-                    msg = ""
-                    with sync_playwright() as p:
-                        browser = p.chromium.connect_over_cdp(cdp)
-                        ctx = browser.contexts[0] if browser.contexts else browser.new_context()
-                        page = ctx.new_page()
-                        set_browser_window_state(ctx, page, "minimized")
-                        try:
+                    try:
+                        with open_task_browser(cdp, headed=state.headed_mode, spawned=started_headless) as tp:
                             posts, search_url, msg = scrape_linkedin_hiring_posts(
-                                page,
+                                tp.new_page(),
                                 kw,
                                 max_posts=max_posts,
                             )
-                        finally:
-                            try:
-                                if page and not page.is_closed():
-                                    page.close(run_before_unload=False)
-                            except Exception:
-                                pass
-                    if started_headless:
-                        stop_headless_cdp(profile_id=hp_pid)
+                    finally:
+                        if started_headless:
+                            stop_headless_cdp(hp_browser, profile_id=hp_pid)
                     state.log("ok", f"Hiring Posts Feed: {msg}")
                     self._send_json({"ok": True, "posts": posts, "keyword": kw, "search_url": search_url, "message": msg})
                 except Exception as exc:
@@ -2711,7 +2752,7 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                 comp = str(body.get("company") or "").strip()
                 jid = int(body.get("job_id") or 0) or None
                 try:
-                    out = state.run_company_check(comp, job_id=jid, external=True)
+                    out = state.run_company_check(comp, job_id=jid, external=True, force=bool(body.get("force")))
                     self._send_json(out)
                 except Exception as exc:
                     self._send_json({"ok": False, "error": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
@@ -2734,34 +2775,22 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                     )
                     return
                 try:
-                    from playwright.sync_api import sync_playwright
-
                     hp_pid = state.active_profile_id()
+                    hp_browser = state.task_browser_name()
                     cdp, started_headless = ensure_task_cdp(
                         state.cdp_url,
+                        browser=hp_browser,
                         headed=state.headed_mode,
                         profile_id=hp_pid,
                     )
                     if not cdp:
                         raise RuntimeError("Browser CDP tidak tersedia. Klik 'Launch Chrome' terlebih dahulu.")
-                    page = None
-                    with sync_playwright() as p:
-                        browser = p.chromium.connect_over_cdp(cdp)
-                        ctx = browser.contexts[0] if browser.contexts else browser.new_context()
-                        page = ctx.new_page()
-                        set_browser_window_state(ctx, page, "minimized")
-                        try:
-                            page.goto(job.url, wait_until="domcontentloaded", timeout=22000)
-                            page.wait_for_timeout(2600)
-                            intel_d, jd_snip = extract_page_intel(page)
-                        finally:
-                            try:
-                                if page and not page.is_closed():
-                                    page.close(run_before_unload=False)
-                            except Exception:
-                                pass
-                    if started_headless:
-                        stop_headless_cdp(profile_id=hp_pid)
+                    try:
+                        with open_task_browser(cdp, headed=state.headed_mode, spawned=started_headless) as tp:
+                            intel_d, jd_snip = fetch_job_intel(tp.new_page(), job.url, timeout_ms=22000)
+                    finally:
+                        if started_headless:
+                            stop_headless_cdp(hp_browser, profile_id=hp_pid)
                     blocked = str(intel_d.get("blocked_reason") or "")
                     old_desc_len = len(job.description or "")
                     jd_updated = bool(jd_snip and (old_desc_len == 0 or len(jd_snip) > old_desc_len + 30))
@@ -3419,6 +3448,27 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                         ts = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
                         _shutil.copy2(db_file, bdir / f"{db_file.stem}_pre_reset_{scope}_{ts}.db")
                     deleted_n = 0
+                    # Tombstones first, so other devices' next cloud sync drops these rows instead of restoring them
+                    t_where = {
+                        "search": "status IN ('new', 'shortlisted', 'skipped', 'failed')",
+                        "sync": "status IN ('applied', 'interview', 'offer', 'rejected', 'archived')",
+                    }.get(scope, "1=1")
+                    t_pid = state.active_profile_id()
+                    with tr._connect() as conn:
+                        t_jobs = [job_sync_key(dict(r)) for r in conn.execute(f"SELECT platform, external_id, url FROM jobs WHERE {t_where}")]
+                        t_evs = [] if scope == "search" else [r[0] for r in conn.execute("SELECT uuid FROM status_events")]
+                        t_revs = [r[0] for r in conn.execute("SELECT company_key FROM company_reviews")] if scope == "all" else []
+                    # Scoped tombstones: another device only drops its copy while it still has a status in this set
+                    # (a job applied there but still 'new' here survives a search reset)
+                    t_statuses = {
+                        "search": ["new", "shortlisted", "skipped", "failed"],
+                        "sync": ["applied", "interview", "offer", "rejected", "archived"],
+                    }.get(scope)
+                    record_deletions(ROOT_DIR, t_pid, "job", t_jobs, statuses=t_statuses)
+                    record_deletions(ROOT_DIR, t_pid, "event", t_evs)
+                    record_deletions(ROOT_DIR, t_pid, "review", t_revs)
+                    if scope != "search":
+                        record_deletions(ROOT_DIR, t_pid, "reachout", [reachout_key(m) for m in state.load_reachouts()])
                     if scope == "search":
                         with tr._connect() as conn:
                             cur = conn.execute(
@@ -3433,9 +3483,8 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                             )
                             deleted_n = int(cur.rowcount or 0)
                             conn.execute("DELETE FROM status_events")
-                        ro_p = state._reachouts_path()
-                        if ro_p.is_file():
-                            ro_p.unlink()
+                        # Write [] (not unlink): the empty file is still synced so other devices apply reach-out tombstones
+                        state._reachouts_path().write_text("[]", encoding="utf-8")
                         with state.lock:
                             state.last_sync_summary = None
                         state.log("warn", f"Reset Sync Portal & Riwayat Lamaran selesai ({deleted_n} riwayat dihapus; hasil search tetap aman).")
@@ -3443,9 +3492,7 @@ def make_handler(state: StudioState) -> type[BaseHTTPRequestHandler]:
                         if db_file.is_file():
                             db_file.unlink()
                         state.tracker()
-                        ro_p = state._reachouts_path()
-                        if ro_p.is_file():
-                            ro_p.unlink()
+                        state._reachouts_path().write_text("[]", encoding="utf-8")
                         with state.lock:
                             state.active_apply = None
                             state.last_sync_summary = None

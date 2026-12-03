@@ -4,6 +4,16 @@ All notable changes to **Job-Auto Studio** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.12.0] - 2026-12-03
+
+### Added
+- **Background HTTP Intel Engine (`jobauto/platforms/intel.py`) & Expanded Platform Extraction:** Added dedicated background intel extraction with fixture-backed parsers across Greenhouse, Lever, Ashby, RemoteOK, Dealls, Kalibrr, Glints, Indeed, JobStreet, and LinkedIn (`tests/test_background_intel.py` + `tests/fixtures/*`).
+- **Cross-Engine Cloud Sync Parity & Roundtrip Test Suite:** Hardened bidirectional Google Drive merge logic across Desktop (`cloud_sync.py`) and Web Companion (`web/sync-engine.js`) with shared fixture tests (`merge_cases.json`, `run_merge_cases.js`, `repack_roundtrip.js`).
+
+### Improved
+- **Browser CDP Resilience (`jobauto/browser.py`) & Company Due Diligence (`jobauto/company_review.py`):** Improved CDP recovery, profile session handling, and company review/salary extraction reliability.
+- **Desktop Studio & Web Companion UI Upgrades:** Polished components, accessibility, and sync workflows across `studio_ui.html`, `studio.py`, `web/app.js`, and `web/index.html` (`74` unit tests passing).
+
 ## [2.11.1] - 2026-12-03
 
 ### Improved

@@ -14,6 +14,7 @@ from .base import (
     click_first_visible,
     detect_blocker,
     extract_text_first,
+    goto_and_wait,
     prefill_common_fields,
 )
 
@@ -63,12 +64,7 @@ class IndeedAdapter(BaseAdapter):
             easy_apply_only=easy_apply_only,
             posted_within_minutes=posted_within_minutes,
         )
-        page.goto(url, timeout=35000)
-        page.wait_for_timeout(2500)
-
-        blocker = detect_blocker(page)
-        if blocker:
-            raise RuntimeError(blocker)
+        goto_and_wait(page, url, "div.job_seen_beacon, li.css-5lfssm, #mosaic-provider-jobcards")
 
         cards = page.locator("div.job_seen_beacon, li.css-5lfssm")
         results: list[JobListing] = []

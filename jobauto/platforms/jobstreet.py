@@ -14,6 +14,7 @@ from .base import (
     click_first_visible,
     detect_blocker,
     extract_text_first,
+    goto_and_wait,
     prefill_common_fields,
 )
 
@@ -70,12 +71,11 @@ class JobStreetAdapter(BaseAdapter):
             easy_apply_only=easy_apply_only,
             posted_within_minutes=posted_within_minutes,
         )
-        page.goto(url, timeout=35000)
-        page.wait_for_timeout(2500)
-
-        blocker = detect_blocker(page)
-        if blocker:
-            raise RuntimeError(blocker)
+        goto_and_wait(
+            page,
+            url,
+            "article[data-card-type='JobCard'], article[data-automation='normalJob'], [data-automation='searchZeroResults']",
+        )
 
         cards = page.locator("article[data-card-type='JobCard'], article[data-automation='normalJob']")
         if cards.count() == 0:

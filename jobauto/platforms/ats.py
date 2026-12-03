@@ -12,6 +12,7 @@ from .base import (
     PrefillReport,
     click_first_visible,
     detect_blocker,
+    goto_and_wait,
     prefill_common_fields,
 )
 
@@ -96,8 +97,11 @@ class AtsAdapter(BaseAdapter):
             posted_within_minutes=posted_within_minutes,
             early_applicant_only=early_applicant_only,
         )
-        page.goto(url, timeout=35000)
-        page.wait_for_timeout(2200)
+        goto_and_wait(
+            page,
+            url,
+            "a[href*='greenhouse.io'], a[href*='lever.co'], a[href*='ashbyhq.com'], .no-results, [data-testid='no-results']",
+        )
 
         anchors = page.locator("a[href*='greenhouse.io'], a[href*='lever.co'], a[href*='ashbyhq.com']")
         results: list[JobListing] = []

@@ -74,7 +74,7 @@ class LinkedInAdapter(BaseAdapter):
                 timeout=7500,
             )
         except Exception:
-            page.wait_for_timeout(2500)
+            pass  # no cards: blocker check below, else empty result (no blind sleep)
 
         blocker = detect_blocker(page)
         if blocker:

@@ -823,7 +823,7 @@ def _scrape_linkedin(
         try:
             _report_progress(progress_cb, "Trying classic LinkedIn Applied Jobs...")
             page.goto("https://www.linkedin.com/my-items/saved-jobs/?cardType=APPLIED", wait_until="domcontentloaded", timeout=25000)
-            page.wait_for_timeout(3000)
+            _wait_for_ready(page, "li.reusable-search__result-container, .entity-result, [data-chameleon-result-urn]", timeout_ms=7000)
             stagnant_pages = 0
             for p_idx in range(100):
                 if _is_stopped(stop_event):
@@ -1606,7 +1606,7 @@ def scrape_gmail_hr_updates(
     try:
         page.wait_for_selector("tr.zA", timeout=9000)
     except Exception:
-        page.wait_for_timeout(3500)
+        pass  # empty result / not logged in: checked below, no blind extra sleep
 
     cur_url = (page.url or "").lower()
     if "accounts.google.com" in cur_url or "mail.google.com" not in cur_url:
@@ -1923,7 +1923,7 @@ def scrape_linkedin_inbox(
     try:
         page.wait_for_selector("li.msg-conversation-listitem", timeout=9000)
     except Exception:
-        page.wait_for_timeout(3000)
+        pass  # login wall / empty inbox: checked below, no blind extra sleep
 
     cur_url = (page.url or "").lower()
     if any(k in cur_url for k in ("/login", "/checkpoint", "/authwall")):
@@ -2276,7 +2276,13 @@ def scrape_linkedin_hiring_posts(
         used_url = _build_url(date_filter)
         _report_progress(progress_cb, f"Searching LinkedIn posts ({date_filter})...")
         page.goto(used_url, wait_until="domcontentloaded", timeout=30000)
-        page.wait_for_timeout(3400)
+        try:
+            page.wait_for_selector(
+                'div.feed-shared-update-v2, li.reusable-search__result-container, [role="listitem"]', timeout=9000
+            )
+            page.wait_for_timeout(500)  # let the first posts finish hydrating
+        except Exception:
+            pass
         cur = (page.url or "").lower()
         if any(m in cur for m in ("/login", "/checkpoint", "/authwall")):
             return [], used_url, "LinkedIn belum login di Chrome. Klik 'Open Login Tabs' dan login LinkedIn dulu."

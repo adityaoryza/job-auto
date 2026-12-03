@@ -25,7 +25,8 @@ def export_workspace_zip(root_dir: Path) -> bytes:
                 if item.is_file():
                     rel = item.relative_to(root_dir).as_posix()
                     # Never include local OAuth tokens or nested rolling backup archives inside exported ZIPs
-                    if rel.endswith("cloud_auth.json") or "/backups/" in rel or rel.endswith(".log"):
+                    # device.json is the per-install sync identity; restoring it elsewhere would clone the device id
+                    if rel.endswith("cloud_auth.json") or "/backups/" in rel or rel.endswith(".log") or rel == "data/device.json":
                         continue
                     zf.write(item, arcname=rel)
     return buf.getvalue()

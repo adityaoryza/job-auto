@@ -63,6 +63,82 @@ def scan_jd_highlights(page: Page) -> list[str]:
     return highlights[:4]
 
 
+# ---------------------------------------------------------------------------------------------
+# Job intel payload (jobs.intel_json). Keys from parse_job_intel_payload are always present; deep
+# keys are added by platforms/intel.py only when a reader found them (absent = unknown).
+#
+# | key                    | type         | meaning / source                                             |
+# |------------------------|--------------|--------------------------------------------------------------|
+# | applicants_text/_num   | str / int    | visible text; deep: LinkedIn applies, Dealls/JobStreet count  |
+# | early_applicant        | bool         | visible text                                                 |
+# | reposted               | bool         | visible text; deep: LinkedIn repostedJob                     |
+# | posted_at / posted_days| ISO date/int | ld+json datePosted, visible text; deep listed_at             |
+# | valid_through          | ISO date     | ld+json validThrough; deep expires_at                        |
+# | hr_active              | str          | visible text; deep recruiter_last_active ("Recruiter active…")|
+# | hidden_salary          | str          | ld+json baseSalary; deep salary when salary_visible is False  |
+# | employment_type        | str          | ld+json / deep                                               |
+# | hiring_manager_name/url| str          | LinkedIn "Meet the hiring team" link                         |
+# | signal / signal_label  | str          | "hot" / "ghost" classification (classify_intel_signal)       |
+# | checked_at, blocked_reason, jd_chars | str/int | bookkeeping                                     |
+# | --- deep keys ---      |              |                                                              |
+# | source_platform        | str          | linkedin/jobstreet/glints/kalibrr/dealls/indeed/remoteok/ats |
+# | deep_sources           | list[str]    | which readers contributed (e.g. "next_data", "voyager", "api") |
+# | listed_at              | ISO date     | current listing date                                         |
+# | original_listed_at     | ISO date     | first listing date (LinkedIn originalListedAt, created date) |
+# | updated_at             | ISO date     | last employer update                                         |
+# | expires_at             | ISO date     | listing expiry / application deadline                        |
+# | views                  | int          | LinkedIn views, Dealls viewCount                             |
+# | workplace_type         | str          | Remote / Hybrid / On-site                                    |
+# | seniority              | str          | LinkedIn experience level, Kalibrr job level                 |
+# | salary_min / salary_max| number       | structured salary                                            |
+# | salary_currency        | str          | ISO code (IDR, USD...)                                       |
+# | salary_period          | str          | month / year / hour                                          |
+# | salary_text            | str          | human label (e.g. JobStreet "Rp 8.000.000 – Rp 10.000.000")  |
+# | salary_visible         | bool         | False = page hides salary but the data is known              |
+# | min_experience_years   | number       | Glints minYearsOfExperience                                  |
+# | education              | str          | Glints/Kalibrr education requirement                         |
+# | openings               | int          | Kalibrr numberOfOpenings                                     |
+# | job_status             | str          | active / closed / expired                                    |
+# | urgently_hiring        | bool         | Dealls urgentlyNeeded, Indeed urgently hiring                |
+# | recruiter_last_active  | ISO datetime | Kalibrr recruiterLastActive, Dealls lastActivelyHiringAt...  |
+# | employer_response_rate | float (0-100)| Kalibrr responseRate                                         |
+# | employer_responsiveness| str          | Indeed responsiveness label                                  |
+# | job_age_text           | str          | Indeed "Posted 3 days ago" label                             |
+# | company_size           | str          | e.g. "51-200", "100+"                                        |
+# | company_industry       | str          | sector / industry                                            |
+# | company_rating         | float        | Indeed / JobStreet company rating (0-5)                      |
+# | company_review_count   | int          | number of company reviews                                    |
+# | company_verified       | bool         | portal-verified employer                                     |
+# | company_url            | str          | company page on the same portal (used by Company Check)      |
+# | department             | str          | ATS department / team                                        |
+# | classification         | str          | JobStreet classification > subclassification                |
+# | advertiser             | str          | JobStreet advertiser name                                    |
+# | tags                   | list[str]    | RemoteOK tags                                                |
+# | hiring_team            | list[dict]   | [{name, title, url}] from LinkedIn data                      |
+# | insights               | list[str]    | derived human-readable insights (derive_insights)            |
+# | insight_items          | list[dict]   | [{code, params}] raw-value insights for live i18n rendering   |
+# ---------------------------------------------------------------------------------------------
+
+
+def classify_intel_signal(intel: dict[str, object]) -> dict[str, object]:
+    """(Re)compute signal / signal_label (Hot / Early vs Ghost Risk) from the intel fields in place."""
+    intel["signal"] = ""
+    intel["signal_label"] = ""
+    app_n = int(intel["applicants_num"] or 0)
+    p_days = int(intel["posted_days"])
+    hr_low = str(intel["hr_active"] or "").lower()
+    hr_fresh = bool(hr_low and re.search(r"min|menit|hour|jam|today|hari ini|actively", hr_low))
+
+    if (intel["reposted"] and (app_n >= 100 or p_days >= 30)) or p_days >= 45:
+        intel["signal"] = "ghost"
+        intel["signal_label"] = f"Ghost Risk ({p_days}d)" if p_days >= 45 and not intel["reposted"] else "Ghost Risk"
+    elif intel["early_applicant"] or (0 < app_n <= 25) or hr_fresh or (0 <= p_days <= 2):
+        intel["signal"] = "hot"
+        intel["signal_label"] = "Early / Active HR"
+
+    return intel
+
+
 def parse_job_intel_payload(
     *,
     body_text: str = "",
@@ -187,19 +263,7 @@ def parse_job_intel_payload(
         except Exception:
             pass
 
-    # Classify actionable signal (Hot / Early vs Ghost Risk)
-    app_n = int(intel["applicants_num"] or 0)
-    p_days = int(intel["posted_days"])
-    hr_low = str(intel["hr_active"] or "").lower()
-    hr_fresh = bool(hr_low and re.search(r"min|menit|hour|jam|today|hari ini|actively", hr_low))
-
-    if (intel["reposted"] and (app_n >= 100 or p_days >= 30)) or p_days >= 45:
-        intel["signal"] = "ghost"
-        intel["signal_label"] = f"Ghost Risk ({p_days}d)" if p_days >= 45 and not intel["reposted"] else "Ghost Risk"
-    elif intel["early_applicant"] or (0 < app_n <= 25) or hr_fresh or (0 <= p_days <= 2):
-        intel["signal"] = "hot"
-        intel["signal_label"] = "Early / Active HR"
-
+    classify_intel_signal(intel)
     return intel
 
 
@@ -301,6 +365,35 @@ def detect_blocker(page: Page) -> str | None:
         if any(m in body_text for m in markers):
             return f"{label} detected on page"
     return None
+
+
+def goto_and_wait(
+    page: Page,
+    url: str,
+    ready_selector: str,
+    *,
+    timeout_ms: int = 35000,
+    ready_ms: int = 8000,
+    settle_ms: int = 250,
+) -> bool:
+    """Navigate (DOMContentLoaded) and wait for the results selector instead of a fixed sleep.
+
+    Raises RuntimeError at once on a CAPTCHA / login wall (never bypassed). Returns False when the
+    selector never appeared (caller treats that as "no results"). settle_ms is a short hydration
+    pause only after the selector appeared.
+    """
+    page.goto(url, wait_until="domcontentloaded", timeout=timeout_ms)
+    try:
+        page.wait_for_selector(ready_selector, state="attached", timeout=ready_ms)
+        found = True
+    except Exception:
+        found = False
+    blocker = detect_blocker(page)
+    if blocker:
+        raise RuntimeError(blocker)
+    if found and settle_ms > 0:
+        page.wait_for_timeout(settle_ms)
+    return found
 
 
 def extract_text_first(root: Locator, selectors: tuple[str, ...]) -> str:
@@ -505,6 +598,7 @@ def prefill_common_fields(page: Page, config: AppConfig, job_title: str = "") ->
 
 class BaseAdapter:
     name: str = ""
+    needs_browser: bool = True  # False = search() works with page=None (no task window opened)
 
     def build_search_url(
         self,

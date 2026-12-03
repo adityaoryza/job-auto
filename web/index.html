@@ -166,6 +166,7 @@
     .dark .dark\:bg-zinc-900\/95 { background-color: rgba(23, 26, 33, 0.95) !important; }
     .bg-zinc-950\/45 { background-color: rgba(9, 9, 11, 0.45); }
     .dark .dark\:border-zinc-200 { border-color: #e4e4e7 !important; }
+    .dark .dark\:bg-zinc-200 { background-color: #e4e4e7 !important; }
     .divide-zinc-100 > :not([hidden]) ~ :not([hidden]) { border-color: #f4f4f5; }
     .focus\:border-zinc-400:focus { border-color: #a1a1aa; }
     .placeholder\:text-zinc-400::placeholder { color: #71717a; }
@@ -229,6 +230,112 @@
       }
       button:not(:disabled):active { transform: none; }
     }
+    /* Type scale: page title 18px / section 15px / body 12-13.5px (>=1.25 steps) */
+    .t-page { font-size: 16px; line-height: 1.5rem; font-weight: 600; }
+    @media (max-width: 379px) { .t-page { font-size: 15px; } }
+    @media (min-width: 640px) { .t-page { font-size: 18px; } }
+    .bg-rose-500 { background-color: #f43f5e; }
+    .t-section { font-size: 15px; line-height: 1.375rem; font-weight: 600; }
+    /* Phones: filter selects size to their label and wrap to full width instead of truncating */
+    @media (max-width: 639px) {
+      .filter-row { display: flex; flex-wrap: wrap; }
+      .filter-row > * { flex: 1 1 auto; width: auto; }
+    }
+    /* Custom select / date picker / tooltip (app.js enhanceSelect, enhanceDate, initTooltips) */
+    .cs-trigger { display: inline-flex; align-items: center; justify-content: space-between; gap: 6px; text-align: left; cursor: pointer; min-width: 0; }
+    .cs-trigger > svg { color: #71717a; }
+    .cs-trigger[aria-expanded="true"] { border-color: #a1a1aa; }
+    .dark .cs-trigger { background-color: #13161c !important; border-color: rgba(255, 255, 255, 0.13) !important; color: #eceef2; }
+    .cs-placeholder { color: #71717a; }
+    .cs-backdrop { display: none; }
+    .cs-pop {
+      position: fixed; z-index: 60; overflow-y: auto; overscroll-behavior: contain;
+      max-height: 320px; padding: 4px; border-radius: 8px;
+      background: #ffffff; color: #18181b; border: 1px solid #e4e4e7;
+      box-shadow: 0 10px 28px -8px rgba(9, 9, 11, 0.22), 0 2px 6px -2px rgba(9, 9, 11, 0.08);
+      font-size: 12px;
+    }
+    .dark .cs-pop { background: #171a21; color: #eceef2; border-color: rgba(255, 255, 255, 0.1); box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.6); }
+    .cs-list { outline: none; }
+    .cs-opt { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; padding: 0 8px; border-radius: 5px; cursor: pointer; white-space: nowrap; }
+    .cs-opt > svg { visibility: hidden; color: #18181b; }
+    .cs-opt[aria-selected="true"] { font-weight: 600; }
+    .cs-opt[aria-selected="true"] > svg { visibility: visible; }
+    .cs-opt.is-active { background: #f4f4f5; }
+    .cs-opt[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
+    .dark .cs-opt.is-active { background: #222631; }
+    .dark .cs-opt > svg { color: #eceef2; }
+    .cs-list:focus-visible .cs-opt.is-active { box-shadow: inset 0 0 0 2px rgba(59, 130, 246, 0.6); }
+    .cs-dp { width: 288px; padding: 12px; overflow-y: auto; }
+    .cs-dp-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+    .cs-dp-title { font-size: 13px; font-weight: 600; }
+    .cs-icon-btn { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 6px; color: #52525b; }
+    .cs-icon-btn:hover, .cs-text-btn:hover { background: #f4f4f5; }
+    .dark .cs-icon-btn { color: #a1a1aa; }
+    .dark .cs-icon-btn:hover, .dark .cs-text-btn:hover { background: #222631; }
+    .cs-dp-week, .cs-dp-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; text-align: center; }
+    .cs-dp-week span { padding: 4px 0; font-size: 11.5px; color: #71717a; }
+    .dark .cs-dp-week span { color: #8c93a3; }
+    .cs-day { height: 34px; border-radius: 6px; font-variant-numeric: tabular-nums; }
+    .cs-day:hover { background: #f4f4f5; }
+    .dark .cs-day:hover { background: #222631; }
+    .cs-day.is-out { color: #a1a1aa; }
+    .dark .cs-day.is-out { color: #5b6170; }
+    .cs-day.is-today { box-shadow: inset 0 0 0 1px #d4d4d8; font-weight: 600; }
+    .dark .cs-day.is-today { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2); }
+    .cs-day.is-picked, .cs-day.is-picked:hover { background: #18181b; color: #ffffff; font-weight: 600; }
+    .dark .cs-day.is-picked, .dark .cs-day.is-picked:hover { background: #e4e4e7; color: #111317; }
+    .cs-dp-time { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid #f4f4f5; font-weight: 500; color: #52525b; }
+    .dark .cs-dp-time { border-color: rgba(255, 255, 255, 0.07); color: #a1a1aa; }
+    .cs-dp-time input { width: 84px; height: 32px; padding: 0 8px; border: 1px solid #e4e4e7; border-radius: 6px; font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 12px; text-align: center; background: #ffffff; color: #18181b; }
+    .cs-dp-foot { display: flex; align-items: center; gap: 4px; margin-top: 10px; }
+    .cs-text-btn { height: 32px; padding: 0 10px; border-radius: 6px; font-weight: 500; color: #3f3f46; }
+    .dark .cs-text-btn { color: #d4d4d8; }
+    .cs-primary-btn { margin-left: auto; height: 32px; padding: 0 14px; border-radius: 6px; font-weight: 500; background: #18181b; color: #ffffff; }
+    .dark .cs-primary-btn { background: #f4f4f5; color: #111317; }
+    @media (max-width: 399px) {
+      #syncPill.is-local { padding-left: 8px; padding-right: 8px; }
+      #syncPill.is-local #syncPillText { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    }
+    @media (max-width: 639px) {
+      .welcome-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+      .welcome-actions > :first-child { grid-column: 1 / -1; }
+      .welcome-actions > * { justify-content: center; }
+    }
+    /* Popover / bottom-sheet entrance (prefers-reduced-motion block above turns all animation off) */
+    @keyframes cs-in { from { opacity: 0; transform: translateY(-4px); } }
+    @keyframes cs-sheet-in { from { opacity: 0.6; transform: translateY(24px); } }
+    @keyframes cs-fade { from { opacity: 0; } }
+    .cs-pop { animation: cs-in 140ms cubic-bezier(0.16, 1, 0.3, 1); }
+    .cs-pop.cs-sheet { animation: cs-sheet-in 160ms cubic-bezier(0.16, 1, 0.3, 1); }
+    .cs-backdrop { animation: cs-fade 140ms ease-out; }
+    .cs-sheet-head { display: none; }
+    @media (max-width: 639px) {
+      .cs-pop.cs-sheet::before { content: ""; display: block; width: 36px; height: 4px; margin: 2px auto 8px; border-radius: 999px; background: #d4d4d8; }
+      .dark .cs-pop.cs-sheet::before { background: rgba(255, 255, 255, 0.2); }
+      .cs-sheet .cs-sheet-head { display: block; padding: 0 12px 8px; font-size: 13px; font-weight: 600; color: #52525b; border-bottom: 1px solid #f4f4f5; margin-bottom: 4px; }
+      .dark .cs-sheet .cs-sheet-head { color: #a1a1aa; border-color: rgba(255, 255, 255, 0.07); }
+    }
+    .ico-inline { display: inline-block; vertical-align: -2px; margin: 0 2px; }
+    .ui-tip {
+      position: fixed; z-index: 70; max-width: 240px; padding: 5px 8px; border-radius: 6px; pointer-events: none;
+      background: #18181b; color: #fafafa; font-size: 12px; font-weight: 500; line-height: 1.35;
+      box-shadow: 0 6px 16px -6px rgba(9, 9, 11, 0.35);
+    }
+    .dark .ui-tip { background: #e4e4e7; color: #111317; }
+    @media (max-width: 639px) {
+      .cs-backdrop { display: block; position: fixed; inset: 0; z-index: 60; background: rgba(9, 9, 11, 0.45); }
+      .cs-pop.cs-sheet {
+        left: 0; right: 0; bottom: 0; top: auto; width: auto; min-width: 0; max-height: 70vh; max-height: 70dvh;
+        border-radius: 14px 14px 0 0; border-width: 1px 0 0; padding: 8px 8px calc(12px + env(safe-area-inset-bottom, 0px));
+        font-size: 15px;
+      }
+      .cs-sheet .cs-opt { min-height: 44px; padding: 0 12px; }
+      .cs-sheet.cs-dp { width: auto; padding: 14px 16px calc(16px + env(safe-area-inset-bottom, 0px)); }
+      .cs-sheet .cs-day { height: 42px; }
+      .cs-sheet .cs-icon-btn, .cs-sheet .cs-text-btn, .cs-sheet .cs-primary-btn { height: 44px; min-width: 44px; }
+      .cs-sheet .cs-dp-time input { height: 40px; }
+    }
   </style>
   <script src="./vendor/jszip.min.js" defer></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -269,7 +376,7 @@
                 <span class="text-[13px] font-medium" data-i18n="nav_tracker">My Applications</span>
                 <span id="navTrackerUnreadBadge" class="hidden rounded-full bg-red-600 px-1.5 py-0.5 font-mono text-[11px] font-semibold leading-none text-white">0</span>
               </div>
-              <div id="railTrackerMeta" class="truncate text-[11.5px] text-zinc-500" data-i18n="rail_tracker_default">Applied &amp; HR replies</div>
+              <div id="railTrackerMeta" class="truncate text-[11.5px] text-zinc-600 dark:text-zinc-400" data-i18n="rail_tracker_default">Applied &amp; HR replies</div>
             </div>
           </button>
 
@@ -281,7 +388,7 @@
             </svg>
             <div class="min-w-0 flex-1">
               <div class="text-[13px] font-medium" data-i18n="nav_queue">Today · Apply</div>
-              <div id="railQueueMeta" class="truncate text-[11.5px] text-zinc-500">0 ready to apply</div>
+              <div id="railQueueMeta" class="truncate text-[11.5px] text-zinc-600 dark:text-zinc-400">0 ready to apply</div>
             </div>
           </button>
 
@@ -293,7 +400,7 @@
             </svg>
             <div class="min-w-0 flex-1">
               <div class="text-[13px] font-medium" data-i18n="nav_setup">Profile &amp; Sync</div>
-              <div id="railDesktopMeta" class="truncate text-[11.5px] text-zinc-500">Desktop standby</div>
+              <div id="railDesktopMeta" class="truncate text-[11.5px] text-zinc-600 dark:text-zinc-400">Desktop standby</div>
             </div>
           </button>
         </div>
@@ -302,10 +409,10 @@
       <!-- Desktop Remote Control Quick Box in Sidebar -->
       <div class="rounded-lg border border-zinc-200 bg-zinc-50 p-2.5 dark:border-zinc-800 dark:bg-zinc-950/60">
         <div class="flex items-center justify-between gap-1.5">
-          <span class="text-[11px] font-semibold uppercase tracking-wider text-zinc-500" data-i18n="desktop_remote">Desktop Remote</span>
+          <span class="text-xs font-semibold text-zinc-700 dark:text-zinc-300" data-i18n="desktop_remote">Desktop Remote</span>
           <span id="desktopStatusBadge" class="inline-flex items-center gap-1 rounded border border-zinc-200 bg-white px-1.5 py-0.5 font-mono text-[11px] font-medium text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">Standby</span>
         </div>
-        <div id="desktopStatusText" class="mt-1 text-[11px] leading-snug text-zinc-500">Sign in to connect Drive</div>
+        <div id="desktopStatusText" class="mt-1 text-xs leading-snug text-zinc-600 dark:text-zinc-400">Sign in to connect Drive</div>
         <div class="mt-2 flex gap-1.5">
           <button id="sideRemoteSyncBtn" type="button"
             class="inline-flex h-7 flex-1 items-center justify-center rounded-md border border-zinc-200 bg-white px-2 text-[11.5px] font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700" data-i18n="btn_sync">Sync</button>
@@ -332,9 +439,9 @@
         <div class="flex gap-1.5">
           <button id="installPwaBtn" type="button"
             class="hidden h-7 flex-1 items-center justify-center gap-1 rounded-md border border-zinc-200 bg-white px-2 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700" data-i18n="install_pwa">Install App</button>
-          <button id="toggleLangBtn" type="button" title="Switch language (EN / ID)" aria-label="Switch language (EN / ID)" data-i18n-aria="aria_lang"
+          <button id="toggleLangBtn" type="button" data-tip="Switch language (EN / ID)" aria-label="Switch language (EN / ID)" data-i18n-aria="aria_lang"
             class="inline-flex h-7 flex-1 items-center justify-center rounded-md border border-zinc-200 bg-white font-mono text-[11px] font-semibold text-zinc-700 transition hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700">ID</button>
-          <button id="toggleThemeBtn" type="button" title="Toggle light / dark theme" aria-label="Toggle light / dark theme" data-i18n-aria="aria_theme"
+          <button id="toggleThemeBtn" type="button" data-tip="Toggle light / dark theme" aria-label="Toggle light / dark theme" data-i18n-aria="aria_theme"
             class="inline-flex h-7 w-9 items-center justify-center rounded-md border border-zinc-200 bg-white text-zinc-700 transition hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700">
             <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true">
               <circle cx="12" cy="12" r="4" />
@@ -343,9 +450,8 @@
           </button>
         </div>
 
-        <div class="flex items-center justify-between px-1 pt-0.5 text-[11px] text-zinc-500">
-          <span>Job-Auto Studio</span>
-          <a href="https://adityaoryza.my.id" target="_blank" rel="noopener noreferrer" class="font-mono transition hover:text-zinc-700 hover:underline dark:hover:text-zinc-300">adityaoryza.my.id &nearr;</a>
+        <div class="flex items-center px-1 pt-0.5 text-[11px] text-zinc-500">
+          <a href="https://adityaoryza.my.id" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 font-mono transition hover:text-zinc-700 hover:underline dark:hover:text-zinc-300">adityaoryza.my.id<svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></a>
         </div>
       </div>
     </aside>
@@ -364,7 +470,7 @@
               <line x1="4" y1="18" x2="20" y2="18" />
             </svg>
           </button>
-          <h1 id="viewTitle" class="truncate text-sm font-semibold tracking-tight sm:text-[15px]">My Applications</h1>
+          <h1 id="viewTitle" class="t-page truncate tracking-tight">My Applications</h1>
           <button id="syncPill" type="button"
             class="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-2 py-0.5 text-[11px] font-medium text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 sm:px-2.5 sm:text-[11.5px]">
             <span id="syncDot" class="h-1.5 w-1.5 shrink-0 rounded-full bg-zinc-400"></span>
@@ -395,15 +501,15 @@
           <button id="modeBannerBtn" type="button"
             class="inline-flex h-8 items-center rounded-md border border-zinc-300 bg-white px-3 text-xs font-medium text-zinc-800 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700" data-i18n="banner_back">Back to Google Drive</button>
         </div>
-        <!-- Compact Onboarding Banner (exact Desktop onboardingBanner style — zero AI-slop hero!) -->
+        <!-- Compact Onboarding Banner (exact Desktop onboardingBanner style) -->
         <section id="welcomeCard"
           class="hidden flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-4 shadow-xs dark:border-zinc-800 dark:bg-zinc-900 sm:p-5">
           <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <div class="text-sm font-semibold text-zinc-900 dark:text-zinc-100" data-i18n="welcome_title">Connect Google Drive to sync with Desktop</div>
+              <h2 class="t-section text-zinc-900 dark:text-zinc-100" data-i18n="welcome_title">Connect Google Drive to sync with Desktop</h2>
               <p class="mt-0.5 text-xs text-zinc-500" data-i18n="welcome_desc">Reads &amp; merges your private appDataFolder snapshot directly in browser. Automation runs on your Desktop when online.</p>
             </div>
-            <div class="flex flex-wrap items-center gap-2">
+            <div class="welcome-actions flex flex-wrap items-center gap-2">
               <button id="heroSignInBtn" type="button"
                 class="inline-flex h-8 items-center gap-1.5 rounded-md bg-zinc-900 px-3 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white" data-i18n="sign_in_google">Sign in with Google</button>
               <button id="heroImportBtn" type="button"
@@ -414,7 +520,7 @@
           </div>
         </section>
 
-        <!-- VIEW 1: MY APPLICATIONS (TRACKER — Exact Desktop Board + Table + Recent Updates) -->
+        <!-- VIEW 1: MY APPLICATIONS (TRACKER: Exact Desktop Board + Table + Recent Updates) -->
         <section id="view-tracker" class="tab-view flex flex-col gap-4">
           <!-- KPI Strip (Exact Desktop Stats Bar) -->
           <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -440,12 +546,12 @@
           <details id="eventsPanel" open class="rounded-xl border border-zinc-200 bg-white shadow-2xs dark:border-zinc-800 dark:bg-zinc-900">
             <summary class="flex cursor-pointer items-center justify-between gap-2 px-4 py-2.5 text-xs font-semibold text-zinc-700 dark:text-zinc-200">
               <div class="flex items-center gap-2">
-                <span data-i18n="recent_updates">Recent Status Updates</span>
+                <span data-i18n="recent_updates">Recent Updates</span>
                 <span id="eventsCountPill" class="rounded-full bg-zinc-100 px-2 py-0.5 font-mono text-[11px] font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">0</span>
               </div>
               <div class="flex items-center gap-2">
                 <button id="markAllSeenBtn" type="button"
-                  class="rounded border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-[11px] font-medium text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700" data-i18n="mark_read">Mark Read</button>
+                  class="whitespace-nowrap rounded border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-[11px] font-medium text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700" data-i18n="mark_read">Mark Read</button>
                 <svg class="ico ico-sm acc-chev text-zinc-400 transition-transform" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
               </div>
             </summary>
@@ -455,9 +561,9 @@
           <!-- Filter & View Bar (Exact Desktop Tracker Toolbar + crisp mobile grid) -->
           <div class="flex flex-col gap-2.5 rounded-xl border border-zinc-200 bg-white p-3 shadow-2xs dark:border-zinc-800 dark:bg-zinc-900">
             <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-              <input id="trackerSearch" type="search" placeholder="Filter by role, company, stage, or notes..." data-i18n-ph="ph_tracker_search" aria-label="Filter applications" data-i18n-aria="aria_tracker_search"
+              <input id="trackerSearch" type="search" placeholder="Search role, company, notes" data-i18n-ph="ph_tracker_search" aria-label="Filter applications" data-i18n-aria="aria_tracker_search"
                 class="h-8 w-full rounded-md border border-zinc-200 bg-white px-2.5 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-400 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 sm:min-w-[180px] sm:flex-1" />
-              <div class="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+              <div class="filter-row grid grid-cols-2 gap-2 sm:flex sm:items-center">
                 <select id="trackerPlatform" aria-label="Platform filter" data-i18n-aria="aria_platform"
                   class="ui-select h-8 w-full rounded-md border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200 sm:w-auto">
                   <option value="all">All platforms</option>
@@ -475,9 +581,9 @@
                   <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
                   <span data-i18n="save_default">Save Default</span>
                 </button>
-                <div class="inline-flex h-8 rounded-md border border-zinc-200 bg-zinc-50 p-0.5 dark:border-zinc-700 dark:bg-zinc-950">
+                <div class="inline-flex h-8 gap-0.5 rounded-md bg-zinc-100 p-1 dark:bg-zinc-950">
                   <button id="modeBoardBtn" type="button" class="rounded px-2.5 text-xs font-medium bg-white text-zinc-900 shadow-2xs dark:bg-zinc-800 dark:text-zinc-100" data-i18n="mode_board">Board</button>
-                  <button id="modeTableBtn" type="button" class="rounded px-2.5 text-xs font-medium text-zinc-500 hover:text-zinc-800 dark:text-zinc-400" data-i18n="mode_list">List</button>
+                  <button id="modeTableBtn" type="button" class="rounded px-2.5 text-xs font-medium text-zinc-600 hover:text-zinc-900 dark:text-zinc-400" data-i18n="mode_list">List</button>
                 </div>
               </div>
             </div>
@@ -494,12 +600,12 @@
           <div id="trackerListWrap" class="hidden overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-2xs dark:border-zinc-800 dark:bg-zinc-900"></div>
         </section>
 
-        <!-- VIEW 2: TODAY · APPLY (QUEUE — Exact Desktop Queue List + clean mobile grid) -->
+        <!-- VIEW 2: TODAY · APPLY (QUEUE: Exact Desktop Queue List + clean mobile grid) -->
         <section id="view-queue" class="tab-view hidden flex flex-col gap-4">
           <div class="flex flex-col gap-2 rounded-xl border border-zinc-200 bg-white p-3 shadow-2xs dark:border-zinc-800 dark:bg-zinc-900 sm:flex-row sm:flex-wrap sm:items-center">
-            <input id="queueSearch" type="search" placeholder="Filter queue by role, company, location..." data-i18n-ph="ph_queue_search" aria-label="Filter queue" data-i18n-aria="aria_queue_search"
+            <input id="queueSearch" type="search" placeholder="Search role, company, location" data-i18n-ph="ph_queue_search" aria-label="Filter queue" data-i18n-aria="aria_queue_search"
               class="h-8 w-full rounded-md border border-zinc-200 bg-white px-2.5 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-400 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 sm:min-w-[180px] sm:flex-1" />
-            <div class="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+            <div class="filter-row grid grid-cols-2 gap-2 sm:flex sm:items-center">
               <select id="queuePlatform" aria-label="Platform filter" data-i18n-aria="aria_platform"
                 class="ui-select h-8 w-full rounded-md border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200 sm:w-auto">
                 <option value="all">All platforms</option>
@@ -532,7 +638,7 @@
           <div class="flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-4 shadow-2xs dark:border-zinc-800 dark:bg-zinc-900">
             <div class="flex items-start justify-between gap-2">
               <div>
-                <div class="text-sm font-semibold" id="accountName">Google Drive Cloud Sync</div>
+                <h2 class="t-section" id="accountName">Google Drive Cloud Sync</h2>
                 <div class="mt-0.5 text-xs text-zinc-500" id="accountEmail">Private &amp; Free · appDataFolder</div>
               </div>
               <span id="accountBadge" class="rounded border border-zinc-200 bg-zinc-100 px-2 py-0.5 font-mono text-[11px] font-medium text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">Offline</span>
@@ -546,7 +652,7 @@
                 class="hidden h-8 items-center rounded-md border border-rose-200 bg-rose-50 px-3 text-xs font-medium text-rose-700 hover:bg-rose-100 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-200" data-i18n="sign_out">Sign Out</button>
             </div>
             <div class="border-t border-zinc-100 pt-3 dark:border-zinc-800">
-              <label for="profileSwitcher" class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-zinc-500" data-i18n="active_profile">Active Profile Snapshot</label>
+              <label for="profileSwitcher" class="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400" data-i18n="active_profile">Active Profile Snapshot</label>
               <select id="profileSwitcher"
                 class="ui-select h-8 w-full rounded-md border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-800 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200">
                 <option value="default">Default (jobauto-cloud-sync-v1.zip)</option>
@@ -559,7 +665,7 @@
           <div class="flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-4 shadow-2xs dark:border-zinc-800 dark:bg-zinc-900">
             <div class="flex items-start justify-between gap-2">
               <div>
-                <div class="text-sm font-semibold" data-i18n="remote_title">Desktop Remote Control</div>
+                <h2 class="t-section" data-i18n="remote_title">Desktop Remote Control</h2>
                 <div id="setupDesktopStatus" class="mt-0.5 text-xs text-zinc-500" data-i18n="setup_desktop_hint">Triggers run automatically when Desktop is online (≤20s).</div>
               </div>
             </div>
@@ -580,7 +686,7 @@
 
           <!-- OAuth Config Card -->
           <div class="flex flex-col gap-2.5 rounded-xl border border-zinc-200 bg-white p-4 shadow-2xs dark:border-zinc-800 dark:bg-zinc-900">
-            <div class="text-sm font-semibold" data-i18n="oauth_title">Google OAuth Web Client ID</div>
+            <h2 class="t-section" data-i18n="oauth_title">Google OAuth Web Client ID</h2>
             <div class="text-xs text-zinc-500" data-i18n="oauth_hint">Auto-configured from deployment. Leave empty to use built-in Web Client ID, or override below.</div>
             <div class="flex gap-2">
               <input id="oauthClientIdInput" type="text" placeholder="Auto (built-in) or paste custom Client ID..." data-i18n-ph="ph_oauth" aria-label="Google OAuth Web Client ID"
@@ -595,7 +701,7 @@
 
           <!-- Offline & Local Backup Card -->
           <div class="flex flex-col gap-2.5 rounded-xl border border-zinc-200 bg-white p-4 shadow-2xs dark:border-zinc-800 dark:bg-zinc-900">
-            <div class="text-sm font-semibold" data-i18n="local_tools">Offline Cache &amp; Local ZIP</div>
+            <h2 class="t-section" data-i18n="local_tools">Offline Cache &amp; Local ZIP</h2>
             <div class="flex flex-wrap gap-2">
               <button id="importZipBtn" type="button"
                 class="inline-flex h-8 items-center rounded-md border border-zinc-300 bg-white px-2.5 text-xs font-medium text-zinc-800 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200" data-i18n="import_zip">Open Local ZIP</button>
@@ -636,7 +742,7 @@
         <div class="flex items-start justify-between gap-3 px-4 py-3.5 sm:px-5 sm:py-4">
           <div class="min-w-0">
             <div id="sheetBadges" class="mb-1.5 flex flex-wrap items-center gap-1.5"></div>
-            <h2 id="sheetTitle" class="text-base font-semibold leading-snug tracking-tight text-zinc-950 dark:text-zinc-100"></h2>
+            <h2 id="sheetTitle" class="t-page tracking-tight text-zinc-950 dark:text-zinc-100"></h2>
             <div id="sheetCompany" class="mt-0.5 text-xs text-zinc-500"></div>
           </div>
           <button id="closeSheetBtn" type="button" aria-label="Close" data-i18n-aria="aria_close"
@@ -681,25 +787,24 @@
 
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
-            <label for="sheetInterviewAt" class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-zinc-500" data-i18n="interview_date">Interview Schedule</label>
-            <input id="sheetInterviewAt" type="datetime-local"
-              class="h-8 w-full rounded-md border border-zinc-200 bg-white px-2.5 text-xs dark:border-zinc-700 dark:bg-zinc-950" />
+            <label for="sheetInterviewAt" class="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400" data-i18n="interview_date">Interview Schedule</label>
+            <input id="sheetInterviewAt" type="hidden" />
           </div>
           <div>
-            <label for="sheetHrName" class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-zinc-500" data-i18n="hr_name">HR / Recruiter</label>
+            <label for="sheetHrName" class="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400" data-i18n="hr_name">HR / Recruiter</label>
             <input id="sheetHrName" type="text" placeholder="Name..." data-i18n-ph="ph_hr"
               class="h-8 w-full rounded-md border border-zinc-200 bg-white px-2.5 text-xs dark:border-zinc-700 dark:bg-zinc-950" />
           </div>
         </div>
 
         <div>
-          <label for="sheetInterviewLink" class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-zinc-500" data-i18n="interview_link">Meeting Link / Location</label>
+          <label for="sheetInterviewLink" class="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400" data-i18n="interview_link">Meeting Link / Location</label>
           <input id="sheetInterviewLink" type="url" placeholder="https://meet.google.com/..."
             class="h-8 w-full rounded-md border border-zinc-200 bg-white px-2.5 text-xs dark:border-zinc-700 dark:bg-zinc-950" />
         </div>
 
         <div>
-          <label for="sheetNotes" class="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-zinc-500" data-i18n="notes">Notes</label>
+          <label for="sheetNotes" class="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400" data-i18n="notes">Notes</label>
           <textarea id="sheetNotes" rows="3" placeholder="Interview prep, salary expectations..." data-i18n-ph="ph_notes"
             class="w-full rounded-md border border-zinc-200 bg-white p-2.5 text-xs dark:border-zinc-700 dark:bg-zinc-950"></textarea>
         </div>
@@ -724,7 +829,7 @@
   <div id="appModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-zinc-950/50 p-4 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div class="w-full max-w-[440px] rounded-xl border border-zinc-200 bg-white p-5 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900">
       <div class="mb-3 flex items-center justify-between gap-2">
-        <div id="modalTitle" class="text-sm font-semibold"></div>
+        <h2 id="modalTitle" class="t-section"></h2>
         <button id="modalCloseBtn" type="button" aria-label="Close" data-i18n-aria="aria_close" class="inline-flex h-7 w-7 items-center justify-center rounded-md border border-zinc-200 text-zinc-500 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800">
           <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>

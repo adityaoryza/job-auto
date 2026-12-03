@@ -13,6 +13,7 @@ from .base import (
     click_first_visible,
     detect_blocker,
     extract_text_first,
+    goto_and_wait,
     prefill_common_fields,
 )
 
@@ -60,12 +61,7 @@ class DeallsAdapter(BaseAdapter):
             posted_within_minutes=posted_within_minutes,
             early_applicant_only=early_applicant_only,
         )
-        page.goto(url, timeout=35000)
-        page.wait_for_timeout(2500)
-
-        blocker = detect_blocker(page)
-        if blocker:
-            raise RuntimeError(blocker)
+        goto_and_wait(page, url, "a[href*='/loker/'][href*='~']")
 
         # Target actual Dealls job detail links (slug contains '~'), skipping /loker/posisi/* category nav links
         anchors = page.locator("a[href*='/loker/'][href*='~']")
@@ -178,8 +174,43 @@ class DeallsAdapter(BaseAdapter):
         )
 
 
+def remoteok_api_listings(
+    entries: object, *, max_results: int = 20, posted_within_minutes: int | None = None
+) -> list[JobListing]:
+    """Map RemoteOK public /api entries (first element is the legal notice) to JobListings."""
+    import time as _time
+
+    out: list[JobListing] = []
+    cutoff = _time.time() - posted_within_minutes * 60 if posted_within_minutes else 0
+    for e in entries if isinstance(entries, list) else []:
+        if not isinstance(e, dict) or not e.get("id") or not e.get("position"):
+            continue
+        if cutoff and float(e.get("epoch") or 0) < cutoff:
+            continue
+        sal = ""
+        if e.get("salary_min"):
+            sal = f" USD {e['salary_min']}" + (f" - {e['salary_max']}" if e.get("salary_max") else "") + " / year"
+        tags = ", ".join(str(x) for x in (e.get("tags") or [])[:6])
+        out.append(
+            JobListing(
+                platform="remoteok",
+                external_id=str(e["id"]),
+                title=str(e["position"]).strip(),
+                company=str(e.get("company") or "Remote Employer").strip(),
+                location="Remote",
+                url=str(e.get("url") or f"https://remoteok.com/remote-jobs/{e.get('slug') or e['id']}"),
+                easy_apply=False,
+                snippet=f"{e['position']} · {e.get('location') or 'Worldwide'} · {tags}{sal} Remote"[:350],
+            )
+        )
+        if len(out) >= max_results:
+            break
+    return out
+
+
 class RemoteOkAdapter(BaseAdapter):
     name = "remoteok"
+    needs_browser = False  # search() uses the public API; the studio search loop passes page=None
 
     def build_search_url(
         self,
@@ -206,11 +237,22 @@ class RemoteOkAdapter(BaseAdapter):
         posted_within_minutes: int | None = None,
         early_applicant_only: bool = False,
     ) -> list[JobListing]:
-        url = self.build_search_url(keyword, location)
-        page.goto(url, timeout=35000)
-        page.wait_for_timeout(2200)
+        # Documented public API first: no browser tab, no rendering (RemoteOK rows are JS-rendered).
+        tag = self.build_search_url(keyword, location).rsplit("/remote-", 1)[-1].removesuffix("-jobs")
+        try:
+            from .intel import _http_json
 
-        rows = page.locator("tr.job")
+            entries = _http_json(f"https://remoteok.com/api?tag={tag}")
+            if isinstance(entries, list):
+                return remoteok_api_listings(entries, max_results=max_results, posted_within_minutes=posted_within_minutes)
+        except Exception:
+            pass
+        if page is None:
+            raise RuntimeError("RemoteOK API unavailable (no browser fallback in API-only search)")
+        url = self.build_search_url(keyword, location)
+        goto_and_wait(page, url, "tr.job:not(.placeholder)")
+
+        rows = page.locator("tr.job:not(.placeholder)")
         results: list[JobListing] = []
         total = min(rows.count(), max_results)
         for idx in range(total):

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import csv
 import datetime
+import hashlib
 import json
 import re
 import sqlite3
@@ -68,6 +69,36 @@ def role_company_fingerprint(title: str, company: str) -> str:
 
 def _utc_now() -> str:
     return datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).isoformat()
+
+
+# Field groups that sync last-writer-wins, each with its own epoch-ms clock column.
+_JOB_TS_GROUPS: dict[str, tuple[str, ...]] = {
+    "status_ts": ("status", "portal_stage"),
+    "notes_ts": ("notes",),
+    "interview_ts": ("interview_at", "interview_link", "hr_name"),
+    "intel_ts": ("intel_json",),
+}
+JOB_TS_COLUMNS: tuple[str, ...] = tuple(_JOB_TS_GROUPS)
+_SQL_NOW_MS = "CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER)"
+
+
+def event_signature(ev: dict[str, Any]) -> str:
+    return "|".join(
+        (
+            str(ev.get("platform") or "").lower(),
+            str(ev.get("company") or "").lower(),
+            str(ev.get("title") or "").lower(),
+            str(ev.get("old_status") or ""),
+            str(ev.get("new_status") or ""),
+            str(ev.get("new_stage") or ""),
+            str(ev.get("created_at") or "")[:16],
+        )
+    )
+
+
+def event_uuid(ev: dict[str, Any]) -> str:
+    """Deterministic id for legacy events (same on every device that backfills the same row)."""
+    return hashlib.sha1(event_signature(ev).encode("utf-8")).hexdigest()[:32]
 
 
 class JobTracker:
@@ -139,6 +170,27 @@ class JobTracker:
             ):
                 if col_name not in existing_cols:
                     conn.execute(f"ALTER TABLE jobs ADD COLUMN {col_name} TEXT NOT NULL DEFAULT ''")
+            # Cloud sync per-field-group LWW clocks (epoch ms). Backfilled once from updated_at.
+            for col_name in JOB_TS_COLUMNS:
+                if col_name not in existing_cols:
+                    conn.execute(f"ALTER TABLE jobs ADD COLUMN {col_name} INTEGER NOT NULL DEFAULT 0")
+                    conn.execute(
+                        f"UPDATE jobs SET {col_name} = CAST((julianday(updated_at) - 2440587.5) * 86400000 AS INTEGER) "
+                        f"WHERE {col_name} = 0 AND updated_at != '' AND julianday(updated_at) IS NOT NULL"
+                    )
+            # Triggers stamp a group's clock whenever any writer changes it without setting the clock itself
+            # (the cloud merge sets clocks explicitly, so the WHEN guard skips it).
+            for col_name, fields in _JOB_TS_GROUPS.items():
+                changed = " OR ".join(f"NEW.{f} IS NOT OLD.{f}" for f in fields)
+                conn.execute(
+                    f"CREATE TRIGGER IF NOT EXISTS trg_jobs_{col_name} AFTER UPDATE OF {', '.join(fields)} ON jobs "
+                    f"WHEN NEW.{col_name} = OLD.{col_name} AND ({changed}) BEGIN "
+                    f"UPDATE jobs SET {col_name} = MAX(OLD.{col_name} + 1, {_SQL_NOW_MS}) WHERE id = NEW.id; END"
+                )
+            conn.execute(
+                "CREATE TRIGGER IF NOT EXISTS trg_jobs_insert_status_ts AFTER INSERT ON jobs "
+                f"WHEN NEW.status_ts = 0 AND NEW.status != 'new' BEGIN UPDATE jobs SET status_ts = {_SQL_NOW_MS} WHERE id = NEW.id; END"
+            )
             conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS status_events (
@@ -158,6 +210,15 @@ class JobTracker:
                 """
             )
             conn.execute("CREATE INDEX IF NOT EXISTS idx_status_events_created ON status_events(created_at DESC)")
+            ev_cols = {row["name"] for row in conn.execute("PRAGMA table_info(status_events)")}
+            if "uuid" not in ev_cols:
+                conn.execute("ALTER TABLE status_events ADD COLUMN uuid TEXT NOT NULL DEFAULT ''")
+                for r in conn.execute("SELECT * FROM status_events WHERE uuid = ''").fetchall():
+                    conn.execute("UPDATE status_events SET uuid = ? WHERE id = ?", (event_uuid(dict(r)), int(r["id"])))
+            conn.execute(
+                "CREATE TRIGGER IF NOT EXISTS trg_status_events_uuid AFTER INSERT ON status_events WHEN NEW.uuid = '' BEGIN "
+                "UPDATE status_events SET uuid = lower(hex(randomblob(16))) WHERE id = NEW.id; END"
+            )
             conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS company_reviews (

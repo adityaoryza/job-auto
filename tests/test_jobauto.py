@@ -1,7 +1,19 @@
 """Offline unit tests for job-auto (no browser or network required)."""
 from __future__ import annotations
 
+import atexit
+import os
+import shutil
+import tempfile
+
+# Tests must never write into the real data/ dir (studio.log, device.json, reset backups):
+# jobauto.config resolves ROOT_DIR from JOBAUTO_DATA_DIR at import time, so set it before any jobauto import.
+if not os.environ.get("JOBAUTO_TEST_DATA_DIR"):
+    os.environ["JOBAUTO_TEST_DATA_DIR"] = os.environ["JOBAUTO_DATA_DIR"] = tempfile.mkdtemp(prefix="jobauto-test-")
+    atexit.register(shutil.rmtree, os.environ["JOBAUTO_TEST_DATA_DIR"], True)
+
 import base64
+import datetime
 import io
 import json
 import shutil
@@ -9,6 +21,7 @@ import tempfile
 import threading
 import unittest
 import urllib.request
+import zipfile
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
@@ -1565,6 +1578,8 @@ class TestTrackerAndStudioApi(unittest.TestCase):
                 description="short",
             )
             tr_b.update_status(j_b1, "applied")
+            with tr_b._connect() as conn:  # B's 'applied' edit predates A's interview (per-field LWW clocks)
+                conn.execute("UPDATE jobs SET status_ts = 1 WHERE id = ?", (j_b1,))
             tr_b.upsert_job(
                 platform="jobstreet",
                 external_id="js-300",
@@ -2056,6 +2071,8 @@ class TestTrackerAndStudioApi(unittest.TestCase):
                 score=9,
             )
             tr_b.update_status(j_iv_b, "applied")
+            with tr_b._connect() as conn:  # B is the stale device: its status edit is older than A's
+                conn.execute("UPDATE jobs SET status_ts = 1 WHERE id = ?", (j_iv_b,))
 
             snap_bytes, _ = build_cloud_snapshot(dev_a)
             merge_cloud_snapshot(dev_b, snap_bytes)
@@ -2109,6 +2126,9 @@ class TestTrackerAndStudioApi(unittest.TestCase):
 
         from jobauto.browser import profile_browser_spec
         from jobauto.cloud_sync import build_cloud_snapshot, cloud_snapshot_filename
+        from unittest import mock
+
+        from jobauto import studio as studio_mod
         from jobauto.studio import StudioState, make_handler
 
         # 1) Browser profile & CDP port strict isolation
@@ -2165,52 +2185,54 @@ class TestTrackerAndStudioApi(unittest.TestCase):
                 self.assertNotIn("data/jobs_jobs_snapshot.json", names_w)
 
             # 3) Selective Reset API (scope='search' keeps applied; scope='sync' keeps new; never touches other DB)
-            cfg_p = root / "test_prof.json"
-            shutil.copy(EXAMPLE_CONFIG, cfg_p)
-            db_p = root / "test_reset.db"
-            st = StudioState(cfg_p, db_p, None)
-            tr_r = st.tracker()
-            _, j_new = tr_r.upsert_job(platform="glints", external_id="n1", title="New Job", company="NewCo", location="Jkt", url="https://glints.com/id/opportunities/jobs/n1")
-            _, j_app = tr_r.upsert_job(platform="glints", external_id="a1", title="Applied Job", company="AppCo", location="Jkt", url="https://glints.com/id/opportunities/jobs/a1")
-            tr_r.update_status(j_app, "applied")
+            # Point studio's data dir at the temp root so tombstones / reset backups never land in the real data/.
+            with mock.patch.multiple(studio_mod, ROOT_DIR=root, DATA_DIR=root / "data"):
+                cfg_p = root / "test_prof.json"
+                shutil.copy(EXAMPLE_CONFIG, cfg_p)
+                db_p = root / "test_reset.db"
+                st = StudioState(cfg_p, db_p, None)
+                tr_r = st.tracker()
+                _, j_new = tr_r.upsert_job(platform="glints", external_id="n1", title="New Job", company="NewCo", location="Jkt", url="https://glints.com/id/opportunities/jobs/n1")
+                _, j_app = tr_r.upsert_job(platform="glints", external_id="a1", title="Applied Job", company="AppCo", location="Jkt", url="https://glints.com/id/opportunities/jobs/a1")
+                tr_r.update_status(j_app, "applied")
 
-            srv = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(st))
-            port = srv.server_address[1]
-            t = _threading.Thread(target=srv.serve_forever, daemon=True)
-            t.start()
-            try:
-                def _reset(scope: str) -> dict:
-                    req = urllib.request.Request(
-                        f"http://127.0.0.1:{port}/api/reset-db",
-                        data=json.dumps({"scope": scope}).encode(),
-                        headers={"Content-Type": "application/json"},
-                        method="POST",
-                    )
-                    return json.loads(urllib.request.urlopen(req, timeout=5).read().decode())
+                srv = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(st))
+                port = srv.server_address[1]
+                t = _threading.Thread(target=srv.serve_forever, daemon=True)
+                t.start()
+                try:
+                    def _reset(scope: str) -> dict:
+                        req = urllib.request.Request(
+                            f"http://127.0.0.1:{port}/api/reset-db",
+                            data=json.dumps({"scope": scope}).encode(),
+                            headers={"Content-Type": "application/json"},
+                            method="POST",
+                        )
+                        return json.loads(urllib.request.urlopen(req, timeout=5).read().decode())
 
-                # Reset ONLY search queue -> j_new deleted, j_app preserved!
-                r1 = _reset("search")
-                self.assertTrue(r1["ok"])
-                self.assertEqual(r1["deleted"], 1)
-                self.assertIsNone(tr_r.get_job(j_new))
-                self.assertIsNotNone(tr_r.get_job(j_app))
+                    # Reset ONLY search queue -> j_new deleted, j_app preserved!
+                    r1 = _reset("search")
+                    self.assertTrue(r1["ok"])
+                    self.assertEqual(r1["deleted"], 1)
+                    self.assertIsNone(tr_r.get_job(j_new))
+                    self.assertIsNotNone(tr_r.get_job(j_app))
 
-                # Add another new job, then reset ONLY sync history -> j_app deleted, j_new2 preserved!
-                _, j_new2 = tr_r.upsert_job(platform="glints", external_id="n2", title="New Job 2", company="NewCo2", location="Jkt", url="https://glints.com/id/opportunities/jobs/n2")
-                r2 = _reset("sync")
-                self.assertTrue(r2["ok"])
-                self.assertEqual(r2["deleted"], 1)
-                self.assertIsNone(tr_r.get_job(j_app))
-                self.assertIsNotNone(tr_r.get_job(j_new2))
+                    # Add another new job, then reset ONLY sync history -> j_app deleted, j_new2 preserved!
+                    _, j_new2 = tr_r.upsert_job(platform="glints", external_id="n2", title="New Job 2", company="NewCo2", location="Jkt", url="https://glints.com/id/opportunities/jobs/n2")
+                    r2 = _reset("sync")
+                    self.assertTrue(r2["ok"])
+                    self.assertEqual(r2["deleted"], 1)
+                    self.assertIsNone(tr_r.get_job(j_app))
+                    self.assertIsNotNone(tr_r.get_job(j_new2))
 
-                # Reset ALL -> empty active DB, while tr_w (other profile DB) still untouched!
-                r3 = _reset("all")
-                self.assertTrue(r3["ok"])
-                self.assertEqual(len(tr_r.list_jobs(limit=50)), 0)
-                self.assertEqual(len(tr_w.list_jobs(limit=50)), 1)
-            finally:
-                srv.shutdown()
-                srv.server_close()
+                    # Reset ALL -> empty active DB, while tr_w (other profile DB) still untouched!
+                    r3 = _reset("all")
+                    self.assertTrue(r3["ok"])
+                    self.assertEqual(len(tr_r.list_jobs(limit=50)), 0)
+                    self.assertEqual(len(tr_w.list_jobs(limit=50)), 1)
+                finally:
+                    srv.shutdown()
+                    srv.server_close()
 
     def test_mobile_companion_handoff_and_heartbeat(self) -> None:
         """Web/Mobile Companion handoff: desktop_heartbeat_at + mobile_requests.json roundtrip per profile."""
@@ -2350,6 +2372,649 @@ class UnwrapLinkedinRedirectTests(unittest.TestCase):
         self.assertEqual(_unwrap_linkedin_redirect(bad), bad)
         data = "https://www.linkedin.com/safety/go/?url=data%3Atext%2Fhtml%2C%3Cscript%3E"
         self.assertEqual(_unwrap_linkedin_redirect(data), data)
+
+
+class _FakeDrive:
+    """In-memory Drive appDataFolder: enough of files.list/get/update/create/delete for sync_with_google_drive."""
+
+    def __init__(self) -> None:
+        self.files: dict[str, dict[str, object]] = {}
+        self.seq = 0
+        self.uploads: list[str] = []
+        self.bump_once: set[str] = set()
+
+    def add(self, name: str, data: bytes) -> str:
+        self.seq += 1
+        fid = f"f{self.seq}"
+        self.files[fid] = {"id": fid, "name": name, "data": data, "version": 1, "modifiedTime": f"2026-12-01T00:00:{self.seq:02d}Z"}
+        return fid
+
+    def find(self, _tok: str, filename: str) -> list[dict[str, object]]:
+        hits = [dict(f) for f in self.files.values() if f["name"] == filename]
+        return sorted(hits, key=lambda f: str(f["modifiedTime"]), reverse=True)
+
+    def download(self, _tok: str, fid: str) -> bytes:
+        return bytes(self.files[fid]["data"])  # type: ignore[arg-type]
+
+    def meta(self, _tok: str, fid: str) -> dict[str, object]:
+        if fid in self.bump_once:  # another device uploads between our download and our upload
+            self.bump_once.discard(fid)
+            self.files[fid]["version"] = int(self.files[fid]["version"]) + 1  # type: ignore[arg-type]
+        return {"id": fid, "version": str(self.files[fid]["version"])}
+
+    def upload(self, _tok: str, data: bytes, *, existing_file_id: str = "", filename: str = "") -> dict[str, object]:
+        self.uploads.append(filename)
+        if existing_file_id:
+            f = self.files[existing_file_id]
+            f["data"], f["version"] = data, int(f["version"]) + 1  # type: ignore[arg-type]
+            f["modifiedTime"] = "2026-12-02T00:00:00Z"
+            return {"id": existing_file_id, "version": str(f["version"])}
+        fid = self.add(filename, data)
+        return {"id": fid, "version": "1"}
+
+    def delete(self, _tok: str, fid: str) -> None:
+        self.files.pop(fid, None)
+
+    def blobs(self, _tok: str) -> dict[str, str]:
+        return {str(f["name"]): fid for fid, f in self.files.items() if str(f["name"]).startswith("resume-")}
+
+    def patch(self):  # noqa: ANN201
+        from unittest import mock
+
+        from jobauto import cloud_sync as cs
+
+        return mock.patch.multiple(
+            cs,
+            ensure_valid_access_token=lambda p: ("tok", cs.load_cloud_auth(p)),
+            find_cloud_snapshots=self.find,
+            download_cloud_snapshot=self.download,
+            get_drive_file_meta=self.meta,
+            upload_cloud_snapshot=self.upload,
+            delete_drive_file=self.delete,
+            list_resume_blobs=self.blobs,
+        )
+
+
+class CloudSyncV2Tests(unittest.TestCase):
+    BASE_ROW = {
+        "platform": "linkedin",
+        "external_id": "li-1",
+        "title": "Odoo Developer",
+        "company": "Acme",
+        "url": "https://www.linkedin.com/jobs/view/1",
+        "status": "new",
+        "updated_at": "2026-11-01T00:00:00+00:00",
+        "discovered_at": "2026-11-01T00:00:00+00:00",
+    }
+
+    def test_merge_fixtures_python_and_node_agree(self) -> None:
+        import subprocess
+        import time as _time
+
+        from jobauto.cloud_sync import merge_jobs_into_db
+        from jobauto.tracker import JOB_TS_COLUMNS
+
+        fx_dir = Path(__file__).resolve().parent / "fixtures"
+        cases = json.loads((fx_dir / "merge_cases.json").read_text(encoding="utf-8"))
+        now_ms = int(_time.time() * 1000)
+        future = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=1)).isoformat(timespec="seconds")
+        resolve = lambda v: now_ms if v == "NOW" else future if v == "FUTURE" else v  # noqa: E731
+
+        def row(spec: dict | None) -> dict | None:
+            if spec is None:
+                return None
+            r = dict(self.BASE_ROW)
+            if not spec.get("_legacy"):
+                r.update({c: 0 for c in JOB_TS_COLUMNS})
+            r.update({k: resolve(v) for k, v in spec.items() if k != "_legacy"})
+            return r
+
+        py_rows: dict[str, dict | None] = {}
+        for tc in cases:
+            with tempfile.TemporaryDirectory() as td:
+                db = Path(td) / "jobs.db"
+                local, cloud = row(tc["local"]), row(tc.get("cloud"))
+                tombs = [dict(t, deleted_at=resolve(t["deleted_at"])) for t in tc.get("tombstones", [])]
+                if local:
+                    merge_jobs_into_db(db, [local])
+                merge_jobs_into_db(db, [cloud] if cloud else [], tombs)
+                got = JobTracker(db)._connect
+                with got() as conn:
+                    r = conn.execute("SELECT * FROM jobs").fetchone()
+                py_rows[tc["name"]] = dict(r) if r else None
+
+        for tc in cases:
+            exp, got_row = tc["expect"], py_rows[tc["name"]]
+            if exp.get("_absent"):
+                self.assertIsNone(got_row, tc["name"])
+                continue
+            self.assertIsNotNone(got_row, tc["name"])
+            for k, v in exp.items():
+                self.assertEqual(got_row[k], v, f"python {tc['name']}.{k}")
+
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node not installed; JS half of the shared merge fixtures skipped")
+        out = subprocess.run([node, str(fx_dir / "run_merge_cases.js")], capture_output=True, text=True, timeout=60, check=True)
+        for res in json.loads(out.stdout):
+            tc = next(c for c in cases if c["name"] == res["name"])
+            if tc["expect"].get("_absent"):
+                self.assertIsNone(res["row"], res["name"])
+                continue
+            for k, v in tc["expect"].items():
+                self.assertEqual(res["row"][k], v, f"node {res['name']}.{k}")
+            # Python and JS agree on every synced field, not only the asserted ones
+            for k in ("status", "portal_stage", "notes", "interview_at", "interview_link", "hr_name", "intel_json") + JOB_TS_COLUMNS:
+                self.assertEqual(str(res["row"].get(k) or ""), str(py_rows[res["name"]].get(k) or ""), f"parity {res['name']}.{k}")
+
+    def test_hlc_prefs_lww_and_profile_per_item_merge(self) -> None:
+        from jobauto.cloud_sync import (
+            build_cloud_snapshot,
+            hlc_now,
+            hlc_observe,
+            load_prefs,
+            merge_cloud_snapshot,
+            merge_prefs,
+            set_prefs,
+        )
+
+        a = hlc_now()
+        self.assertGreater(hlc_now(), a)
+        hlc_observe(a + 10**9)  # a device with a clock far ahead: we must still order after it
+        self.assertGreater(hlc_now(), a + 10**9)
+
+        merged = merge_prefs({"lang": {"v": "en", "at": 5, "dev": "a"}, "theme": {"v": "dark", "at": 9, "dev": "a"}},
+                             {"lang": {"v": "id", "at": 7, "dev": "b"}, "theme": {"v": "light", "at": 3, "dev": "b"}})
+        self.assertEqual((merged["lang"]["v"], merged["theme"]["v"]), ("id", "dark"))
+
+        with tempfile.TemporaryDirectory() as a_s, tempfile.TemporaryDirectory() as b_s:
+            dev_a, dev_b = Path(a_s), Path(b_s)
+            base = {
+                "candidate": {"full_name": "Aditya"},
+                "filters": {"exclude_companies": ["badcorp", "spamco"], "keyword_weights": {"odoo": 3}},
+                "screening_answers": {"notice period": "30", "relocate": "yes"},
+                "ai": {"provider": "openai", "api_key": "sk-secret-A"},
+                "auto_watch": {"interval_minutes": 0},
+            }
+            for d in (dev_a, dev_b):
+                (d / "data").mkdir()
+                (d / "profile.json").write_text(json.dumps(base), encoding="utf-8")
+            # Baseline sync both ways so both devices share clocks
+            snap, _ = build_cloud_snapshot(dev_a, profile_id="default")
+            merge_cloud_snapshot(dev_b, snap, profile_id="default")
+
+            # A: unblock spamco, delete a Q&A, change auto-watch interval, new theme pref
+            pa = json.loads((dev_a / "profile.json").read_text(encoding="utf-8"))
+            pa["filters"]["exclude_companies"] = ["badcorp"]
+            del pa["screening_answers"]["relocate"]
+            pa["auto_watch"]["interval_minutes"] = 30
+            (dev_a / "profile.json").write_text(json.dumps(pa), encoding="utf-8")
+            set_prefs(dev_a, "default", {"theme": "dark"})
+            # B (concurrently): blocks newco, edits a weight and its own API key
+            pb = json.loads((dev_b / "profile.json").read_text(encoding="utf-8"))
+            pb["filters"]["exclude_companies"].append("newco")
+            pb["filters"]["keyword_weights"]["odoo"] = 5
+            pb["ai"]["api_key"] = "sk-secret-B"
+            (dev_b / "profile.json").write_text(json.dumps(pb), encoding="utf-8")
+
+            snap_a, _ = build_cloud_snapshot(dev_a, profile_id="default")
+            with zipfile.ZipFile(io.BytesIO(snap_a)) as zf:
+                self.assertNotIn("sk-secret", zf.read("profile.json").decode("utf-8"))  # secrets never leave the device
+            merge_cloud_snapshot(dev_b, snap_a, profile_id="default")
+            snap_b, _ = build_cloud_snapshot(dev_b, profile_id="default")
+            merge_cloud_snapshot(dev_a, snap_b, profile_id="default")
+
+            for d, key in ((dev_a, "sk-secret-A"), (dev_b, "sk-secret-B")):
+                p = json.loads((d / "profile.json").read_text(encoding="utf-8"))
+                self.assertEqual(sorted(p["filters"]["exclude_companies"]), ["badcorp", "newco"], d)
+                self.assertNotIn("relocate", p["screening_answers"])
+                self.assertEqual(p["screening_answers"]["notice period"], "30")
+                self.assertEqual(p["filters"]["keyword_weights"]["odoo"], 5)
+                self.assertEqual(p["auto_watch"]["interval_minutes"], 30)
+                self.assertEqual(p["ai"]["api_key"], key)
+                self.assertNotIn("_meta", p)
+            self.assertEqual(load_prefs(dev_b, "default")["theme"]["v"], "dark")
+
+    def test_tombstones_events_uuid_and_old_schema_migration(self) -> None:
+        import sqlite3
+
+        from jobauto.cloud_sync import build_cloud_snapshot, merge_cloud_snapshot, record_deletions
+        from jobauto.tracker import event_uuid
+
+        with tempfile.TemporaryDirectory() as a_s, tempfile.TemporaryDirectory() as b_s:
+            dev_a, dev_b = Path(a_s), Path(b_s)
+            for d in (dev_a, dev_b):
+                (d / "data").mkdir()
+            tr_a = JobTracker(dev_a / "data" / "jobs.db")
+            for ext in ("li-1", "li-2"):
+                tr_a.upsert_job(platform="linkedin", external_id=ext, title=f"Dev {ext}", company="Acme",
+                                location="Jakarta", url=f"https://www.linkedin.com/jobs/view/{ext}")
+            with tr_a._connect() as conn:
+                conn.execute("INSERT INTO status_events (job_id, title, company, platform, old_status, new_status, created_at) "
+                             "VALUES (1, 'Dev li-1', 'Acme', 'linkedin', 'applied', 'interview', '2026-12-01T10:00:00+00:00')")
+            snap, _ = build_cloud_snapshot(dev_a, profile_id="default")
+            merge_cloud_snapshot(dev_b, snap, profile_id="default")
+            tr_b = JobTracker(dev_b / "data" / "jobs.db")
+            self.assertEqual(len(tr_b.list_jobs(limit=10)), 2)
+            ev_b = tr_b.list_status_events(days=3650)
+            self.assertEqual(len(ev_b), 1)
+            merge_cloud_snapshot(dev_b, snap, profile_id="default")  # idempotent by uuid
+            self.assertEqual(len(tr_b.list_status_events(days=3650)), 1)
+
+            # A clears li-1 and all events (Reset), B is stale and still has them
+            with tr_a._connect() as conn:
+                ev_uuid = conn.execute("SELECT uuid FROM status_events").fetchone()["uuid"]
+                conn.execute("DELETE FROM jobs WHERE external_id = 'li-1'")
+                conn.execute("DELETE FROM status_events")
+            record_deletions(dev_a, "default", "job", ["linkedin|li-1"])
+            record_deletions(dev_a, "default", "event", [ev_uuid])
+            snap_b_stale, _ = build_cloud_snapshot(dev_b, profile_id="default")
+            merge_cloud_snapshot(dev_a, snap_b_stale, profile_id="default")  # stale device pushes old rows back
+            self.assertEqual({j.external_id for j in tr_a.list_jobs(limit=10)}, {"li-2"})
+            self.assertEqual(tr_a.list_status_events(days=3650), [])
+
+            snap_a, _ = build_cloud_snapshot(dev_a, profile_id="default")
+            merge_cloud_snapshot(dev_b, snap_a, profile_id="default")
+            self.assertEqual({j.external_id for j in tr_b.list_jobs(limit=10)}, {"li-2"})
+            self.assertEqual(tr_b.list_status_events(days=3650), [])
+            # ...and B's next upload keeps it deleted for every other device
+            snap_b, _ = build_cloud_snapshot(dev_b, profile_id="default")
+            with zipfile.ZipFile(io.BytesIO(snap_b)) as zf:
+                rows = json.loads(zf.read("data/jobs_jobs_snapshot.json"))
+                self.assertEqual([r["external_id"] for r in rows], ["li-2"])
+                self.assertIn("data/tombstones.json", zf.namelist())
+
+        # Migration on a copy of an old-schema DB (pre-v2: no clocks, no event uuid)
+        with tempfile.TemporaryDirectory() as td:
+            db = Path(td) / "old.db"
+            conn = sqlite3.connect(db)
+            conn.executescript(
+                """
+                CREATE TABLE jobs (id INTEGER PRIMARY KEY AUTOINCREMENT, platform TEXT NOT NULL, external_id TEXT NOT NULL,
+                    title TEXT NOT NULL, company TEXT NOT NULL, location TEXT NOT NULL, url TEXT NOT NULL UNIQUE,
+                    easy_apply INTEGER NOT NULL DEFAULT 0, score INTEGER NOT NULL DEFAULT 0, match_reason TEXT NOT NULL DEFAULT '',
+                    status TEXT NOT NULL DEFAULT 'new', notes TEXT NOT NULL DEFAULT '', discovered_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL, UNIQUE(platform, external_id));
+                CREATE TABLE status_events (id INTEGER PRIMARY KEY AUTOINCREMENT, job_id INTEGER NOT NULL,
+                    title TEXT NOT NULL DEFAULT '', company TEXT NOT NULL DEFAULT '', platform TEXT NOT NULL DEFAULT '',
+                    old_status TEXT NOT NULL DEFAULT '', new_status TEXT NOT NULL DEFAULT '', old_stage TEXT NOT NULL DEFAULT '',
+                    new_stage TEXT NOT NULL DEFAULT '', source TEXT NOT NULL DEFAULT 'portal', seen INTEGER NOT NULL DEFAULT 0,
+                    created_at TEXT NOT NULL);
+                INSERT INTO jobs (platform, external_id, title, company, location, url, status, discovered_at, updated_at)
+                    VALUES ('glints', 'g-1', 'QA', 'Beta', 'Bandung', 'https://glints.com/g-1', 'applied',
+                            '2026-10-01T00:00:00+00:00', '2026-10-02T00:00:00+00:00');
+                INSERT INTO status_events (job_id, title, company, platform, old_status, new_status, created_at)
+                    VALUES (1, 'QA', 'Beta', 'glints', 'new', 'applied', '2026-10-02T00:00:00+00:00');
+                """
+            )
+            conn.commit()
+            conn.close()
+            tr = JobTracker(db)
+            JobTracker(db)  # second open: migration is idempotent
+            with tr._connect() as c2:
+                r = dict(c2.execute("SELECT * FROM jobs").fetchone())
+                ev = dict(c2.execute("SELECT * FROM status_events").fetchone())
+            self.assertEqual(r["status_ts"], 1790899200000)  # backfilled from updated_at
+            self.assertEqual(r["notes_ts"], 1790899200000)
+            self.assertEqual(ev["uuid"], event_uuid(ev))
+            before = r["status_ts"]
+            tr.update_status(1, "interview")
+            with tr._connect() as c2:
+                self.assertGreater(c2.execute("SELECT status_ts FROM jobs").fetchone()[0], before)  # trigger stamps edits
+
+    def test_drive_sync_version_retry_duplicates_and_resume_dedupe(self) -> None:
+        from jobauto.cloud_sync import build_cloud_snapshot, cloud_snapshot_filename, sync_with_google_drive
+
+        drive = _FakeDrive()
+        name = cloud_snapshot_filename("default")
+        with tempfile.TemporaryDirectory() as a_s, tempfile.TemporaryDirectory() as b_s, tempfile.TemporaryDirectory() as c_s:
+            dev_a, dev_b, dev_c = Path(a_s), Path(b_s), Path(c_s)
+            for d in (dev_a, dev_b, dev_c):
+                (d / "data").mkdir()
+                (d / "data" / "cloud_auth.json").write_text(json.dumps({"access_token": "x", "auto_sync": True}), encoding="utf-8")
+            (dev_a / "resumes").mkdir()
+            (dev_a / "resumes" / "cv.pdf").write_bytes(b"%PDF-1.4 resume A")
+            (dev_a / "profile.json").write_text(json.dumps({"candidate": {"resume_path": str(dev_a / "resumes" / "cv.pdf")}}), encoding="utf-8")
+            JobTracker(dev_a / "data" / "jobs.db").upsert_job(platform="linkedin", external_id="a-1", title="Dev A", company="Acme",
+                                                              location="Jakarta", url="https://www.linkedin.com/jobs/view/a-1")
+            # Device C raced the first upload and created a duplicate same-name file holding job c-1
+            JobTracker(dev_c / "data" / "jobs.db").upsert_job(platform="glints", external_id="c-1", title="Dev C", company="Cee",
+                                                              location="Remote", url="https://glints.com/c-1")
+            dup_bytes, _ = build_cloud_snapshot(dev_c, profile_id="default")
+            drive.add(name, dup_bytes)
+
+            with drive.patch():
+                res = sync_with_google_drive(dev_a, dev_a / "data" / "cloud_auth.json", profile_id="default")
+                self.assertTrue(res["ok"])
+                self.assertEqual(len(drive.find("t", name)), 1)  # duplicate merged, then removed after upload
+                self.assertIn("c-1", {j.external_id for j in JobTracker(dev_a / "data" / "jobs.db").list_jobs(limit=10)})
+                self.assertEqual(sum(1 for n in drive.uploads if n.startswith("resume-")), 1)
+                self.assertTrue(any(str(f["name"]).startswith("resume-") for f in drive.files.values()))
+                with zipfile.ZipFile(io.BytesIO(drive.download("t", drive.find("t", name)[0]["id"]))) as zf:
+                    self.assertFalse(any(n.startswith("resumes/") for n in zf.namelist()))  # resumes live outside the ZIP
+
+                # Second sync (after a local edit): same resume content is not uploaded again; a concurrent writer forces one retry
+                tr_a = JobTracker(dev_a / "data" / "jobs.db")
+                tr_a.update_status(tr_a.list_jobs(limit=1)[0].id, "shortlisted")
+                drive.bump_once.add(str(drive.find("t", name)[0]["id"]))
+                uploads_before = len(drive.uploads)
+                sync_with_google_drive(dev_a, dev_a / "data" / "cloud_auth.json", profile_id="default")
+                self.assertEqual(drive.uploads[uploads_before:], [name])
+                self.assertEqual(load_json(dev_a / "data" / "cloud_auth.json")["last_remote_version"], str(drive.find("t", name)[0]["version"]))
+
+                # Device B pulls: gets jobs and the resume blob on demand, path localized
+                sync_with_google_drive(dev_b, dev_b / "data" / "cloud_auth.json", profile_id="default")
+                self.assertEqual((dev_b / "resumes" / "cv.pdf").read_bytes(), b"%PDF-1.4 resume A")
+                self.assertEqual({j.external_id for j in JobTracker(dev_b / "data" / "jobs.db").list_jobs(limit=10)}, {"a-1", "c-1"})
+                backups = list((dev_a / "data" / "backups").glob("*_pre_sync_v2_*"))
+                self.assertTrue(backups)  # one-time safety copy before the first v2 merge
+
+    def test_web_repack_passes_through_unknown_files_prefs_and_tombstones(self) -> None:
+        import subprocess
+
+        from jobauto.cloud_sync import build_cloud_snapshot, load_prefs, merge_cloud_snapshot, record_deletions, set_prefs
+
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node not installed")
+        with tempfile.TemporaryDirectory() as td:
+            dev_a = Path(td) / "a"
+            (dev_a / "data").mkdir(parents=True)
+            (dev_a / "profile.json").write_text(json.dumps({"candidate": {"full_name": "Aditya"}}), encoding="utf-8")
+            tr = JobTracker(dev_a / "data" / "jobs.db")
+            for ext in ("li-1", "li-2"):
+                tr.upsert_job(platform="linkedin", external_id=ext, title=f"Dev {ext}", company="Acme",
+                              location="Jakarta", url=f"https://www.linkedin.com/jobs/view/{ext}")
+            with tr._connect() as conn:
+                conn.execute("DELETE FROM jobs WHERE external_id = 'li-1'")
+            record_deletions(dev_a, "default", "job", ["linkedin|li-1"])
+            set_prefs(dev_a, "default", {"theme": "dark"})
+            snap, _ = build_cloud_snapshot(dev_a, profile_id="default")
+            src, out = Path(td) / "in.zip", Path(td) / "out.zip"
+            buf = io.BytesIO(snap)
+            with zipfile.ZipFile(buf, "a") as zf:
+                zf.writestr("data/future_feature.json", '{"keep": true}')
+            src.write_bytes(buf.getvalue())
+            subprocess.run([node, str(Path(__file__).resolve().parent / "fixtures" / "repack_roundtrip.js"), str(src), str(out)],
+                           check=True, capture_output=True, timeout=60)
+            with zipfile.ZipFile(src) as zi, zipfile.ZipFile(out) as zo:
+                for name in ("data/future_feature.json", "profile.json", "data/tombstones.json"):
+                    self.assertEqual(json.loads(zo.read(name)), json.loads(zi.read(name)), name)
+                prefs = json.loads(zo.read("data/prefs.json"))
+                self.assertEqual((prefs["theme"]["v"], prefs["web.tracker_mode"]["v"]), ("dark", "list"))
+                self.assertEqual(json.loads(zo.read("manifest.json"))["device_name"], "JobAuto Web")
+            merge_cloud_snapshot(dev_a, out.read_bytes(), profile_id="default")
+            jobs = {j.external_id: j for j in tr.list_jobs(limit=10)}
+            self.assertEqual(set(jobs), {"li-2"})
+            self.assertEqual(jobs["li-2"].notes, "edited on phone")
+            self.assertEqual(load_prefs(dev_a, "default")["web.tracker_mode"]["v"], "list")
+
+
+    @staticmethod
+    def _desktop(d: Path, ext: str) -> Path:
+        (d / "data").mkdir(parents=True, exist_ok=True)
+        auth = d / "data" / "cloud_auth.json"
+        auth.write_text(json.dumps({"access_token": "x", "auto_sync": True}), encoding="utf-8")
+        JobTracker(d / "data" / "jobs.db").upsert_job(platform="linkedin", external_id=ext, title=f"Dev {ext}", company="Acme",
+                                                     location="Jakarta", url=f"https://www.linkedin.com/jobs/view/{ext}")
+        return auth
+
+    def test_two_desktops_converge_without_upload_ping_pong(self) -> None:
+        from jobauto.cloud_sync import cloud_snapshot_filename, sync_with_google_drive
+
+        drive = _FakeDrive()
+        name = cloud_snapshot_filename("default")
+        with tempfile.TemporaryDirectory() as a_s, tempfile.TemporaryDirectory() as b_s:
+            dev_a, dev_b = Path(a_s), Path(b_s)
+            auth_a, auth_b = self._desktop(dev_a, "a-1"), self._desktop(dev_b, "b-1")
+            with drive.patch():
+                for _ in range(2):  # convergence: each side pulls the other's job once
+                    sync_with_google_drive(dev_a, auth_a, profile_id="default")
+                    sync_with_google_drive(dev_b, auth_b, profile_id="default")
+                settled = len(drive.uploads)
+                for _ in range(3):  # what the 15s poll would do forever if every sync re-uploaded
+                    sync_with_google_drive(dev_a, auth_a, profile_id="default")
+                    sync_with_google_drive(dev_b, auth_b, profile_id="default")
+                self.assertEqual(len(drive.uploads), settled)
+                live = str(drive.find("t", name)[0]["version"])
+                for d in (dev_a, dev_b):
+                    self.assertEqual(load_json(d / "data" / "cloud_auth.json")["last_remote_version"], live)
+                    self.assertEqual({j.external_id for j in JobTracker(d / "data" / "jobs.db").list_jobs(limit=10)}, {"a-1", "b-1"})
+                # A real local edit still uploads
+                tr = JobTracker(dev_a / "data" / "jobs.db")
+                tr.update_status(next(j.id for j in tr.list_jobs(limit=10) if j.external_id == "b-1"), "applied")
+                sync_with_google_drive(dev_a, auth_a, profile_id="default")
+                self.assertEqual(len(drive.uploads), settled + 1)
+
+    def test_duplicate_file_edited_meanwhile_is_not_deleted(self) -> None:
+        from jobauto.cloud_sync import build_cloud_snapshot, cloud_snapshot_filename, sync_with_google_drive
+
+        drive = _FakeDrive()
+        name = cloud_snapshot_filename("default")
+        with tempfile.TemporaryDirectory() as a_s, tempfile.TemporaryDirectory() as c_s:
+            dev_a, dev_c = Path(a_s), Path(c_s)
+            auth_a = self._desktop(dev_a, "a-1")
+            self._desktop(dev_c, "c-1")
+            extra_id = drive.add(name, build_cloud_snapshot(dev_c, profile_id="default")[0])
+            drive.add(name, build_cloud_snapshot(dev_a, profile_id="default")[0])
+            drive.bump_once.add(extra_id)  # the phone PATCHes the duplicate after we downloaded it
+            with drive.patch():
+                sync_with_google_drive(dev_a, auth_a, profile_id="default")
+                self.assertIn(extra_id, set(drive.files))
+                sync_with_google_drive(dev_a, auth_a, profile_id="default")  # next round merges it, then removes it
+                self.assertNotIn(extra_id, drive.files)
+
+    def test_list_resume_blobs_follows_next_page_token(self) -> None:
+        from unittest import mock
+
+        from jobauto import cloud_sync as cs
+
+        pages = {"": {"files": [{"id": "1", "name": "resume-a.pdf"}], "nextPageToken": "p2"},
+                 "p2": {"files": [{"id": "2", "name": "resume-b.pdf"}]}}
+        urls: list[str] = []
+
+        def fake_http(url: str, **_kw: object) -> dict:
+            urls.append(url)
+            tok = urllib.parse.parse_qs(urllib.parse.urlparse(url).query).get("pageToken", [""])[0]
+            return pages[tok]
+
+        with mock.patch.object(cs, "_http_json", fake_http):
+            self.assertEqual(cs.list_resume_blobs("tok"), {"resume-a.pdf": "1", "resume-b.pdf": "2"})
+        self.assertEqual(len(urls), 2)
+
+    def test_write_json_is_safe_under_concurrent_writers(self) -> None:
+        import threading as _threading
+
+        from jobauto.cloud_sync import _write_json
+
+        with tempfile.TemporaryDirectory() as td:
+            target = Path(td) / "data" / "x_tombstones.json"
+            errors: list[BaseException] = []
+
+            def writer(n: int) -> None:
+                for i in range(150):
+                    try:
+                        _write_json(target, [{"n": n, "i": i}])
+                    except BaseException as exc:  # noqa: BLE001
+                        errors.append(exc)
+
+            threads = [_threading.Thread(target=writer, args=(n,)) for n in range(4)]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join()
+            self.assertEqual(errors, [])
+            self.assertEqual(len(json.loads(target.read_text(encoding="utf-8"))), 1)
+            self.assertEqual([p.name for p in target.parent.iterdir()], [target.name])  # no stray temp files
+
+    def test_sync_entry_points_are_single_flight_per_profile(self) -> None:
+        import threading as _threading
+
+        from jobauto.cloud_sync import CloudSyncBusy, profile_sync_lock, stamp_profile_changes, sync_with_google_drive
+
+        drive = _FakeDrive()
+        with tempfile.TemporaryDirectory() as a_s:
+            dev_a = Path(a_s)
+            auth_a = self._desktop(dev_a, "a-1")
+            (dev_a / "profile.json").write_text(json.dumps({"candidate": {"full_name": "A"}}), encoding="utf-8")
+            held, release = _threading.Event(), _threading.Event()
+
+            def holder() -> None:
+                with profile_sync_lock("default"):
+                    held.set()
+                    release.wait(5)
+
+            th = _threading.Thread(target=holder)
+            th.start()
+            held.wait(5)
+            try:
+                with drive.patch():
+                    with self.assertRaises(CloudSyncBusy):
+                        sync_with_google_drive(dev_a, auth_a, profile_id="default", wait_sec=0.2)
+                    self.assertEqual(drive.uploads, [])
+                stamped = _threading.Event()
+                st = _threading.Thread(target=lambda: (stamp_profile_changes(dev_a, "default"), stamped.set()))
+                st.start()
+                self.assertFalse(stamped.wait(0.3))  # profile stamping waits for the running merge
+            finally:
+                release.set()
+                th.join()
+            self.assertTrue(stamped.wait(5))
+            st.join()
+
+    def test_reachout_tombstone_applies_when_snapshot_has_no_reachouts_file(self) -> None:
+        import os as _os
+        import time as _time
+
+        from jobauto.cloud_sync import build_cloud_snapshot, merge_cloud_snapshot, reachout_key, record_deletions
+
+        with tempfile.TemporaryDirectory() as a_s, tempfile.TemporaryDirectory() as b_s:
+            dev_a, dev_b = Path(a_s), Path(b_s)
+            (dev_a / "data").mkdir()
+            msg = {"id": "m-1", "sender": "HR", "url": "https://x/1"}
+            ro_p = dev_a / "data" / "default_reachouts.json"
+            ro_p.write_text(json.dumps([msg, {"id": "m-2"}]), encoding="utf-8")
+            _os.utime(ro_p, (_time.time() - 3600, _time.time() - 3600))
+            (dev_b / "data").mkdir()
+            record_deletions(dev_b, "default", "reachout", [reachout_key(msg)])
+            snap, _ = build_cloud_snapshot(dev_b, profile_id="default")
+            with zipfile.ZipFile(io.BytesIO(snap)) as zf:
+                self.assertNotIn("data/default_reachouts.json", zf.namelist())
+            merge_cloud_snapshot(dev_a, snap, profile_id="default")
+            self.assertEqual([m["id"] for m in json.loads(ro_p.read_text(encoding="utf-8"))], ["m-2"])
+
+
+    @staticmethod
+    def _studio_post(port: int, path: str, payload: dict) -> tuple[int, dict]:
+        import urllib.error
+
+        req = urllib.request.Request(f"http://127.0.0.1:{port}{path}", data=json.dumps(payload).encode(),
+                                     headers={"Content-Type": "application/json"}, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                return resp.status, json.loads(resp.read().decode())
+        except urllib.error.HTTPError as he:
+            return he.code, json.loads(he.read().decode())
+
+    def test_studio_reset_writes_scoped_job_tombstones_and_keeps_empty_reachouts_file(self) -> None:
+        from unittest import mock
+
+        from jobauto import studio as studio_mod
+        from jobauto.cloud_sync import load_tombstones
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "data").mkdir()
+            cfg_p = root / "widha.json"
+            shutil.copy(EXAMPLE_CONFIG, cfg_p)
+            with mock.patch.object(studio_mod, "ROOT_DIR", root), mock.patch.object(studio_mod, "DATA_DIR", root / "data"):
+                st = StudioState(cfg_p, root / "data" / "widha.db", None)
+                tr = st.tracker()
+                tr.upsert_job(platform="glints", external_id="n1", title="New", company="N", location="J", url="https://glints.com/n1")
+                _, j_app = tr.upsert_job(platform="glints", external_id="a1", title="App", company="A", location="J", url="https://glints.com/a1")
+                tr.update_status(j_app, "applied")
+                ro_p = root / "data" / "widha_reachouts.json"
+                ro_p.write_text(json.dumps([{"id": "m-1"}]), encoding="utf-8")
+                srv = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(st))
+                threading.Thread(target=srv.serve_forever, daemon=True).start()
+                try:
+                    port = srv.server_address[1]
+                    self.assertTrue(self._studio_post(port, "/api/reset-db", {"scope": "search"})[1]["ok"])
+                    jt = {t["key"]: t for t in load_tombstones(root, "widha") if t["kind"] == "job"}
+                    self.assertEqual(set(jt), {"glints|n1"})
+                    self.assertEqual(jt["glints|n1"]["statuses"], ["failed", "new", "shortlisted", "skipped"])
+                    self.assertTrue(self._studio_post(port, "/api/reset-db", {"scope": "sync"})[1]["ok"])
+                    jt = {t["key"]: t for t in load_tombstones(root, "widha") if t["kind"] == "job"}
+                    self.assertEqual(jt["glints|a1"]["statuses"], ["applied", "archived", "interview", "offer", "rejected"])
+                    # The emptied file is still packed, so other devices run the reach-out merge and apply tombstones
+                    self.assertEqual(json.loads(ro_p.read_text(encoding="utf-8")), [])
+                    self.assertTrue(self._studio_post(port, "/api/reset-db", {"scope": "all"})[1]["ok"])
+                    self.assertEqual(json.loads(ro_p.read_text(encoding="utf-8")), [])
+                finally:
+                    srv.shutdown()
+                    srv.server_close()
+
+    def test_delete_profile_removes_cloud_auth_and_sidecars_and_poll_skips_orphans(self) -> None:
+        from unittest import mock
+
+        from jobauto import studio as studio_mod
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            data = root / "data"
+            (root / "profiles").mkdir()
+            data.mkdir()
+            shutil.copy(EXAMPLE_CONFIG, root / "profile.json")
+            for pid in ("widha", "widha-2"):
+                shutil.copy(EXAMPLE_CONFIG, root / "profiles" / f"{pid}.json")
+                for suffix in (".db", "_cloud_auth.json", "_tombstones.json", "_prefs.json", "_profile_sync.json",
+                               "_reachouts.json", "_mobile_requests.json"):
+                    (data / f"{pid}{suffix}").write_text("{}", encoding="utf-8")
+            (data / "cloud_auth.json").write_text("{}", encoding="utf-8")
+            (data / "ghost_cloud_auth.json").write_text("{}", encoding="utf-8")  # profile deleted by an older version
+            with mock.patch.multiple(studio_mod, ROOT_DIR=root, DATA_DIR=data, DEFAULT_PROFILE_PATH=root / "profile.json",
+                                     DEFAULT_DB_PATH=data / "jobs.db"):
+                st = StudioState(root / "profile.json", data / "jobs.db", None)
+                self.assertEqual(sorted(st.cloud_poll_profile_ids()), ["default", "widha", "widha-2"])
+                ok, _ = st.delete_profile("widha")
+                self.assertTrue(ok)
+                self.assertEqual(sorted(p.name for p in data.iterdir() if p.name.startswith("widha_") or p.name.startswith("widha.")), [])
+                self.assertEqual(len([p for p in data.iterdir() if p.name.startswith("widha-2")]), 7)  # other profile untouched
+                self.assertEqual(st.cloud_poll_profile_ids(), ["default", "widha-2"])
+
+    def test_manual_cloud_sync_reports_busy_instead_of_racing(self) -> None:
+        from unittest import mock
+
+        from jobauto import studio as studio_mod
+        from jobauto.cloud_sync import CloudSyncBusy
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cfg_p = root / "profile.json"
+            shutil.copy(EXAMPLE_CONFIG, cfg_p)
+            seen: dict = {}
+
+            def busy(*_a: object, **kw: object) -> dict:
+                seen.update(kw)
+                raise CloudSyncBusy("busy")
+
+            st = StudioState(cfg_p, root / "jobs.db", None)
+            with mock.patch.object(studio_mod, "sync_with_google_drive", busy):
+                srv = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(st))
+                threading.Thread(target=srv.serve_forever, daemon=True).start()
+                try:
+                    code, res = self._studio_post(srv.server_address[1], "/api/cloud/sync", {})
+                finally:
+                    srv.shutdown()
+                    srv.server_close()
+            self.assertEqual(code, 409)
+            self.assertFalse(res["ok"])
+            self.assertTrue(res.get("busy"))
+            self.assertIsNotNone(seen.get("wait_sec"))  # bounded wait, never an unbounded block of the HTTP thread
+
+
+def load_json(p: Path) -> dict:
+    return json.loads(p.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

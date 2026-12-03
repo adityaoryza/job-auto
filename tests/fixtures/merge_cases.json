@@ -1,0 +1,105 @@
+[
+  {
+    "name": "backward_status_move_newer_wins",
+    "local": {"status": "interview", "portal_stage": "Interview", "status_ts": 2000},
+    "cloud": {"status": "applied", "portal_stage": "", "status_ts": 3000},
+    "expect": {"status": "applied", "portal_stage": "", "status_ts": 3000}
+  },
+  {
+    "name": "stale_cloud_status_loses_even_if_higher_rank",
+    "local": {"status": "applied", "status_ts": 3000},
+    "cloud": {"status": "offer", "status_ts": 2000},
+    "expect": {"status": "applied", "status_ts": 3000}
+  },
+  {
+    "name": "equal_clock_tie_uses_rank",
+    "local": {"status": "applied", "status_ts": 1000},
+    "cloud": {"status": "interview", "status_ts": 1000},
+    "expect": {"status": "interview"}
+  },
+  {
+    "name": "legacy_cloud_row_without_clocks_uses_rank",
+    "local": {"status": "applied", "status_ts": 5000},
+    "cloud": {"status": "interview", "_legacy": true},
+    "expect": {"status": "interview"}
+  },
+  {
+    "name": "cleared_note_with_newer_clock_wins",
+    "local": {"notes": "call HR on monday", "notes_ts": 1000},
+    "cloud": {"notes": "", "notes_ts": 2000},
+    "expect": {"notes": "", "notes_ts": 2000}
+  },
+  {
+    "name": "stale_longer_note_loses",
+    "local": {"notes": "short new", "notes_ts": 3000},
+    "cloud": {"notes": "a much longer but older note text", "notes_ts": 2000},
+    "expect": {"notes": "short new"}
+  },
+  {
+    "name": "interview_group_moves_together",
+    "local": {"interview_at": "2026-12-01T10:00", "interview_link": "https://meet/a", "hr_name": "Ana", "interview_ts": 1000},
+    "cloud": {"interview_at": "2026-12-02T09:00", "interview_link": "", "hr_name": "Budi", "interview_ts": 2000},
+    "expect": {"interview_at": "2026-12-02T09:00", "interview_link": "", "hr_name": "Budi"}
+  },
+  {
+    "name": "intel_never_dropped_by_device_without_it",
+    "local": {"intel_json": "{\"applicants_count\": \"12\"}", "intel_ts": 1000},
+    "cloud": {"intel_json": "", "intel_ts": 5000},
+    "expect": {"intel_json": "{\"applicants_count\": \"12\"}"}
+  },
+  {
+    "name": "intel_newer_fetch_wins",
+    "local": {"intel_json": "{\"applicants_count\": \"12\", \"x\": 1}", "intel_ts": 1000},
+    "cloud": {"intel_json": "{\"applicants_count\": \"40\"}", "intel_ts": 2000},
+    "expect": {"intel_json": "{\"applicants_count\": \"40\"}"}
+  },
+  {
+    "name": "tombstone_blocks_stale_cloud_row",
+    "local": null,
+    "cloud": {"status": "new", "updated_at": "2026-11-01T00:00:00+00:00", "discovered_at": "2026-11-01T00:00:00+00:00"},
+    "tombstones": [{"kind": "job", "key": "linkedin|li-1", "deleted_at": "NOW"}],
+    "expect": {"_absent": true}
+  },
+  {
+    "name": "tombstone_removes_stale_local_row",
+    "local": {"status": "new", "updated_at": "2026-11-01T00:00:00+00:00", "discovered_at": "2026-11-01T00:00:00+00:00"},
+    "cloud": null,
+    "tombstones": [{"kind": "job", "key": "linkedin|li-1", "deleted_at": "NOW"}],
+    "expect": {"_absent": true}
+  },
+  {
+    "name": "job_rediscovered_after_delete_survives",
+    "local": null,
+    "cloud": {"status": "new", "updated_at": "FUTURE", "discovered_at": "FUTURE"},
+    "tombstones": [{"kind": "job", "key": "linkedin|li-1", "deleted_at": "NOW"}],
+    "expect": {"status": "new"}
+  },
+  {
+    "name": "search_reset_tombstone_spares_applied_local_row",
+    "local": {"status": "applied", "status_ts": 1000},
+    "cloud": null,
+    "tombstones": [{"kind": "job", "key": "linkedin|li-1", "deleted_at": "NOW", "statuses": ["new", "shortlisted", "skipped", "failed"]}],
+    "expect": {"status": "applied"}
+  },
+  {
+    "name": "search_reset_tombstone_spares_applied_cloud_row",
+    "local": null,
+    "cloud": {"status": "interview", "status_ts": 1000},
+    "tombstones": [{"kind": "job", "key": "linkedin|li-1", "deleted_at": "NOW", "statuses": ["new", "shortlisted", "skipped", "failed"]}],
+    "expect": {"status": "interview"}
+  },
+  {
+    "name": "search_reset_tombstone_removes_new_row",
+    "local": {"status": "new"},
+    "cloud": null,
+    "tombstones": [{"kind": "job", "key": "linkedin|li-1", "deleted_at": "NOW", "statuses": ["new", "shortlisted", "skipped", "failed"]}],
+    "expect": {"_absent": true}
+  },
+  {
+    "name": "sync_reset_tombstone_spares_new_row",
+    "local": {"status": "new"},
+    "cloud": null,
+    "tombstones": [{"kind": "job", "key": "linkedin|li-1", "deleted_at": "NOW", "statuses": ["applied", "interview", "offer", "rejected", "archived"]}],
+    "expect": {"status": "new"}
+  }
+]
